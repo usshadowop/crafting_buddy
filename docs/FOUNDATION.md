@@ -2,7 +2,8 @@
 
 Crafting Buddy is the crafting side of Item Sniper, spun into an addon of its own. This file is the starting
 point: everything Item Sniper does for crafting today, where that code lives, the rules Jon has set, the nine
-goals for the new addon, and recommendations on the two choices Jon left open. Written against Item Sniper
+goals for the new addon, recommendations on the two choices Jon left open (not yet confirmed), and his answers to
+the plan's questions (section 13). Written against Item Sniper
 **1.164.0** (`main` at commit `7ddad98`, 2026-12-16). Nothing in Crafting Buddy exists yet.
 
 Game: **World of Warcraft: Forever** (interface 16001, the modern `C_AuctionHouse` and `C_TradeSkillUI`). Facts
@@ -261,7 +262,7 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
   `Enum.RecipeRequirementType` SpellFocus (0: an anvil, forge, spinning wheel, …), Totem (1) or Area (2)
   [doc, forever branch]. Read it with the recipes (window open) and keep `station = name` on the recipe; filter on
   it. Whether Forever's server fills it for vanilla recipes is [unverified] until seen in game; a shipped table by
-  recipe name is the fallback. `/craft check` should print it.
+  recipe name is the fallback (Jon agreed, 2026-12-16). `/craft check` should print it.
 - **Sort:** every column, ascending and descending (click toggles), the order saved. Item Sniper sorts within each
   profession; add a flat "all professions" view for cross-profession sorting.
 
@@ -281,8 +282,8 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
 - **Have:** nothing beyond 5 minutes. Neutral discovery's `hist` (30 minutes per house, compact strings) is the
   pattern for compact storage.
 - **New:** per item, per hour: lowest, median of the lowest, quantity listed, number of reads. One string per
-  item per day ("hour:low:qty,…") keeps SavedVariables small: 500 items x 30 days x ~200 bytes is about 3 MB,
-  acceptable; prune after 60 days. Per auction house (faction and neutral), as `MinListed` already does.
+  item per day ("hour:low:qty,…") keeps SavedVariables small: 500 items x 21 days x ~200 bytes is about 2 MB.
+  **Keep 3 weeks** (Jon, 2026-12-16): prune readings older than 21 days. Per auction house (faction and neutral), as `MinListed` already does.
 - **Heat map:** a grid of coloured textures (`SetColorTexture`), hours across, days down, colour by price (or
   quantity), with a tooltip per cell. Plain frames, no library needed. Also a "best hour to buy / to sell" line
   under each recipe from the same data.
@@ -318,9 +319,8 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
 - **Have:** the purchase records (price per unit, Item Sniper's `RecordPurchase`, the Record's lots), the vendor
   prices, the "You create: X" chat line (`LOOT_ITEM_CREATED_SELF`) that `Other.lua` already parses.
 - **New: a reagent ledger and a cost basis.** Per reagent, lots in: `{ qty, unitCost, source (ah / vendor / crafted
-  / typed / unknown), time }`. Per craft: the recipe, the output units, and the lots consumed (FIFO is the simplest
-  rule and matches what Jon reads as "what I paid"; average cost is the alternative; pick FIFO, make it a setting
-  later if he asks). A crafted intermediate (the bolt) becomes a lot of its own at its computed cost, so Dreamweave
+  / typed / unknown), time }`. Per craft: the recipe, the output units, and the lots consumed, **first in, first
+  out** (Jon chose FIFO, 2026-12-16: it matches what he reads as "what I paid"). A crafted intermediate (the bolt) becomes a lot of its own at its computed cost, so Dreamweave
   carries the cloth's price through. A reagent with no lot (farmed, mailed, from before) gets cost "unknown" and a
   prompt to type one, as Item Sniper's Other window does today.
 - Expose it: `CraftingBuddy.GetCost(itemID)` returns the unit cost basis of crafted goods in hand (and of reagent
@@ -437,7 +437,8 @@ the other addon is absent or older, and the caller carries on.
    on the Item Sniper side (one small Item Sniper release), the reagent ledger (goal 8) recording purchases.
 5. **The crafting window and hotkey** (goal 7): craft from the queue, cost basis per craft.
 6. **Statistics** (goal 9): `OnSale`, my sale rate, the stats window, the export, `GetCost` read by Item Sniper.
-7. **Retire** Item Sniper's Crafting window behind a setting once Crafting Buddy covers it.
+7. **Retire** Item Sniper's Crafting window once Crafting Buddy covers it (Jon, 2026-12-16: it goes away, not
+   a second view).
 
 Each step is a version with a changelog entry, and each is tested in game before the next starts: 1.156.0 to
 1.164.0 of Item Sniper's crafting side are still not confirmed in game, and Crafting Buddy should not inherit a
@@ -445,11 +446,14 @@ backlog of unverified behaviour.
 
 ---
 
-## 13. Open questions for Jon
+## 13. Jon's answers (2026-12-16)
 
-1. **Cost rule for crafted goods:** FIFO (recommended) or average cost?
-2. **Does the Item Sniper Crafting window go away** once Crafting Buddy has it, or stay as a second view?
-3. **Which characters craft?** The recipe store is per character; the ledger and statistics are best per account
-   (one Crafting Buddy saved table, character-tagged). Confirm.
-4. **Price history depth:** 30 days hourly (recommended) or longer?
-5. **Crafting stations:** is a shipped table acceptable if the tooltip read fails on Forever?
+1. **Cost rule for crafted goods:** FIFO.
+2. **Item Sniper's Crafting window goes away** once Crafting Buddy covers it; it does not stay as a second view.
+3. **Characters:** Crafting Buddy must work on any character. His crafter is Lochael (his spelling was unsure).
+   The recipe store stays per character; the ledger and statistics are per account (one saved table,
+   character-tagged).
+4. **Price history:** keep 3 weeks, hourly.
+5. **Crafting stations:** a shipped table by recipe name is fine as the fallback if the game's read fails.
+
+Still open: Choices A and B (section 10). The recommendations stand but Jon has not confirmed them.
