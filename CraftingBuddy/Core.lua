@@ -241,10 +241,27 @@ end
 function CB.ItemLabel(id) return CB.ItemName(id) or ("item " .. tostring(id)) end
 
 -- what the bags hold of an item (bags only: what you can craft or post with right now)
+-- how many of an item are worn or sit in the bag slots (a bag in use is not stock: Jon, 2026-12-17)
+function CB.Equipped(id)
+	if not (id and GetInventoryItemID) then return 0 end
+	local n = 0
+	for slot = 0, 19 do
+		if GetInventoryItemID("player", slot) == id then n = n + 1 end
+	end
+	for bag = 1, NUM_BAG_SLOTS or 4 do
+		local slot = C_Container and C_Container.ContainerIDToInventoryID and C_Container.ContainerIDToInventoryID(bag) or (19 + bag)
+		if GetInventoryItemID("player", slot) == id then n = n + 1 end
+	end
+	return n
+end
+
+-- how many are in the bags, not counting any that are worn or used as a bag (the game's count includes those)
 function CB.InBags(id)
-	if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id, false) or 0 end
-	if GetItemCount then return GetItemCount(id, false) or 0 end
-	return 0
+	local n = 0
+	if C_Item and C_Item.GetItemCount then n = C_Item.GetItemCount(id, false) or 0
+	elseif GetItemCount then n = GetItemCount(id, false) or 0 end
+	if n > 0 then n = math.max(0, n - CB.Equipped(id)) end
+	return n
 end
 
 -- a value the client may hand over as a secret (quick start, section 10): treat it as missing

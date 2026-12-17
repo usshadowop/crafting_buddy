@@ -37,6 +37,19 @@ do
 	W.fire("AUCTION_HOUSE_CLOSED")
 end
 
+print("== a bag in a bag slot (or anything worn) is not stock")
+do
+	local was = GetInventoryItemID
+	local BAG = 4245 -- (any id: the game's count includes the one in the bag slot)
+	W.setBag(BAG, 3)
+	GetInventoryItemID = function(unit, slot) if slot == 20 or slot == 21 then return BAG end end
+	check(CB.InBags(BAG) == 1, "3 counted by the game, 2 of them are bags in use: 1 in stock (" .. CB.InBags(BAG) .. ")")
+	local total = St.Count(BAG)
+	check(total == 1 + St.OnAH(BAG), "the stock count leaves them out")
+	GetInventoryItemID = was
+	W.setBag(BAG, 0)
+end
+
 print("== a sale: the shortfall is queued, when it still pays")
 do
 	CB.Gate.lastOther = -100

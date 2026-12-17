@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.2
+## 0.12.3
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Bags in your bag slots are not counted as stock.
+
+- The game's item count includes a bag you are using in a bag slot, and anything you wear. Crafting Buddy now
+  leaves those out everywhere it counts what you have: stock, the Selling window, what the queue still needs,
+  and "Have" in the windows. Only loose items in your bags (plus bank, mail and your auctions, as before) count.
+
+Watch for: a crafted bag you are using no longer counting toward its stock target, so restocking may queue one more.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.2
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/3a2f611aec9ac2a1c0cd679c9e8d54125e28bc8a.zip
 
 Buying no longer sticks on "Reading the listings of ...".
 
