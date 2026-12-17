@@ -307,9 +307,9 @@ function Vd.Next()
 end
 
 -- open the box (and pin the nearest seller)
-function Vd.Open(quiet)
+function Vd.Open(quiet, always)
 	local needs = Vd.Needs()
-	if #needs == 0 then if not quiet then Print("nothing to buy from vendors now.") end return false end
+	if #needs == 0 and not always then if not quiet then Print("nothing to buy from vendors now.") end return false end
 	if Locked() then Vd.afterCombat = true end
 	Vd.pick = 1
 	win:Show()
@@ -319,9 +319,9 @@ end
 CB.On("AUCTION_HOUSE_CLOSED", function()
 	if CB.paused then return end
 	if not (CB.db and CB.S().vendorFind) then return end
-	if CB.Order and CB.Order.Paused and CB.Order.Paused() then return end
 	CB.After(0.5, function() Vd.Open(true) end)
 end)
-function Vd.Toggle() if win:IsShown() then win:Hide() else Vd.Open() end end
+-- (0.42.1) opened by hand (shift-click on the minimap button, /cb vendors): always, saying when nothing is needed
+function Vd.Toggle() if win:IsShown() then win:Hide() else Vd.Open(false, true) end end
 CB.Command("vendors", function() Vd.Toggle() end, "vendors - the vendor finder: what to buy from vendors, who sells it, ping and map pin")
 CB.Window.AddButton("CraftingBuddyVendorsButton", "Vendors", 70, function() Vd.Toggle() end, "The vendor finder: what the queue needs from vendors, who sells it, a map pin and a Ping button.")

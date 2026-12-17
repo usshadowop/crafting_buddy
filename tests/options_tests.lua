@@ -57,3 +57,18 @@ do
 	check(O.windowContent:GetHeight() >= O.contentHeight, "every option is in the scrolling list")
 	O.window:Hide()
 end
+
+print("== shift-click on the minimap button opens the Vendor finder")
+do
+	local b = _G.CraftingBuddyMinimapButton
+	local v = CB.Vendors.frame
+	v:Hide()
+	W.shift = true
+	b:GetScript("OnClick")(b, "LeftButton")
+	W.shift = false
+	check(v:IsShown(), "shift-click: the Vendor finder opens")
+	b:GetScript("OnClick")(b, "LeftButton") -- (a plain click: the main window, not the finder)
+	check(v:IsShown(), "a plain click leaves it")
+	v:Hide()
+	CB.Window.frame:Hide()
+end

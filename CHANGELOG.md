@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.43.0
+
+- **Shift-click on the minimap button opens the Vendor finder** (again to close it); its tooltip says so. Opened by
+  hand (this or /cb vendors), it always shows, saying "Nothing left to buy from vendors" when that is so.
+- The Vendor finder also opens after the auction house while Pause buying is ticked, since the queue is still
+  finished in that mode (0.42.0). Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.42.0
 
 - **"Pause buying" is now a sell-down mode.** Ticked, Crafting Buddy finishes what is already on the queue (buys its
@@ -12,7 +20,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   shows "paused: selling down" for items it would otherwise restock. Posting goes on as usual.
 - Watch for: crafts you tick by hand still go on the queue (only the automatic ones stop). Not tested in game.
   Saved settings: unchanged (same tick box).
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/a23552e251681cb5f8a517aa7604c779b0433a50.zip
 
 ## 0.41.1
 

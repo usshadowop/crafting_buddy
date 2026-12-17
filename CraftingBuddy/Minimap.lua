@@ -74,12 +74,15 @@ CB.On("CB_OPTIONS", function() MM.Refresh() end)
 
 btn:SetScript("OnClick", function(_, button)
 	-- (0.16.0) paused: either click opens the settings, where the Pause box is
-	if button == "RightButton" or CB.paused then CB.Options.ToggleWindow() else CB.Window.Toggle() end
+	if button == "RightButton" or CB.paused then CB.Options.ToggleWindow()
+	elseif IsShiftKeyDown and IsShiftKeyDown() and CB.Vendors then CB.Vendors.Toggle() -- (0.42.1, Jon) the Vendor finder
+	else CB.Window.Toggle() end
 end)
 btn:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 	GameTooltip:SetText("Crafting Buddy", 1, 1, 1)
 	GameTooltip:AddLine(CB.paused and "Paused. Click: the settings (untick Pause to resume)." or "Left-click: the main window.", 0.9, 0.9, 0.9)
+	if not CB.paused then GameTooltip:AddLine("Shift-click: the Vendor finder.", 0.9, 0.9, 0.9) end
 	GameTooltip:AddLine("Right-click: settings.", 0.9, 0.9, 0.9)
 	GameTooltip:AddLine("Drag: move it along the edge of the minimap.", 0.6, 0.6, 0.6)
 	GameTooltip:Show()
