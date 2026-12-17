@@ -241,9 +241,18 @@ function St.Step()
 		local O = CB.Order
 		O.Build()
 		if O.inflight or O.prep or O.NextToRead() then return O.Press() end
+		-- nothing to buy: craft next when the profession window is open too (seen in game: the wheel only said
+		-- "nothing to buy now" with the auction house and the profession window both open, 0.12.5)
+		if R.open then
+			if UnitCastingInfo and UnitCastingInfo("player") then return false end
+			if CB.Crafter.Next() then return CB.Crafter.Press() end
+		end
 		local Po = CB.Post
 		if Po and Po.On() and (Po.Next() or Po.NextToRead()) then return Po.Press() end
-		Print("nothing to buy%s now.", Po and Po.On() and " or post" or "")
+		if St.saidAt and GetTime() - St.saidAt < 5 then return false end -- (the wheel ticks fast: say it once)
+		St.saidAt = GetTime()
+		local _, why = CB.Crafter.Next()
+		Print("nothing to buy%s now%s.", Po and Po.On() and " or post" or "", R.open and why and ("; nothing to craft: " .. why) or (not R.open and "; open your profession window to craft" or ""))
 		return false
 	end
 	if R.open then return CB.Crafter.Press() end

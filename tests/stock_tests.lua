@@ -83,20 +83,23 @@ do
 		if #(ah.bought or {}) > bought then break end
 	end
 	check(#(ah.bought or {}) == bought + 1 and ah.bought[#ah.bought].qty == 5, "the wheel bought the 5 cloth")
-	W.fire("AUCTION_HOUSE_CLOSED")
-	W.run(1)
-	check(next(W.overrides) == nil, "the wheel is given back when the auction house closes")
+	-- nothing left to buy, the profession window open beside the auction house: the wheel crafts
 	W.setBag(CLOTH, 5); CB.Char().inMail = {}
 	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
 		[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { CLOTH, 5 } }) } })
 	W.run(1)
 	local n = #W.crafted
-	W.press(function() CraftingBuddy_StepPressed("down") end)
-	check(#W.crafted == n + 1 and W.crafted[#W.crafted].id == 3865, "the step key crafts at the profession")
+	W.press(function() wheel:GetScript("OnClick")(wheel) end)
+	check(#W.crafted == n + 1 and W.crafted[#W.crafted].id == 3865, "at the auction house with nothing to buy, the wheel crafts")
+	W.fire("AUCTION_HOUSE_CLOSED")
+	W.run(1)
+	check(W.overrides.MOUSEWHEELUP == "CraftingBuddyWheelButton", "the profession window keeps the wheel")
 	W.run(2)
 	check(W.bagCount(BOLT) == 4 and R.Queued(3865) == nil, "4 in the bags + 1 up: stocked, off the queue")
 	W.closeTrade()
 	CB.Crafter.frame:Hide()
+	W.run(1)
+	check(next(W.overrides) == nil, "the wheel is given back when both close")
 	W.slash("stock Bolt of Mageweave 0")
 	check(CB.Char().stock[BOLT] == nil, "a target of 0 removes it")
 end

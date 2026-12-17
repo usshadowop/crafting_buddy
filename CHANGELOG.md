@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.5
+## 0.12.6
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The scroll wheel crafts at the auction house once there is nothing left to buy.
+
+- With the auction house and your profession window both open, the wheel (and the step key) now goes buy, then
+  craft, then post. Before, at the auction house it only bought or posted and said "nothing to buy now" on every
+  tick, even with crafts ready.
+- When there is truly nothing to do, chat says so once every 5 seconds instead of on every wheel tick, and says
+  why nothing can be crafted (or to open the profession window).
+
+Watch for: one wheel tick crafting the whole stack of a step (e.g. all 40 Bolts of Woolen Cloth), as the game's
+Create All does.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.5
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/e890dbd778da9afc73972f4179c5696f94c764cd.zip
 
 Fixes the Lua error at vendors (Order.lua:507, GetMerchantItemInfo).
 
