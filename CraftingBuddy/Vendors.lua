@@ -6,8 +6,8 @@
 	  where you stand, and the items it sells are kept (CB.db.vendors[npcID]). Vd.KNOWN can ship sellers for
 	  vendors not visited yet (same shape, from a source checked for Forever).
 	* Ping: a secure button (SecureActionButtonTemplate, type "macro"), as Ench Seller Helper's Find
-	  (wow_addon_notes research/TARGET-AND-PING.md): /cleartarget, /targetexact <vendor>, /tm [@target,exists] !2
-	  (the circle), /ping [@target,exists] 3. It only reaches a vendor in sight, and each ping needs its own click
+	  (wow_addon_notes research/TARGET-AND-PING.md): /cleartarget, /targetexact <vendor>, /ping [@target,exists] 3.
+	  (0.41.0) No raid marker: /tm on a vendor NPC is blocked (the game named SetRaidTarget, owner's screenshot). It only reaches a vendor in sight, and each ping needs its own click
 	  (C_Ping.SendMacroPing is restricted), so nothing pings by itself.
 	* Map pin: C_Map.SetUserWaypoint at the place the vendor was seen, tracked (C_SuperTrack), so the game's arrow
 	  points the way from anywhere in the city. Not restricted: the box sets it by itself for the nearest seller when
@@ -189,7 +189,7 @@ function Vd.Pin(v)
 end
 
 function Vd.Macro(name)
-	return table.concat({ "/cleartarget", "/targetexact " .. name, "/tm [@target,exists] !2", "/ping [@target,exists] 3" }, "\n")
+	return table.concat({ "/cleartarget", "/targetexact " .. name, "/ping [@target,exists] 3" }, "\n")
 end
 
 -------------------------------------------------------------------------------
@@ -219,7 +219,7 @@ do
 	end)
 	UI.Tip(ping, function()
 		local st = vui.stop
-		return st and ("Targets %s and pings them (and puts a circle over them) so you can see where they stand. They must be near enough to be in sight; each ping needs its own click. The map arrow points the way until then."):format(st.v.name)
+		return st and ("Targets %s and pings them so you can see where they stand. They must be near enough to be in sight; each ping needs its own click. The map arrow points the way until then."):format(st.v.name)
 			or "No vendor known yet for what you need: open a vendor that sells it once and Crafting Buddy remembers."
 	end)
 	vui.ping = ping

@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.40.1
+
+- **Vendor finder Ping no longer trips the "blocked from an action" box.** The chat line from 0.38.0 named the call:
+  SetRaidTarget, the raid marker (/tm) the Ping put over the vendor. The game does not allow it on a vendor NPC.
+  Ping now only targets the vendor and pings them; the target frame and the ping show where they stand. Not tested
+  in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.40.0
 
 - **Never a bind-on-pickup item.** Crafting Buddy reads from each recipe's item whether it binds when picked up. Such
@@ -13,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - A make-first part that binds on pickup still gets made when it goes into an item that does not.
 - Watch for: an item the game has not loaded yet is not known to bind until it loads (a moment after login).
   Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/e580df42db5c92e4bf724ce2965a2513d1255650.zip
 
 ## 0.39.0
 

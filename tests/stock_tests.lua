@@ -433,3 +433,10 @@ do
 	ch.inMail, ch.ownedSeen = {}, {}
 	ah.cancels = {}
 end
+
+print("== the vendor Ping macro puts no raid marker on the vendor (SetRaidTarget is blocked there)")
+do
+	local m = CB.Vendors and CB.Vendors.Macro and CB.Vendors.Macro("Daniel Bartlett") or ""
+	check(m:find("/targetexact Daniel Bartlett", 1, true) and m:find("/ping", 1, true), "targets and pings")
+	check(not m:find("/tm", 1, true) and not m:find("/worldmarker", 1, true), "no marker")
+end
