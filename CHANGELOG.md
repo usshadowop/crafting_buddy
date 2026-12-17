@@ -4,13 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.36.0
+
+- **"Nothing listed" box.** When the Selling window reads an item you hold that nobody has up at the auction house, a box pops up. It shows how many you hold, what they cost, the usual price and the vendor price. You type the price to sell at (such as 1g50s) and how many to keep in stock, then press Save.
+  - The price you set is used for posting while nobody else lists the item. The stock number is the same stock target as in the Stock window.
+  - Skip leaves it for later; you'll be asked again next session.
+  - Each item is asked about once per session, and the boxes come one at a time.
+  - What you choose goes into the log.
+- Pop-up boxes are no longer part of saved window layouts.
+- Not tested in game. Saved data gains the prices you set.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.35.0
 
 - **Saved layouts remember whether each window was minimized or expanded.** A layout stores this along with where each window is and whether it's open. Loading a layout minimizes or expands each window to match, including one that is folded right now.
 - Each row in the Layouts window now shows how many windows the layout opens and how many of those are minimized. Hovering the row lists every open window as minimized or expanded.
 - Not tested in game. Saved layouts keep working: the minimized state was already being saved, and it is now shown and checked by tests.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/52cacac28c30ffcf99944f104135a0e86b2141d4.zip
 
 ## 0.34.0
 

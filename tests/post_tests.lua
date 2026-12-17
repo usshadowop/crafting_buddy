@@ -320,3 +320,35 @@ do
 	check(CB.Post.ProfitText(-150):find("%(1s 50c%)") or CB.Post.ProfitText(-150):find("%(") , "a loss in brackets")
 	check(CB.Post.ProfitText(nil):find("-") ~= nil, "unknown: -")
 end
+
+print("== nothing listed: a box asks the price to sell at and how many to keep; the price is used while nobody lists it")
+do
+	Po.asked, Po.askQueue = {}, {}; Po.noListing.item = nil; Po.noListing:Hide()
+	O.Set("sellOn", true); O.Set("postLiquidate", false); CB.Post.LiqDB()[BOLT] = nil
+	W.setBag(BOLT, 10); CB.db.ledger.lots[BOLT] = nil; L.Add(BOLT, 10, 5000, "craft")
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(1)
+	ah.listings[BOLT] = {}
+	CB.prices.faction.now[BOLT] = nil
+	Po.readAt[BOLT] = nil
+	CB.Gate.lastOther = -100
+	Po.frame:Show()
+	W.run(4)
+	local l = line(BOLT)
+	check(l and l.listed == false, "read: nobody lists it: " .. tostring(l and l.listed) .. " " .. tostring(l and l.status))
+	W.run(1)
+	for _ = 1, 10 do -- (other items nobody lists come first: Skip them)
+		if not Po.noListing.item or Po.noListing.item.id == BOLT then break end
+		W.click(_G.CraftingBuddyNoListingSkip)
+	end
+	check(Po.noListing:IsShown() and Po.noListing.item and Po.noListing.item.id == BOLT, "the box asks about it")
+	Po.SaveNoListing("1g20s", "4")
+	check(Po.SetPrices()[BOLT] == 12000 and CB.Char().stock[BOLT] == 4, "saved: 1g20s, keep 4")
+	check(not Po.noListing:IsShown(), "the box closes")
+	l = line(BOLT)
+	check(l.price == 12000, "posts at the price you set while nobody lists it: " .. tostring(l.price))
+	W.run(4)
+	check(not (Po.noListing.item and Po.noListing.item.id == BOLT), "asked once a session")
+	Po.askQueue = {}; Po.noListing.item = nil; Po.noListing:Hide()
+	Po.SetPrices()[BOLT] = nil; CB.Char().stock[BOLT] = nil
+	Po.frame:Hide()
+end

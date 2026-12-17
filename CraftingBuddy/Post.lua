@@ -66,7 +66,14 @@ function Po.Lowest(id)
 end
 
 -- the price with nothing to undercut: the usual lowest of the last days, else TSM's market value
+-- (0.36.0) the price you set for an item nobody lists (the "Nothing listed" box) comes first
+function Po.SetPrices()
+	CB.db.setPrices = type(CB.db.setPrices) == "table" and CB.db.setPrices or {}
+	return CB.db.setPrices
+end
 local function Fallback(id)
+	local own = CB.db and Po.SetPrices()[id]
+	if own then return own end
 	return (CB.History and CB.History.Usual(id)) or CB.TSM("DBMarket", id)
 end
 
@@ -160,7 +167,10 @@ function Po.Build()
 		local id = l.id
 		l.low, l.fresh, l.listed = Po.Lowest(id)
 		local base = l.low and (l.low - 1) or nil
-		if l.fresh and l.listed == false then base = Fallback(id) end
+		if l.fresh and l.listed == false then
+			base = Fallback(id)
+			if Po.AskNoListing then Po.AskNoListing(id, l) end
+		end
 		if l.liq then
 			local ref = l.low or Fallback(id)
 			local pct = tonumber(s.postLiqPct) or 0
@@ -589,3 +599,69 @@ CB.Command("postkey", function(rest)
 	if SaveBindings then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1) end
 	Print("%s posts the next crafted item.", key)
 end, "postkey <key> - the key that posts the next crafted item")
+
+-------------------------------------------------------------------------------
+-- (0.36.0, Jon) Nothing listed: an item of yours that nobody has up at the auction house pops up a box where you
+-- set the price to sell it at and how many to keep in stock. Asked once a session per item; the price is kept
+-- (CraftingBuddyDB.setPrices) and used while nothing is listed.
+-------------------------------------------------------------------------------
+
+Po.asked, Po.askQueue = {}, {}
+local nl = UI.Window("CraftingBuddyNoListing", { title = "Nothing listed at the auction house", width = 420, height = 214, x = 0, y = 120 })
+Po.noListing = nl
+nl:Hide()
+local nlText = UI.Text(nl, "GameFontHighlight", "TOPLEFT", 14, -34, "")
+nlText:SetPoint("RIGHT", nl, "RIGHT", -14, 0); nlText:SetJustifyH("LEFT")
+local nlInfo = UI.Text(nl, "GameFontHighlightSmall", "TOPLEFT", 14, -56, "")
+nlInfo:SetPoint("RIGHT", nl, "RIGHT", -14, 0); nlInfo:SetJustifyH("LEFT"); nlInfo:SetSpacing(2)
+UI.Text(nl, "GameFontNormal", "TOPLEFT", 14, -128, "Sell at (each):")
+local nlPrice = UI.Edit(nl, "CraftingBuddyNoListingPrice", 110, function() end, nil,
+	"The price to post it at while nobody else lists it, such as 1g50s. Empty: the usual price.")
+nlPrice:SetPoint("TOPLEFT", 130, -124)
+UI.Text(nl, "GameFontNormal", "TOPLEFT", 14, -156, "Keep in stock:")
+local nlStock = UI.Edit(nl, "CraftingBuddyNoListingStock", 50, function() end, nil,
+	"How many to keep: Crafting Buddy restocks to this many when it pays. Empty or 0: no stock target.")
+nlStock:SetPoint("TOPLEFT", 130, -152)
+
+local function NextAsk()
+	nl.item = table.remove(Po.askQueue, 1)
+	if not nl.item then nl:Hide() return end
+	local id, l = nl.item.id, nl.item.l
+	nlText:SetText(("Nobody lists %s right now."):format(CB.ItemLabel(id)))
+	local usual = (CB.History and CB.History.Usual(id)) or CB.TSM("DBMarket", id)
+	local cost = l and l.cost
+	local v = Po.VendorPrice and Po.VendorPrice(id)
+	nlInfo:SetText(("You hold %d. Cost %s each. Usual price %s. A vendor pays %s.\nSet your price and stock, or Skip to decide later."):format(
+		l and l.n or 0, cost and Money(cost) or "unknown", usual and Money(usual) or "unknown", v and Money(v) or "nothing"))
+	local own = Po.SetPrices()[id]
+	local guess = own or usual or (cost and math.ceil(cost * 1.5))
+	nlPrice:SetText(guess and CB.PlainMoney(guess) or "")
+	local t = CB.Char().stock and CB.Char().stock[id]
+	nlStock:SetText(t and tostring(t) or "")
+	nl:Show()
+end
+-- an item nobody lists: ask about it (once a session)
+function Po.AskNoListing(id, l)
+	if CB.paused or Po.asked[id] or not Po.On() then return end
+	Po.asked[id] = true
+	Po.askQueue[#Po.askQueue + 1] = { id = id, l = l }
+	if not nl.item then CB.After(0, function() if not nl.item then NextAsk() end end) end
+end
+function Po.SaveNoListing(priceText, stockText)
+	local it = nl.item
+	if not it then return end
+	local price = CB.ParseMoney(CB.Trim(priceText or ""))
+	Po.SetPrices()[it.id] = (price and price > 0) and price or nil
+	local n = tonumber(CB.Trim(stockText or ""))
+	if CB.Stock and CB.Stock.SetTarget then CB.Stock.SetTarget(it.id, n or 0) end
+	if CB.Log then
+		CB.Log("setting", "%s (nobody lists it): sell at %s, keep %d in stock", CB.ItemLabel(it.id), price and Money(price) or "the usual price", n or 0)
+	end
+	Po.Redraw()
+	NextAsk()
+end
+local save = UI.Button(nl, "CraftingBuddyNoListingSave", "Save", 80, function() Po.SaveNoListing(nlPrice:GetText(), nlStock:GetText()) end,
+	"Keep this price and stock target.")
+save:SetPoint("BOTTOMRIGHT", -14, 12)
+local skip = UI.Button(nl, "CraftingBuddyNoListingSkip", "Skip", 80, function() NextAsk() end, "Not now: asked again next session.")
+skip:SetPoint("RIGHT", save, "LEFT", -6, 0)

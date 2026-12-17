@@ -47,6 +47,7 @@ a comment that says what it does in more detail.
 | `imported` | when Item Sniper's recipes were copied |
 | `vendors` | `[npcID] = { name, map, x, y, items = { [itemID] = true }, t }`: vendors seen, for the vendor finder (0.28.0) |
 | `log` | `{ { t, k, m, ch, step } }`: the activity log, newest 3000 (0.27.0) |
+| `setPrices` | `setPrices[itemID] = copper`: the price you set in the "Nothing listed" box, posted at while nobody lists the item (0.36.0) |
 | `cityMaps` | `cityMaps[cityName] = uiMapID`, learned when you stand in a capital, for the shipped capital sellers (`Vendors.KNOWN`; 0.33.0) |
 | `logHide` | `logHide[kind] = true` for the kinds the Activity log window leaves out (0.32.0; "message" hidden until set) |
 | `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch, cancel, mail } }` (a cancel is counted when made, by any addon: `mail` until its mail is taken; 0.31.0), `soldWaiting[auctionID] = { id, n, t }` (Sold rows of the Auctions tab whose mail is not taken yet; 0.31.0), `rates[itemID]` (the sale rate last logged; 0.31.0), `spent = { { t, id, n, g, w, ch } }` (gold spent on mats, w = "ah" or "vendor"; 0.21.0) (kept 400 days); `names[itemName] = itemID` |

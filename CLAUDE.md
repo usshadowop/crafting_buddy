@@ -21,7 +21,7 @@
    one line each and ask which to adopt here; change nothing for them until the owner says so. Then move the
    marker (a documentation-only commit).
 
-   **Notes read up to: S16 (2026-12-17).** S13 (Pause), S14 (layouts, with a default per place) and S16 (Minimize all) are built here.
+   **Notes read up to: S18 (2026-12-17).** S13 (Pause), S14 (layouts, with a default per place), S16 (Minimize all), S17 (scrolling settings) and S18 (layouts keep minimized or expanded) are built here.
 
 `docs/CODE-OVERVIEW.md` maps the code (files, saved data, main flows). `docs/HANDOFF.md` is where the last chat
 left off. A chat that ends a stretch of work brings it up to date.
