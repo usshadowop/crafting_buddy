@@ -7,10 +7,10 @@
 	* The price: one copper under the lowest listing, read fresh (a reading under a minute old; else the Selling
 	  window reads that one item through the gate first, like the shopping order). Nothing listed: the usual price
 	  (History.Usual), else TSM's DBMarket.
-	* The floor, on what you get after the house's cut (5% / 15%): at least the cost plus "Minimum profit %" and at
-	  least the cost plus "Minimum profit (gold)" (each left out when 0 or empty). "Post at anything above cost"
-	  replaces both with: more than the cost. A line under its floor is not posted (it says so). A line with no cost
-	  in the ledger is not posted either, unless liquidating (/cb cost sets one).
+	* (0.41.0, Jon: decide on today's prices, what you paid is for the reports) The floor: more than a vendor pays,
+	  after the house's cut. What the goods cost you (first in, first out) does not hold them back: under it they
+	  are posted all the same, marked "under what you paid", and the Profit columns show the loss. The minimum
+	  profit settings decide what gets crafted (Stock.Pays, at today's prices), not what made goods sell for.
 	* Liquidate: posts at any price, the lowest listing less "Liquidate: cut %" (nothing listed: the usual price less
 	  it). No floor. If the game asks to confirm a low price, liquidation confirms; otherwise the post is dropped.
 	* A press (the Post button or the key under Key Bindings > AddOns): one PostCommodity of all the units in the
@@ -33,11 +33,11 @@ CB.AddOption({ key = "sellOn", kind = "check", label = "Selling window (post cra
 	help = "Off to start with. Ticked: the Selling button on the main window, /cb post and the Post key post what you crafted, under the rules below. Unticked: none of it does anything.",
 	onChange = function() Po.Apply() end })
 CB.AddOption({ key = "postMinPct", kind = "number", label = "Minimum profit %", default = 20, min = 0, max = 1000, width = 50,
-	help = "Posts an item only when what you get after the house's cut is at least this much over what it cost you (its materials, first in, first out). 20: at least 20% over the cost. 0: no minimum by percent." })
+	help = "Crafts and restocks an item only when what it sells for after the house's cut is at least this much over what its materials cost at today's prices. 20: at least 20% over. 0: no minimum by percent. Goods already made are posted at the market price whatever they cost you, as long as that beats a vendor." })
 CB.AddOption({ key = "postMinGold", kind = "money", label = "Minimum profit (gold)", default = nil, width = 80,
-	help = "Posts an item only when what you get after the cut is at least this much over its cost, per item (such as 1g50s). Empty: no minimum in gold. With both set, both must be met." })
-CB.AddOption({ key = "postAboveCost", kind = "check", label = "Post at anything above cost", default = false,
-	help = "Ticked: posts whenever what you get after the cut is more than the item cost you, whatever the minimum profit says." })
+	help = "Crafts and restocks an item only when it brings at least this much over its materials at today's prices, per item (such as 1g50s), after the cut. Empty: no minimum in gold. With both set, both must be met." })
+CB.AddOption({ key = "postAboveCost", kind = "check", label = "Craft at anything above cost", default = false,
+	help = "Ticked: crafts and restocks whenever an item brings more after the cut than its materials cost at today's prices, whatever the minimum profit says." })
 CB.AddOption({ key = "postLiquidate", kind = "check", label = "Liquidate: post at any price", default = false,
 	help = "Ticked: posts everything at any price, the lowest listing less the cut below, to sell fast. No minimum, no cost needed. Untick it when you are done." })
 CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 0, min = 0, max = 90, width = 50,
@@ -178,30 +178,22 @@ function Po.Build()
 			l.price = ref and math.max(1, pct > 0 and math.floor(ref * (1 - pct / 100)) or (l.low and ref - 1 or ref)) or nil
 		else
 			l.price = base and math.max(1, base) or nil
-			if l.cost then
-				if s.postAboveCost then
-					l.floor = Gross(l.cost + 1)
-				else
-					local a = Gross(l.cost * (1 + (tonumber(s.postMinPct) or 0) / 100))
-					local b = Gross(l.cost + (tonumber(s.postMinGold) or 0))
-					l.floor = math.max(a, b)
-				end
-			end
 		end
 		-- (0.15.0, Jon) the statuses are Item Sniper's where they mean the same: due, yours lowest, loss, vendor,
 		-- no price; Crafting Buddy's own: under your minimum, no cost, checking
 		l.mine = Po.OwnLowest(id)
 		l.vendor = Po.VendorPrice(id)
+		if not l.liq and l.vendor then l.floor = Gross(l.vendor + 1) end
 		local net = l.price and Hs.Net(l.price)
 		if not l.fresh then l.status = "read"
 		elseif l.mine and l.low and l.mine <= l.low then l.status = "lowest"
 		elseif not l.price then l.status = "noprice"
 		elseif l.liq then l.status = "post"
 		elseif l.vendor and net and net <= l.vendor then l.status = "vendor"
-		elseif not l.cost then l.status = "nocost"
-		elseif net <= l.cost then l.status = "loss"
-		elseif l.price < l.floor then l.status = "low"
-		else l.status = "post" end
+		else
+			l.status = "post"
+			l.underPaid = l.cost and net <= l.cost or nil -- (posted all the same; shown, and the Profit columns say how much)
+		end
 		lines[#lines + 1] = l
 	end
 	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
@@ -350,7 +342,7 @@ Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r"
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
 	read = "|cff888888checking...|r" }
 Po.STATUS_HELP = {
-	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price)",
+	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
 	lowest = "yours are up at the lowest price: nothing more goes up until someone lists it for less, or yours sell",
 	loss = "after the auction house's cut it would bring no more than it cost: not posted",
 	vendor = "after the cut it would bring no more than a vendor pays: sell it to a vendor instead",
@@ -448,8 +440,8 @@ local function Row(i)
 		if l.cost then GameTooltip:AddLine(("Cost %s each: materials %s (first in, first out)%s."):format(Money(l.cost), Money(l.matCost or l.cost),
 			(l.listing or 0) > 0 and (", posting " .. Money(l.listing) .. " (the deposits lost on listings that do not sell, from your sale rate)") or ""), 1, 1, 1, true) end
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
-		if l.floor then GameTooltip:AddLine(("Your minimum: %s (after the cut: the cost %s)."):format(Money(l.floor),
-			CB.S().postAboveCost and "plus a copper" or ("plus " .. (tonumber(CB.S().postMinPct) or 0) .. "%" .. ((tonumber(CB.S().postMinGold) or 0) > 0 and (" and plus " .. Money(CB.S().postMinGold)) or ""))), 0.8, 0.8, 0.8, true) end
+		if l.floor then GameTooltip:AddLine(("The minimum: %s, so that after the cut it brings more than a vendor pays."):format(Money(l.floor)), 0.8, 0.8, 0.8, true) end
+		if l.underPaid then GameTooltip:AddLine("Under what you paid for it: posted all the same (today's price decides; the loss shows in Profit).", 1, 0.55, 0.1, true) end
 		local rev, prof = Po.Potential(l)
 		if rev then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
 			prof and (prof >= 0 and (", " .. Money(prof) .. " profit") or (", a loss of " .. Money(-prof))) or ""), 1, 1, 1, true) end
@@ -521,7 +513,7 @@ function Po.Draw()
 			c[9]:SetText(Po.ProfitText(prof))
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
-			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
+			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.underPaid and " |cffff8800(under cost)|r" or ""))
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
 			row:Show()
@@ -561,8 +553,7 @@ function Po.Draw()
 	else pui.next:SetText("Nothing may be posted now: see each line.") end
 	local s = CB.S()
 	local rule = s.postLiquidate and ("|cffff8800Liquidating:|r %d%% under the lowest, no minimum."):format(tonumber(s.postLiqPct) or 10)
-		or s.postAboveCost and "Posts at anything above cost."
-		or ("Minimum: %d%% over cost%s, after the cut."):format(tonumber(s.postMinPct) or 0, (tonumber(s.postMinGold) or 0) > 0 and (" and " .. Money(s.postMinGold) .. " over") or "")
+		or "Posts at the market price, whatever the goods cost you, as long as it beats a vendor."
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
 	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
 	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)

@@ -4,13 +4,29 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.41.0
+
+Your rule (Jon, 2026-12-17): today's prices decide; what you paid is for the reports.
+
+- **Crafting** (main window, Stock, Auto, holding a craft that no longer pays) goes by today's prices, as before:
+  a craft is made when it sells for more than its materials cost today, by your minimum profit settings.
+- **Selling posts goods you have already made at the market price, even under what you paid**, as long as it
+  brings more than a vendor pays after the cut. Such a line shows "due (under cost)", and the Profit columns still
+  show the loss against what you paid. Goods with no known cost are posted too. The "Minimum" column is now the
+  vendor floor.
+- **Settings:** "Minimum profit %", "Minimum profit (gold)" and "Craft at anything above cost" (was "Post at
+  anything above cost") now decide what gets crafted and restocked, not what made goods sell for. Same saved values.
+- Stats and the Selling Profit columns keep counting first in, first out, so you can see which buys went badly.
+- Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.40.1
 
 - **Vendor finder Ping no longer trips the "blocked from an action" box.** The chat line from 0.38.0 named the call:
   SetRaidTarget, the raid marker (/tm) the Ping put over the vendor. The game does not allow it on a vendor NPC.
   Ping now only targets the vendor and pings them; the target frame and the ping show where they stand. Not tested
   in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/b1c5fb600675d42f65f4d53d132e2f2fc8cf85a7.zip
 
 ## 0.40.0
 

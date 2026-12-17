@@ -43,7 +43,7 @@ do
 	W.run(4)
 	local l = line(BOLT)
 	check(l and l.fresh and l.low == 7000 and l.price == 6999, "read: lowest 70s, posts at 69s99c")
-	check(l.cost == 5000 and l.floor == math.ceil(6000 / 0.95) and l.status == "post", "floor: 20% over 50s after the 5% cut; post")
+	check(l.cost == 5000 and l.status == "post" and not l.underPaid, "over what it cost: due")
 	local n = posts()
 	W.press(function() CraftingBuddy_PostPressed("down") end)
 	W.run(1)
@@ -52,26 +52,24 @@ do
 	check(#W.violations == 0, "the post ran inside the press")
 end
 
-print("== under the minimum: not posted; above cost posts; a gold minimum")
+print("== under what you paid: posted all the same at the market price (Jon: today's price decides), never under a vendor")
 do
 	W.setBag(BOLT, 10)
+	ah.listings[BOLT] = { { unitPrice = 5000, quantity = 20 } }
+	CB.prices.faction.now[BOLT] = { low = 5000, qty = 20, t = time() }
+	local l = line(BOLT)
+	check(l.price == 4999 and l.status == "post" and l.underPaid, "49s99c after the cut is under the 50s paid: due, marked under cost")
+	O.Set("postMinPct", 500); O.Set("postMinGold", 100000)
+	check(line(BOLT).status == "post", "the minimum profit settings do not hold made goods back")
+	O.Set("postMinPct", 20); O.Set("postMinGold", nil)
+	local it = W.items[BOLT]
+	local was = it.sellPrice
+	it.sellPrice = 4900
+	l = line(BOLT)
+	check(l.status == "vendor" and l.floor == math.ceil(4901 / 0.95), "after the cut no more than a vendor pays: not posted")
+	it.sellPrice = was
 	ah.listings[BOLT] = { { unitPrice = 6000, quantity = 20 } }
 	CB.prices.faction.now[BOLT] = { low = 6000, qty = 20, t = time() }
-	local l = line(BOLT)
-	check(l.price == 5999 and l.status == "low", "59s99c after the cut is under 20% over cost: not posted")
-	local n = posts()
-	W.chat = {}
-	W.press(function() CraftingBuddy_PostPressed("down") end)
-	check(posts() == n, "a press posts nothing")
-	O.Set("postAboveCost", true)
-	l = line(BOLT)
-	check(l.listing > 0 and l.status == "post" and l.floor == math.ceil((5001 + l.listing) / 0.95), "Post at anything above cost (the deposits lost counted in the cost): posts " .. l.listing)
-	O.Set("postAboveCost", false)
-	O.Set("postMinPct", 0)
-	O.Set("postMinGold", 1000)
-	l = line(BOLT)
-	check(l.floor == math.ceil((6000 + l.listing) / 0.95) and l.status == "low", "a 10s minimum in gold: the same floor, not posted")
-	O.Set("postMinGold", nil); O.Set("postMinPct", 20)
 end
 
 print("== liquidation: any price, a cut under the lowest, confirming the game's warning")
@@ -92,7 +90,7 @@ do
 	ah.postWarnBelow = nil
 	check(line(BOLT).status == "lowest", "yours just went up at 54s, under the lowest 60s: yours lowest, nothing more goes up")
 	Po.own = {}
-	check(line(BOLT).status == "nocost", "not liquidating, no cost: not posted (/cb cost)")
+	check(line(BOLT).status == "post" and not line(BOLT).underPaid, "not liquidating, no cost known: posted at the market price all the same")
 end
 
 print("== liquidate one item (its row's box), or everything with the leftover materials")
@@ -134,7 +132,7 @@ do
 	check(line(BOLT).status == "post", "someone lists under yours: due again")
 	Po.own = {}
 	at(5200)
-	check(line(BOLT).status == "loss", "51s99c less the cut is under the 50s it cost: loss")
+	check(line(BOLT).status == "post" and line(BOLT).underPaid, "51s99c less the cut is under the 50s it cost: due, marked under cost")
 	local it = W.items[BOLT]
 	local was = it and it.sellPrice
 	if it then it.sellPrice = 6000 end

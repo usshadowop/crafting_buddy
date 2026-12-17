@@ -7,7 +7,7 @@
 	  auctions recorded since (Sales.lua) are added and taken off.
 	* Restock: when stock is under the target and the item still pays (its profit after the cut, with the materials
 	  bought or made as the plan says, meets the Selling minimum: Minimum profit % and Minimum profit (gold), or just
-	  above cost with "Post at anything above cost"), the shortfall's crafts are put on the queue. The queue then
+	  above cost with "Craft at anything above cost"), the shortfall's crafts are put on the queue. The queue then
 	  drives the shopping order (materials, intermediates made first) and the crafting window as for any queued
 	  recipe. An item that no longer pays is not restocked; the Stock window says why.
 	* The next step: one press of the Step key, or a turn of the scroll wheel (an option), does whichever is next, one
