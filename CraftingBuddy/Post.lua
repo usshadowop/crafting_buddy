@@ -260,6 +260,7 @@ BINDING_NAME_CRAFTINGBUDDY_POST = "Crafting Buddy: post the next crafted item"
 
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
 	if not Po.inflight then return end
+	if CB.Log then CB.Log("post", "posted %d %s at %s", Po.inflight.n or 1, CB.ItemLabel(Po.inflight.id), Money(Po.inflight.price or 0)) end
 	Po.inflight, G.hold = nil, nil
 	Po.Redraw()
 end)

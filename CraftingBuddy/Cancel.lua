@@ -179,6 +179,7 @@ function Cn.Press()
 	m.n, m.t = (m.n or 0) + a.qty, time()
 	ch.inMail[a.id] = m
 	Print("cancelling %d %s at %s: %d of others' are cheaper. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
+	if CB.Log then CB.Log("cancel", "cancelled %d %s at %s: %d of others' units were cheaper", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead) end
 	CB.After(1, function() if CB.Stock then CB.Stock.wantOwned = true end end)
 	Cn.Redraw()
 	return true

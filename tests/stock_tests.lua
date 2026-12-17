@@ -322,3 +322,25 @@ do
 	O.Set("autoBuy", true); O.Set("autoCraft", true)
 	W.fire("AUCTION_HOUSE_CLOSED")
 end
+
+print("== the activity log: purchases, posts, cancels, restocks with their time; a window and an export")
+do
+	local n0 = #(CB.db.log or {})
+	CB.Order.Bought(CLOTH, 5, 5000)
+	CB.Order.inflight = nil
+	CB.Log("restock", "queued %d crafts of %s", 2, "Bolt")
+	local log = CB.db.log
+	check(#log >= n0 + 2, "entries added")
+	local found
+	for i = n0 + 1, #log do if log[i].k == "buy" and log[i].m:find("bought 5") and log[i].t then found = true end end
+	check(found, "a purchase is logged with its time")
+	St.Step()
+	CB.Log("info", "after a step")
+	check(log[#log].step == true, "what follows a press of the step key is marked [step]")
+	CB.ActivityLog.Toggle()
+	check(CraftingBuddyLog:IsShown(), "/cb log opens the window")
+	check(CB.ActivityLog.Export():find("restock"), "the export has the entries")
+	CB.ActivityLog.Toggle()
+	CB.stepAt = nil
+	CB.Char().inMail = {}
+end

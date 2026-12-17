@@ -170,7 +170,8 @@ function St.Restock()
 				-- (0.23.0, Jon) the stock is worth the limit already: nothing new until some sells; a restock
 				-- already under way (a craft made) keeps its made count but asks for no more
 				l.status, l.why = "full", over
-				if q and q.restock then
+				if q and q.restock and (q.crafts or 0) > (q.made or 0) then
+					if CB.Log then CB.Log("restock", "held back %s: %s", CB.ItemLabel(id), over) end
 					if (q.made or 0) == 0 then CB.Char().queue[m.recipeID] = nil else q.crafts = q.made end
 				end
 			else
@@ -178,6 +179,7 @@ function St.Restock()
 				-- (crafts made so far count: the queue's Left is what is still to make)
 				if not q then
 					CB.Char().queue[m.recipeID] = { made = 0, at = time(), crafts = want, restock = true }
+					if CB.Log then CB.Log("restock", "queued %d craft%s of %s: %d held of %d wanted", want, want > 1 and "s" or "", CB.ItemLabel(id), l.have, target) end
 				elseif q.restock then
 					q.crafts = (q.made or 0) + want
 				elseif R.Left(m.recipeID) < want then
@@ -274,6 +276,7 @@ end)
 -------------------------------------------------------------------------------
 
 function St.Step()
+	CB.stepAt = GetTime() -- (the activity log marks what follows as done by the step key or the wheel)
 	if G.open then
 		-- (0.20.0, Jon) the order of the steps: post what is ready for sale, then craft (sellable crafts before the
 		-- make-first parts: C.Next), then buy; reading prices for posting last. A purchase on its way finishes first.
@@ -286,6 +289,7 @@ function St.Step()
 		local Po = CB.Post
 		local post = s.autoPost ~= false and Po and Po.On()
 		if buy and O.inflight then return O.Press() end
+		if post and Po.inflight and GetTime() - Po.inflight.at >= Po.TIMEOUT then Po.inflight = nil end -- (no answer: let it go)
 		if post and not Po.inflight and Po.Next() then return Po.Press() end
 		-- (0.22.0, Jon) Auto cancel: an auction others have undercut, after the posts
 		local Cn = CB.Cancel
@@ -295,7 +299,9 @@ function St.Step()
 			if t or closed then return CB.Crafter.Press() end -- (closed: Press opens that profession first)
 		end
 		if buy and (O.prep or O.NextToRead()) then return O.Press() end
-		if post and (Po.inflight or Po.NextToRead()) then return Po.Press() end
+		-- (0.27.0) a post on its way: the wheel stays quiet (it said "a post is still on its way" at every tick)
+		if post and Po.inflight and GetTime() - Po.inflight.at < Po.TIMEOUT then return false end
+		if post and Po.NextToRead() then return Po.Press() end
 		if CB.Crafter.Busy() then return false end -- (crafting, nothing else to do: quiet)
 		if St.saidAt and GetTime() - St.saidAt < 5 then return false end -- (the wheel ticks fast: say it once)
 		St.saidAt = GetTime()

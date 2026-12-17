@@ -113,6 +113,7 @@ function S.Record(name, n, gross, cut, t)
 	local profit = S.Profit(sale)
 	Print("sold %d %s for %s%s.", n, CB.ItemLabel(id), Money(gross - (cut or 0)),
 		profit and (": profit " .. Money(profit)) or " (cost unknown: /cb cost)")
+	if CB.Log then CB.Log("sale", "sold %d %s for %s after the cut%s", n, CB.ItemLabel(id), Money(gross - (cut or 0)), profit and (", profit " .. Money(profit)) or ", cost unknown") end
 	CB.Fire("CB_SALES", id)
 	return sale
 end

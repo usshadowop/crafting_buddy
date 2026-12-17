@@ -165,6 +165,7 @@ function C.Crafted(id, rec)
 	local queued = R.Queued(id) and true or false
 	if rec.out then L.Add(rec.out, make, unit, queued and (guessed > 0 and "craft?" or "craft") or (guessed > 0 and "made?" or "made")) end
 	R.Made(id, 1)
+	if CB.Log then CB.Log("craft", "crafted %s%s (cost %s each)", make > 1 and (make .. " ") or "", rec.out and CB.ItemLabel(rec.out) or (rec.name or "?"), CB.Money(unit)) end
 	CB.Fire("CB_LEDGER")
 	CB.Fire("CB_CRAFTED", id, rec, unit, make)
 	return unit

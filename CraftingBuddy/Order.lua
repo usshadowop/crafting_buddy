@@ -158,7 +158,11 @@ function O.Build()
 		elseif vendorCapped then status = "vendor"
 		elseif low then status = "wait"
 		else status = "buy" end -- (no live reading: the listings read before a press decide)
-		lines[#lines + 1] = { id = id, need = need[id], have = all, held = held, mail = mail, left = left, cap = cap, vendorCapped = vendorCapped, low = low, status = status }
+		-- (0.27.0, Jon) "have it all" while the units are in the bank or the mail, and the crafting window said the
+		-- bags lacked them: say where they are
+		local bags = CB.InBags(id)
+		if status == "done" and bags < need[id] then status = "fetch" end
+		lines[#lines + 1] = { id = id, need = need[id], have = all, held = held, mail = mail, bags = bags, left = left, cap = cap, vendorCapped = vendorCapped, low = low, status = status }
 	end
 	O.lines = lines
 	O.plan = plan
@@ -411,6 +415,7 @@ function O.Bought(id, qty, total)
 	if CB.Sales and CB.Sales.Spent then CB.Sales.Spent(id, qty, total, "ah") end
 	if CB.S().buySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.LOOT_WINDOW_COIN_SOUND, "Master") end
 	Print("bought %d %s for %s (%s each).", qty, CB.ItemLabel(id), Money(total), Money(total / qty))
+	if CB.Log then CB.Log("buy", "bought %d %s for %s (%s each) at the auction house", qty, CB.ItemLabel(id), Money(total), Money(total / qty)) end
 	O.Build()
 	CB.Fire("CB_RECIPES")
 	O.Redraw()
@@ -547,7 +552,7 @@ end)
 -------------------------------------------------------------------------------
 
 local OW, OROWS, OROW_H, OROWS_Y = 720, 14, 18, -112
-local win = UI.Window("CraftingBuddyOrder", { title = "Shopping: what the queue needs", width = OW, height = -OROWS_Y + OROWS * OROW_H + 100, x = -200, y = 60 })
+local win = UI.Window("CraftingBuddyOrder", { title = "Shopping: what the queue needs", width = OW, height = -OROWS_Y + OROWS * OROW_H + 116, x = -200, y = 60 })
 win:EnableMouseWheel(true)
 O.frame = win
 local oui = { rows = {}, offset = 0 }
@@ -597,10 +602,11 @@ do
 		"Ticked: Crafting Buddy buys nothing, at the auction house or a vendor, until you untick it. Crafting and posting go on.")
 	pause:SetPoint("BOTTOMLEFT", 196, 10)
 	oui.pause = pause
-	oui.money = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 52, "")
-	oui.money:SetWidth(OW - 24); oui.money:SetJustifyH("LEFT")
-	oui.spent = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 36, "")
-	oui.spent:SetWidth(OW - 24); oui.spent:SetJustifyH("LEFT")
+	-- (0.27.0) three lines that never wrap (two wrapped lines drew over each other in game)
+	oui.money = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 72, "")
+	oui.spent = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 56, "")
+	oui.goods = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 40, "")
+	for _, fs in ipairs({ oui.money, oui.spent, oui.goods }) do fs:SetWidth(OW - 24); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
 end
 
 O.STATUS_TEXT = { buy = "|cff00ff00buy|r", wait = "|cffffd100listed over the cap|r", vendor = "|cffff8800buy from vendor|r",
@@ -656,7 +662,15 @@ function O.Draw()
 			c[4]:SetText(l.left > 0 and ("|cffffffff%d|r"):format(l.left) or "|cff888888-|r")
 			c[5]:SetText(l.low and Money(l.low) or "|cff888888?|r")
 			c[6]:SetText(l.cap and Money(l.cap) or "|cff888888?|r")
-			c[7]:SetText(O.STATUS_TEXT[l.status] or l.status)
+			if l.status == "fetch" then
+				local bank = math.max(0, (l.held or 0) - (l.bags or 0))
+				local where = {}
+				if bank > 0 then where[#where + 1] = bank .. " in the bank" end
+				if (l.mail or 0) > 0 then where[#where + 1] = l.mail .. " in the mail" end
+				c[7]:SetText(("|cffff8800have it: %s|r"):format(#where > 0 and table.concat(where, ", ") or "not in the bags"))
+			else
+				c[7]:SetText(O.STATUS_TEXT[l.status] or l.status)
+			end
 			row:Show()
 		elseif row then
 			row.line = nil
@@ -711,8 +725,8 @@ function O.DrawMoney()
 	local unk = (us + ut + uw) > 0 and " |cff888888(some sales have no cost: /cb cost)|r" or ""
 	local goods = units > 0 and ("%d, worth about %s (cost %s)%s"):format(units, G0(worth), G0(cost),
 		unpriced > 0 and (", %d with no price"):format(unpriced) or "") or "none"
-	oui.spent:SetText(("|cffffd100Profit:|r this session %s, today %s, last 7 days %s%s     |cffffd100Crafted goods unsold:|r %s"):format(
-		Signed(ps), Signed(pt), Signed(pw), unk, goods))
+	oui.spent:SetText(("|cffffd100Profit:|r this session %s, today %s, last 7 days %s%s"):format(Signed(ps), Signed(pt), Signed(pw), unk))
+	oui.goods:SetText("|cffffd100Crafted goods unsold:|r " .. goods)
 end
 O.Redraw = UI.Throttled(function() O.Draw() end, 0.15)
 CB.On("PLAYER_MONEY", function() if CB.paused then return end if win:IsShown() then O.Redraw() end end)

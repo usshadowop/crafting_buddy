@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.26.0
+## 0.27.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The activity log, and three fixes from your screenshot.
+
+- **Log**: a Log button on the main window (and /cb log) opens a list of everything Crafting Buddy does, with
+  date and time: purchases at the auction house and from vendors, crafts, posts, sales, cancels, and restocks
+  queued or held back. Lines done by the next-step key or the scroll wheel are marked [step]. A button picks one
+  kind; Export gives the lines to copy. The newest 3000 are kept in the saved variables (CraftingBuddyDB.log), so
+  they can be read later to answer questions.
+- **Shopping vs Crafting**: Shopping said "have it all" for Fine Thread while Crafting said the bags lacked it.
+  Shopping counts the bank and the mail too; Crafting can only use the bags. Shopping now says where they are
+  ("have it: 4 in the bank" / "in the mail") so you know to fetch them.
+- **Overlapping money lines** at the bottom of Shopping: now three lines that never wrap.
+- **"a post is still on its way" spam**: the scroll wheel stays quiet while a post is on its way.
+- Not tested in game. Saved data: a new log list; settings unchanged.
+
+## 0.26.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/929f5fb3848b131a494bae090bab11fe8760288c.zip
 
 Choose what the automation does.
 
