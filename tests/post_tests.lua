@@ -365,3 +365,12 @@ do
 		check(true, "(no row drawn here)")
 	end
 end
+
+print("== the Selling window has an On AH column: your units of the item up now")
+do
+	local heads = {}
+	for _, h in ipairs(Po.COLS) do heads[h[1]] = h end
+	check(heads["On AH"] and heads["On AH"][2] > heads["In bags"][2] and heads["On AH"][2] < heads["Cost"][2], "On AH sits between In bags and Cost")
+	local row = _G.CraftingBuddyPostRow1
+	if row and row.line then check(row.cells[11]:GetText() ~= nil, "a row fills it") end
+end

@@ -339,7 +339,7 @@ end)
 -- The window
 -------------------------------------------------------------------------------
 
-local PW, ROWS, ROW_H, ROWS_Y = 980, 14, 18, -92
+local PW, ROWS, ROW_H, ROWS_Y = 1030, 14, 18, -92
 local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 104, x = 200, y = -60 })
 win:EnableMouseWheel(true)
 Po.frame = win
@@ -401,9 +401,11 @@ do
 	end
 	local hl = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 0, 0, "Length:")
 	hl:ClearAllPoints(); hl:SetPoint("RIGHT", prev, "LEFT", -4, 0)
-	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
-		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" },
-		{ "Revenue", 600, 75, "RIGHT" }, { "Profit each", 680, 70, "RIGHT" }, { "Profit, all", 755, 75, "RIGHT" }, { "", 840, 95 } }
+	-- (0.38.3, Jon) "On AH": your units of the item up at the auction house now; the 11th column, drawn beside In bags
+	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 310, 80, "RIGHT" }, { "Lowest", 395, 80, "RIGHT" },
+		{ "Post at", 480, 80, "RIGHT" }, { "Minimum", 565, 80, "RIGHT" },
+		{ "Revenue", 650, 75, "RIGHT" }, { "Profit each", 730, 70, "RIGHT" }, { "Profit, all", 805, 75, "RIGHT" }, { "", 890, 95 },
+		{ "On AH", 260, 45, "RIGHT" } }
 	Po.COLS = heads
 	for _, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
@@ -517,6 +519,8 @@ function Po.Draw()
 			local each = prof and (l.n or 0) > 0 and math.floor(prof / l.n) or nil
 			c[8]:SetText(Po.ProfitText(each))
 			c[9]:SetText(Po.ProfitText(prof))
+			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
+			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
 			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
@@ -528,9 +532,10 @@ function Po.Draw()
 	end
 	-- the total line: everything in the bags, revenue at today's prices after the cut, and profit over its cost
 	-- (0.34.0, Jon) and what a liquidation now would yield: everything a copper under the lowest listing
-	local units, rev, prof, unknown, lrev, lprof = 0, 0, 0, 0, 0, 0
+	local units, rev, prof, unknown, lrev, lprof, upAll = 0, 0, 0, 0, 0, 0, 0
 	for _, l in ipairs(lines) do
 		units = units + (l.n or 0)
+		upAll = upAll + (CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0)
 		local r, p = Po.Potential(l)
 		rev = rev + (r or 0)
 		if p then prof = prof + p elseif r then unknown = unknown + 1 end
@@ -543,6 +548,7 @@ function Po.Draw()
 		t[1]:SetText(not shown and "" or line == 1 and ("Total (%d item%s, at the prices shown)"):format(#lines, #lines == 1 and "" or "s")
 			or "|cffff8800If liquidated now|r (a copper under the lowest)")
 		t[2]:SetText(shown and line == 1 and tostring(units) or "")
+		t[11]:SetText(shown and line == 1 and tostring(upAll) or "")
 		t[7]:SetText(shown and Money(line == 1 and rev or lrev) or "")
 		t[9]:SetText(shown and Po.ProfitText(line == 1 and prof or lprof) or "")
 		t[10]:SetText(shown and line == 1 and unknown > 0 and ("|cff888888%d without a cost|r"):format(unknown) or "")
@@ -573,6 +579,7 @@ Po.Redraw = UI.Throttled(function() Po.Draw() end, 0.15)
 CB.On("CB_PRICES", function() Po.Redraw() end)
 CB.On("CB_OPTIONS", function() Po.Redraw() end)
 CB.On("CB_LEDGER", function() Po.Redraw() end)
+CB.On("CB_ONAH", function() Po.Redraw() end)
 CB.On("BAG_UPDATE_DELAYED", function() Po.Redraw() end)
 CB.On("AUCTION_HOUSE_CLOSED", function() Po.Redraw() end)
 UI.OnShow(win, function() Po.Draw() end)

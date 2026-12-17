@@ -4,12 +4,19 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.39.0
+
+- **Selling window: an "On AH" column** beside In bags, with how many of that item you have up at the auction house
+  now (from the Auctions list; sold ones not counted). The total line adds them up. The window is a little wider.
+  It updates whenever the Auctions list is read. Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.38.2
 
 - **Selling window rows show the game's item tooltip again**, so TSM's prices (and any other addon's lines) appear
   when you hover an item. Crafting Buddy's own lines (cost, minimum, revenue, status) follow below them, as in the
   Shopping window. Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/6153132cc7b8de154609e236118cd7c1fe07538b.zip
 
 ## 0.38.1
 
