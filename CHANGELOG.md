@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.11.0
+## 0.11.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Windows stack properly: the one you open or click is in front, and nothing shows through it.
+
+- Every window has a solid background now (before, the rows of the windows behind showed through it).
+- A window comes to the front when it opens and when you click or drag it. Each starts on a layer of its own, so
+  their rows no longer mix.
+
+Not tested in game. Saved settings: unchanged.
+
+## 0.11.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/1312329dc326c125888ed77837d11ab40ce48dea.zip
 
 Auto mode, and vendor mats from the auction house when you allow it.
 

@@ -107,7 +107,7 @@ local sw = UI.Window("CraftingBuddySettings", { title = CB.TITLE .. " v" .. CB.V
 O.window = sw
 local swRefresh, swHeight = O.Build(sw, 16, -36, "CraftingBuddySettingsOption")
 sw:SetHeight(swHeight + 56)
-sw:SetScript("OnShow", function(self)
+UI.OnShow(sw, function(self)
 	self.title:SetText(CB.TITLE .. " v" .. CB.Version())
 	swRefresh()
 end)

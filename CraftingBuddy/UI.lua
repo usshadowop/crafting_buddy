@@ -67,7 +67,11 @@ function UI.Window(name, opts)
 	local win = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	win:SetSize(opts.width, opts.height)
 	win:SetPoint("CENTER", UIParent, "CENTER", opts.x or 0, opts.y or 40)
+	-- (0.11.1) Windows stack: one strata for all, a level of their own, raised when clicked (SetToplevel) or opened
+	-- (OnShow), and an opaque background, so a window's rows never show through another's (seen in game).
 	win:SetFrameStrata("HIGH")
+	win:SetFrameLevel(10 + #UI.windows * 40)
+	win:SetToplevel(true)
 	win:SetMovable(true)
 	win:EnableMouse(true)
 	win:RegisterForDrag("LeftButton")
@@ -80,9 +84,17 @@ function UI.Window(name, opts)
 			tile = true, tileSize = 16, edgeSize = 14,
 			insets = { left = 3, right = 3, top = 3, bottom = 3 },
 		})
-		win:SetBackdropColor(0, 0, 0, 0.92)
+		win:SetBackdropColor(0, 0, 0, 1)
 	end
-	win:SetScript("OnDragStart", function(self) self:StartMoving() end)
+	-- (a solid fill under everything: the dialog background texture alone lets what is behind show through)
+	local fill = win:CreateTexture(nil, "BACKGROUND", nil, -8)
+	fill:SetPoint("TOPLEFT", 3, -3)
+	fill:SetPoint("BOTTOMRIGHT", -3, 3)
+	fill:SetColorTexture(0.05, 0.05, 0.06, 1)
+	win.fill = fill
+	win:SetScript("OnShow", function(self) self:Raise(); if self.onShow then self.onShow(self) end end)
+	win:SetScript("OnMouseDown", function(self) self:Raise() end)
+	win:SetScript("OnDragStart", function(self) self:Raise(); self:StartMoving() end)
 	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.SaveWindow(self) end)
 	win.cbName = name
 	UI.windows[#UI.windows + 1] = win
@@ -163,6 +175,10 @@ function UI.Minimize(win, on)
 	end
 	UI.SaveWindow(win)
 end
+
+-- what a window does when it opens (after it comes to the front): use this, not SetScript("OnShow"), which
+-- would drop the raise
+function UI.OnShow(win, fn) win.onShow = fn end
 
 function UI.Text(parent, template, point, x, y, text)
 	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")

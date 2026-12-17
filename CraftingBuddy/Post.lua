@@ -340,7 +340,7 @@ CB.On("CB_OPTIONS", function() Po.Redraw() end)
 CB.On("CB_LEDGER", function() Po.Redraw() end)
 CB.On("BAG_UPDATE_DELAYED", function() Po.Redraw() end)
 CB.On("AUCTION_HOUSE_CLOSED", function() Po.Redraw() end)
-win:SetScript("OnShow", function() Po.Draw() end)
+UI.OnShow(win, function() Po.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) pui.offset = math.max(0, pui.offset - delta * 3); Po.Draw() end)
 
 function Po.Toggle()

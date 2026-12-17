@@ -122,3 +122,15 @@ do
 	check(p == "TOPLEFT" and x == 100 and y == 500 and win.minimized, "at login: back where it was, folded")
 	CB.UI.Minimize(win, false)
 end
+
+print("== windows stack: opened or clicked comes to the front, each on its own level, opaque")
+do
+	local a, b = CraftingBuddyStock, CraftingBuddyCrafter
+	check(a._toplevel and b._toplevel, "every window is toplevel (raised when clicked)")
+	check(a.fill ~= nil, "a solid fill under each window")
+	a:Show(); b:Show()
+	check(b._raisedAt > a._raisedAt, "the window opened last is in front")
+	a:GetScript("OnMouseDown")(a)
+	check(a._raisedAt > b._raisedAt, "a click brings a window to the front")
+	a:Hide(); b:Hide()
+end

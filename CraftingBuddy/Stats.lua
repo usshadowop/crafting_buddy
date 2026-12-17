@@ -235,7 +235,7 @@ function St.Draw()
 end
 St.Redraw = UI.Throttled(function() St.Draw() end, 0.2)
 CB.On("CB_SALES", function() St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)
-win:SetScript("OnShow", function() St.Draw() end)
+UI.OnShow(win, function() St.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
 
 function St.Toggle() if win:IsShown() then win:Hide() else win:Show() end end

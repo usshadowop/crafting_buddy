@@ -375,7 +375,7 @@ function St.Draw()
 	sui.sum:SetText(auto .. ((#lines == 0 and not CB.S().autoOn) and "No targets yet: type an item and how many to keep, then Set."
 		or ("Next step: %s%s."):format(key and ("the " .. key .. " key") or "/cb stepkey <key>", CB.S().stepWheel and " or the scroll wheel" or "")))
 end
-win:SetScript("OnShow", function() St.Restock(); St.Draw() end)
+UI.OnShow(win, function() St.Restock(); St.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
 
 function St.Toggle() if win:IsShown() then win:Hide() else win:Show() end end

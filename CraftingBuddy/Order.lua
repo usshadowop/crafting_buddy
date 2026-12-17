@@ -649,7 +649,7 @@ CB.On("MERCHANT_CLOSED", function() O.Redraw() end)
 CB.On("AUCTION_HOUSE_SHOW", function() O.Build(); if O.lines[1] then win:Show() end end)
 CB.On("AUCTION_HOUSE_CLOSED", function() O.Redraw() end)
 CB.Every(2, function() if win:IsShown() then O.Redraw() end end)
-win:SetScript("OnShow", function() O.Build(); O.Draw() end)
+UI.OnShow(win, function() O.Build(); O.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) oui.offset = math.max(0, oui.offset - delta * 3); O.Draw() end)
 
 function O.Toggle() if win:IsShown() then win:Hide() else win:Show() end end

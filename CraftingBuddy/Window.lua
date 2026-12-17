@@ -711,7 +711,7 @@ CB.On("BAG_UPDATE_DELAYED", function() W.Refresh() end)
 
 CB.Every(5, function() if win:IsShown() then W.DrawCost() end end)
 
-win:SetScript("OnShow", function() R.SyncProfs(); W.Draw() end)
+UI.OnShow(win, function() R.SyncProfs(); W.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta)
 	for _, row in pairs(ui.rows) do if row.crafts:HasFocus() then row.crafts:ClearFocus() end end
 	ui.offset = math.max(0, math.min(math.max(0, #ui.list - ROWS), ui.offset - delta * 3))

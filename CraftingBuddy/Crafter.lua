@@ -282,7 +282,7 @@ CB.On("TRADE_SKILL_SHOW", function()
 	end)
 end)
 CB.On("TRADE_SKILL_CLOSE", function() CB.After(0, function() C.ApplyWheel(); C.Redraw() end) end)
-win:SetScript("OnShow", function() C.ApplyWheel(); C.Draw() end)
+UI.OnShow(win, function() C.ApplyWheel(); C.Draw() end)
 win:SetScript("OnHide", function() C.ApplyWheel() end)
 win:SetScript("OnMouseWheel", function(_, delta) cui.offset = math.max(0, cui.offset - delta * 3); C.Draw() end)
 
