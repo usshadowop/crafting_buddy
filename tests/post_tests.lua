@@ -222,3 +222,14 @@ do
 	check(CB.db.ledger.lots[99999][1].s == "craft", "a stock target keeps its crafts for sale")
 	CB.Char().stock[99999] = nil; CB.db.ledger.lots[99999] = nil; CB.db.ledger.lots[BOLT] = nil
 end
+
+print("== a finished good filed as made is still for sale; a part filed as made is not")
+do
+	local PANTS = 99998
+	CB.Recipes.Each(function() end)
+	CB.db.ledger.lots[PANTS] = { { q = 2, c = 500000, s = "made", t = time(), ch = CB.CharKey() } }
+	CB.db.ledger.lots[BOLT] = { { q = 5, c = 100, s = "made", t = time(), ch = CB.CharKey() } }
+	check(CB.Ledger.Crafted(PANTS, nil, true) == 2, "goods: made lots count")
+	check(CB.Ledger.Crafted(BOLT, nil, false) == 0, "parts: made lots do not")
+	CB.db.ledger.lots[PANTS] = nil; CB.db.ledger.lots[BOLT] = nil
+end

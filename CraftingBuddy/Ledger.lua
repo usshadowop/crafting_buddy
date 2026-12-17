@@ -116,11 +116,15 @@ end
 CB.On("CB_LOADED", function() if CB.migrateLots then CB.migrateLots = nil; L.MigrateCraftLots() end end)
 
 -- units of an item this character crafted with Crafting Buddy for the queue and still holds (its "craft" lots)
-function L.Crafted(id, charKey)
+-- goods = true: also the "made" lots (a finished good, which no known recipe takes as a reagent, is for sale
+-- however it was filed: 0.20.0, Jon's Phoenix Pants were filed "made" once their recipe left the queue)
+function L.Crafted(id, charKey, goods)
 	if not CB.db then return 0 end
 	local me, n = charKey or CB.CharKey(), 0
 	for _, lot in ipairs(DB().lots[id] or {}) do
-		if lot.ch == me and type(lot.s) == "string" and lot.s:find("^craft") then n = n + (lot.q or 0) end
+		if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or (goods and lot.s:find("^made"))) then
+			n = n + (lot.q or 0)
+		end
 	end
 	return n
 end

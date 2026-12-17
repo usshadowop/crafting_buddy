@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.19.0
+## 0.20.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The order of the scroll, and finished goods in Selling.
+
+- One press or scroll now does things in this order: post a finished item that is ready to post (if selling is
+  on), then craft a queued item you can make now (robes, jackets, pants), then the make-first parts (bolts), then
+  buying. Before, the parts came first.
+- Selling shows every finished item you crafted, even if its recipe has since left the queue or been unticked.
+  Your Phoenix Pants were filed as "made" (not for sale) because their recipe was not in the queue when they
+  were crafted. A finished item that no recipe uses as a reagent is now always for sale. Parts like bolts still
+  stay out of Selling.
+- Watch for: an item you crafted before Crafting Buddy kept a record (no cost known) still cannot show, because
+  there is no record that Crafting Buddy made it.
+- Not tested in game. Saved settings unchanged.
+
+## 0.19.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/199d466e871be60efcf8e3235f3a6033dace47cd.zip
 
 Crafting times, and a different ding.
 

@@ -108,10 +108,14 @@ function Po.Build()
 	local s = CB.S()
 	-- (0.15.1, Jon) only what Crafting Buddy crafted is offered, and only as many as it crafted: not everything in
 	-- the bags that a known recipe makes, and not a make-first part the queue still needs (bolts for the boots)
-	local need = {}
+	local need, part = {}, {}
 	R.Each(function(rid, rec)
-		if R.Queued(rid) and (R.Left(rid) or 0) > 0 then
-			for _, r in ipairs(rec.reagents or {}) do if r.id then need[r.id] = (need[r.id] or 0) + 1 end end
+		local queued = R.Queued(rid) and (R.Left(rid) or 0) > 0
+		for _, r in ipairs(rec.reagents or {}) do
+			if r.id then
+				part[r.id] = true
+				if queued then need[r.id] = (need[r.id] or 0) + 1 end
+			end
 		end
 	end)
 	R.Each(function(_, rec)
@@ -119,7 +123,7 @@ function Po.Build()
 		if not id or seen[id] then return end
 		seen[id] = true
 		if (need[id] or 0) > 0 then return end
-		local n = math.min(CB.InBags(id), L.Crafted(id))
+		local n = math.min(CB.InBags(id), L.Crafted(id, nil, not part[id]))
 		if n <= 0 then return end
 		local l = { id = id, n = n, cost = L.GetCost(id), commodity = CB.Order.IsCommodity(id) }
 		l.low, l.fresh, l.listed = Po.Lowest(id)

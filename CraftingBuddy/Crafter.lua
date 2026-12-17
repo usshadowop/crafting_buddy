@@ -85,11 +85,15 @@ end
 function C.Next()
 	local tasks = C.Build()
 	if #tasks == 0 then return nil, "nothing queued: tick recipes in the main window" end
+	-- (0.20.0, Jon) what is sold first: a queued recipe that can be made now goes before the make-first parts
+	-- (bolts) for the others; then the parts, then the crafts they allow
 	local closed
-	for _, t in ipairs(tasks) do
-		if t.can > 0 then
-			if t.open then return t, math.min(t.left, t.can) end
-			closed = closed or t
+	for pass = 1, 2 do
+		for _, t in ipairs(tasks) do
+			if t.can > 0 and ((pass == 1) == not t.first) then
+				if t.open then return t, math.min(t.left, t.can) end
+				closed = closed or t
+			end
 		end
 	end
 	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name), closed end

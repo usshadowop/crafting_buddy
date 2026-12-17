@@ -166,3 +166,21 @@ do
 	C.last = nil
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a queued craft that can be made goes before the make-first parts")
+do
+	W.openTrade(tailoring()); W.run(1)
+	R.ClearQueue()
+	R.Pick(12053, true); R.SetCrafts(12053, "3")
+	W.setBag(4339, 2); W.setBag(2321, 6); W.setBag(4338, 20)
+	CB.S().makeSub = true
+	local tasks = C.Build()
+	local hasFirst = false
+	for _, t in ipairs(tasks) do if t.first then hasFirst = true end end
+	local t = C.Next()
+	check(hasFirst and t and t.id == 12053, "gloves (1 can be made) before the bolts for the rest: " .. tostring(t and t.rec.name))
+	W.setBag(4339, 0)
+	t = C.Next()
+	check(t and t.id == 3865, "no bolts left: the bolts are next")
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end

@@ -189,3 +189,30 @@ do
 	C.last = nil
 	W.fire("AUCTION_HOUSE_CLOSED"); W.run(1)
 end
+
+print("== the step's order: post what is ready, then craft, then buy")
+do
+	local C, Po, O = CB.Crafter, CB.Post, CB.Order
+	local on, nxt, press, cnext, cpress, onext = Po.On, Po.Next, Po.Press, C.Next, C.Press, O.NextToRead
+	local did
+	Po.On = function() return true end
+	Po.Next = function() return { id = BOLT } end
+	Po.Press = function() did = "post" return true end
+	C.Next = function() return { id = 3865 }, 1 end
+	C.Press = function() did = "craft" return true end
+	O.NextToRead = function() return { id = CLOTH } end
+	local opress = O.Press
+	O.Press = function() did = "buy" return true end
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(1)
+	C.last = nil; O.inflight, O.prep = nil, nil
+	CraftingBuddy_StepPressed("down")
+	check(did == "post", "something ready for sale: it is posted first")
+	Po.Next = function() return nil end
+	CraftingBuddy_StepPressed("down")
+	check(did == "craft", "then a craft")
+	C.Next = function() return nil, "nothing" end
+	CraftingBuddy_StepPressed("down")
+	check(did == "buy", "then buying")
+	Po.On, Po.Next, Po.Press, C.Next, C.Press, O.NextToRead, O.Press = on, nxt, press, cnext, cpress, onext, opress
+	W.fire("AUCTION_HOUSE_CLOSED"); W.run(1)
+end
