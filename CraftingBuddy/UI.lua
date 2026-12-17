@@ -27,6 +27,42 @@ function UI.Tip(widget, text, title)
 end
 
 -- A movable window that Escape closes. opts: { title, width, height, cog = true (the settings cog by the X) }
+-- every window, and where each was left: CraftingBuddyDB.windows[name] = { x, y (its top left corner), min }
+UI.windows = {}
+local function WinDB(name)
+	if not CB.db then return nil end
+	CB.db.windows = type(CB.db.windows) == "table" and CB.db.windows or {}
+	if name then
+		CB.db.windows[name] = type(CB.db.windows[name]) == "table" and CB.db.windows[name] or {}
+		return CB.db.windows[name]
+	end
+	return CB.db.windows
+end
+local function TopLeft(win)
+	local okL, left = pcall(win.GetLeft, win)
+	local okT, top = pcall(win.GetTop, win)
+	if okL and okT and type(left) == "number" and type(top) == "number" then return left, top end
+end
+function UI.SaveWindow(win)
+	local d = WinDB(win.cbName)
+	if not d then return end
+	local x, y = TopLeft(win)
+	if x then d.x, d.y = x, y end
+	d.min = win.minimized and true or nil
+end
+-- puts each window back where it was left, folded or not (at login)
+function UI.RestoreWindows()
+	for _, win in ipairs(UI.windows) do
+		local d = WinDB(win.cbName)
+		if d and type(d.x) == "number" and type(d.y) == "number" then
+			win:ClearAllPoints()
+			win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", d.x, d.y)
+		end
+		if d and d.min then UI.Minimize(win, true) end
+	end
+end
+CB.On("CB_LOADED", function() UI.RestoreWindows() end)
+
 function UI.Window(name, opts)
 	local win = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	win:SetSize(opts.width, opts.height)
@@ -47,7 +83,9 @@ function UI.Window(name, opts)
 		win:SetBackdropColor(0, 0, 0, 0.92)
 	end
 	win:SetScript("OnDragStart", function(self) self:StartMoving() end)
-	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.SaveWindow(self) end)
+	win.cbName = name
+	UI.windows[#UI.windows + 1] = win
 	if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name) end
 	local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
@@ -95,9 +133,8 @@ function UI.Minimize(win, on)
 		return ok and type(point) == "string" and point:find("BOTTOM") ~= nil
 	end
 	-- (keep the title bar where it is: anchor the top left corner before the height changes)
-	local okL, left = pcall(win.GetLeft, win)
-	local okT, top = pcall(win.GetTop, win)
-	if okL and okT and type(left) == "number" and type(top) == "number" then
+	local left, top = TopLeft(win)
+	if left then
 		win:ClearAllPoints()
 		win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 	end
@@ -124,6 +161,7 @@ function UI.Minimize(win, on)
 		win.minimized = false
 		win.MinimizeButton:SetText("-")
 	end
+	UI.SaveWindow(win)
 end
 
 function UI.Text(parent, template, point, x, y, text)

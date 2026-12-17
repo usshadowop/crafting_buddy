@@ -40,6 +40,7 @@ a comment that says what it does in more detail.
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
 | `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch } }` (kept 400 days); `names[itemName] = itemID` |
+| `windows[name]` | `{ x, y, min }`: where each window's top left corner was left, and whether it is minimized (`UI.SaveWindow`, `UI.RestoreWindows` at `CB_LOADED`) |
 | `ledger` | `lots[itemID] = { { q, c, s, t, ch } }` (units, unit cost, source, time, character), oldest first; `unknown[itemID]` = units used with no lot |
 
 `CraftingBuddyPricesDB` (account): `[house]` (`faction` / `neutral`) = `{ now = { [itemID] = { low, qty, t } }, hist = { [itemID] = { [localDay] = "h,min,sum,n,qty;..." } } }`; `keyLevel[itemID]` = the item level the house files it under (learned from answers).

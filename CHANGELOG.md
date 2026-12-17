@@ -4,9 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.8.0
+## 0.8.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Windows remember where you left them and whether they were minimized.
+
+- Every Crafting Buddy window keeps its place when you drag it, and its folded (minimized) state, across /reload
+  and logins.
+
+Not tested in game. Saved settings: a new windows table (where each window is).
+
+## 0.8.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/c0d2329f24ebf9d3df423342145820dc691641b1.zip
 
 Crafting Buddy posts what you crafted, never under your minimum profit; every window can be minimized.
 

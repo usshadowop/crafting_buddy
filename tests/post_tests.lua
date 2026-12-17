@@ -92,3 +92,18 @@ do
 	win:Hide()
 	W.fire("AUCTION_HOUSE_CLOSED")
 end
+
+print("== a window's place and folded state are kept")
+do
+	local win = CraftingBuddyStats
+	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
+	local d = CB.db.windows and CB.db.windows.CraftingBuddyStats
+	check(d and d.min == true, "folded: saved")
+	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
+	check(d.min == nil, "opened again: saved")
+	d.x, d.y, d.min = 100, 500, true
+	CB.UI.RestoreWindows()
+	local p, _, rp, x, y = win:GetPoint(1)
+	check(p == "TOPLEFT" and x == 100 and y == 500 and win.minimized, "at login: back where it was, folded")
+	CB.UI.Minimize(win, false)
+end
