@@ -4,9 +4,30 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.24.0
+## 0.25.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Window layouts** (the standard for every addon with several windows: `research/WINDOW-LAYOUTS.md` in
+`wow_addon_notes`). A **Layouts** button on the main window opens the Layouts window: type a name and press Save
+to keep every Crafting Buddy window as it is now (open or not, where, folded or not). A click on a saved name
+brings that layout back. Each row has **AH** and **Prof** buttons: press one to make that layout the default at
+the auction house or at a profession window, and it loads by itself whenever that place opens (once per opening,
+gold text marks the default; a second press clears it). The x on a row deletes the layout. The same by hand:
+`/cb layout` opens the window; `/cb layout save <name>`, `load <name>`, `delete <name>`, `default <name> [ah|prof]`,
+`default off [ah|prof]`, `list`.
+
+- The settings window, the Layouts window and the export box are never part of a layout.
+- Nothing loads while the addon is paused.
+- Watch for: the windows the addon opens by itself at a place (Shopping at the auction house when the queue
+  needs something) open first; the layout then has the last word, so a default layout that has Shopping closed
+  closes it. Save the layout with Shopping open if you want it there.
+
+Saved settings: new `layouts`, `layout` and `defaultLayouts` tables; nothing else changes. Not tested in game.
+
+## 0.24.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/25634b6b08aa4ddd15f47f80306cc50be552cd2a.zip
 
 Pause buying.
 
