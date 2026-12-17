@@ -345,6 +345,19 @@ end
 
 -- the queue entry of a recipe, or nil
 function R.Queued(id) return CB.Char().queue[id] end
+-- (0.30.0, Jon) a queued recipe whose output no longer pays (a loss, or under the Selling minimum) is held: not
+-- crafted, and its reagents are not kept for it, so other crafts use them or Selling sells them. It comes back by
+-- itself when it pays again. Returns why, or nil. Only for recipes whose output is sold (not a make-first part).
+function R.Held(id)
+	if not (CB.db and CB.S().holdLoss and CB.Stock and CB.Stock.Pays) then return nil end
+	local q = CB.Char().queue[id]
+	if not q then return nil end
+	local rec = R.Get(id)
+	if not (rec and rec.out) then return nil end
+	local ok, why = CB.Stock.Pays(rec)
+	if ok or why == "no price" then return nil end
+	return why or "does not pay"
+end
 -- how many crafts a queued recipe is for: its own number, else Crafts of each; and whether it has its own
 function R.Crafts(id)
 	local q = CB.Char().queue[id]

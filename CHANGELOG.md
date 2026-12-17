@@ -4,9 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.29.0
+## 0.30.0
+
+- A queued craft whose item now sells at a loss, or under your Selling minimum, is **held**: Crafting Buddy will not make it, and the Crafting window shows "held" with the reason. This catches a price drop between buying the materials and crafting (the Runecloth Belt case).
+- A held craft's materials are no longer kept for it. Other queued crafts can use them, Shopping stops buying for it, and "Liquidate everything" in Selling can sell the leftovers.
+- When the item pays again, the craft comes back into the queue by itself. Both changes go into the log.
+- New setting "Hold crafts that no longer pay" (on by default) in the crafting settings. Turn it off to craft regardless.
+- Make-first parts such as bolts are still made for the crafts that pay.
+- Not tested in game yet. Saved settings are unchanged apart from the new option.
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+## 0.29.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/607099a66ee5e687a7130e97beed579b5bc45b9d.zip
 
 Liquidating.
 

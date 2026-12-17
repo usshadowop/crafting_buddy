@@ -184,3 +184,31 @@ do
 	check(t and t.id == 3865, "no bolts left: the bolts are next")
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a queued craft that now sells at a loss is held; its materials are freed; it comes back when it pays")
+do
+	W.openTrade(tailoring()); W.run(1)
+	R.ClearQueue()
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	W.setBag(4339, 4); W.setBag(2321, 4); W.setBag(4338, 0)
+	CB.S().makeSub = false
+	local now = CB.prices.faction.now
+	now[4339] = { low = 10000, qty = 50, t = time() }
+	now[2321] = { low = 100, qty = 50, t = time() }
+	now[10024] = { low = 5000, qty = 5, t = time() } -- 2 bolts cost 2g, the gloves sell for 50s: a loss
+	local tasks = C.Build()
+	local t, why = C.Next()
+	check(tasks[1] and tasks[1].held and not t and why:find("held"), "held at a loss: " .. tostring(why))
+	local need = CB.Prices.Need()
+	check(not need[4339] and not need[2321], "nothing bought for a held craft")
+	now[10024] = { low = 90000, qty = 5, t = time() }
+	t = C.Next()
+	check(t and t.id == 12053, "pays again: made again")
+	CB.S().holdLoss = false
+	now[10024] = { low = 5000, qty = 5, t = time() }
+	t = C.Next()
+	check(t and t.id == 12053, "the option off: made even at a loss")
+	CB.S().holdLoss = true
+	now[4339], now[2321], now[10024] = nil, nil, nil
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end

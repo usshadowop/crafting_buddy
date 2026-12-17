@@ -238,6 +238,7 @@ function P.Need()
 	end
 	R.Each(function(id, rec)
 		local left = R.Left(id)
+		if left > 0 and R.Held(id) then plan.held = plan.held or {}; plan.held[id] = true; left = 0 end
 		if left > 0 then
 			for _, r in ipairs(rec.reagents or {}) do
 				if not r.opt or optional then add(r.id, r.n * left, 1) end

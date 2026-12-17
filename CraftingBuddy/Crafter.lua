@@ -29,6 +29,8 @@ CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profess
 	help = "Opens the crafting window when you open a profession that has something to make for the queue." })
 CB.AddOption({ key = "craftDing", kind = "check", label = "Ding when the next craft is ready", default = true,
 	help = "A bell (the ready check sound) when a batch Crafting Buddy started has finished and the next craft can be made: your cue to scroll or press again. Never the whisper sound." })
+CB.AddOption({ key = "holdLoss", kind = "check", label = "Hold crafts that no longer pay", default = true,
+	help = "A queued craft whose item now sells at a loss (or under your Selling minimum) is not made, and its materials are freed for the other crafts or for Selling. It is made again by itself once it pays." })
 CB.AddOption({ key = "openProf", kind = "check", label = "Open the profession a craft needs", default = true,
 	help = "When the next craft belongs to a profession whose window is not open (Tailoring, say), a press of Craft, the step key or the scroll wheel opens that profession's window first; the next press crafts. Off: it only tells you which one to open." })
 
@@ -76,7 +78,23 @@ function C.Build()
 		tasks[#tasks + 1] = t
 	end
 	for _, rid in ipairs(plan.order) do add(rid, plan.crafts[rid] or 0, true) end
-	R.Each(function(id) if R.Queued(id) then add(id, R.Left(id), false) end end)
+	R.Each(function(id)
+		if R.Queued(id) then
+			add(id, R.Left(id), false)
+			local t = seen[id]
+			if t then
+				t.held = R.Held(id)
+				C.heldSeen = C.heldSeen or {}
+				if (t.held and true or false) ~= (C.heldSeen[id] or false) then
+					C.heldSeen[id] = t.held and true or false
+					if CB.Log then
+						CB.Log("craft", t.held and "%s held: %s; its materials are free for other crafts" or "%s pays again: back in the queue",
+							t.rec.name, t.held or "")
+					end
+				end
+			end
+		end
+	end)
 	C.tasks = tasks
 	return tasks
 end
@@ -90,14 +108,16 @@ function C.Next()
 	local closed
 	for pass = 1, 2 do
 		for _, t in ipairs(tasks) do
-			if t.can > 0 and ((pass == 1) == not t.first) then
+			if t.can > 0 and not t.held and ((pass == 1) == not t.first) then
 				if t.open then return t, math.min(t.left, t.can) end
 				closed = closed or t
 			end
 		end
 	end
 	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name), closed end
-	local t = tasks[1]
+	local t
+	for _, x in ipairs(tasks) do if not x.held then t = x break end end
+	if not t then return nil, "every queued craft is held: it does not pay now" end
 	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
 end
 
@@ -357,7 +377,9 @@ function C.Draw()
 				.. (going and (" |cff66ccff%d of %d made|r"):format(b.done, b.n) or ""))
 			c[2]:SetText(tostring(t.left))
 			c[3]:SetText(t.can > 0 and tostring(math.min(t.can, t.left)) or "|cffff60600|r")
-			if t.can <= 0 then
+			if t.held then
+				c[4]:SetText(("|cffff9040held: %s|r"):format(t.held))
+			elseif t.can <= 0 then
 				c[4]:SetText(("|cffff6060needs %d more %s|r"):format(t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?"))
 			elseif not t.open then
 				c[4]:SetText(("|cffffd100open %s|r"):format(t.prof))
@@ -389,8 +411,9 @@ function C.Draw()
 	-- total crafting time of everything left, from the crafts timed so far
 	local total, untimed = 0, 0
 	for _, t in ipairs(tasks) do
-		local secs = C.Time(t.id)
-		if secs then total = total + secs * t.left else untimed = untimed + 1 end
+		local secs = not t.held and C.Time(t.id)
+		if t.held then
+		elseif secs then total = total + secs * t.left else untimed = untimed + 1 end
 	end
 	local totalText = #tasks > 0 and (("Total crafting time: about |cffffffff%s|r%s. "):format(C.Duration(total),
 		untimed > 0 and (" (+ %d recipe(s) not timed yet)"):format(untimed) or "")) or ""
