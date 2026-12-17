@@ -76,6 +76,9 @@ ChatFrameUtil = {
 	AddSystemMessage = function(msg) local info = ChatTypeInfo.SYSTEM; DEFAULT_CHAT_FRAME:AddMessage(msg, info.r, info.g, info.b) end,
 }
 ChatTypeInfo = { SYSTEM = { r = 1, g = 1, b = 0 } }
+-- the game's line for a sale (GlobalStrings, forever branch) [source]; it arrives as a CHAT_MSG_SYSTEM event
+ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."
+function W.buyerFound(itemName) W.fire("CHAT_MSG_SYSTEM", ERR_AUCTION_SOLD_S:format(itemName), "", "", "", "", "", 0, 0, "", 0) end
 function W.systemLine(msg, frames)
 	local shown = {}
 	for _, f in ipairs(frames) do

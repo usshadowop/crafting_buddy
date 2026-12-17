@@ -252,8 +252,11 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
 		local id = a and a.itemKey and a.itemKey.itemID
 		if id and not CB.Secret(id) and Sa and a.auctionID then
-			if a.status == sold then Sa.SeenSold(a.auctionID, id, a.quantity or 1)
-			else Sa.owned[a.auctionID] = { id = id, n = a.quantity or 1 } end
+			-- (0.37.0) the price goes along: what a sale waiting in the mail is expected to bring
+			local price = a.buyoutAmount or (a.unitPrice and (a.unitPrice * (a.quantity or 1)))
+			if CB.Secret(price) then price = nil end
+			if a.status == sold then Sa.SeenSold(a.auctionID, id, a.quantity or 1, price)
+			else Sa.owned[a.auctionID] = { id = id, n = a.quantity or 1, price = price } end
 		end
 		if id and not CB.Secret(id) then
 			if a.status ~= sold then counts[id] = (counts[id] or 0) + (a.quantity or 1)

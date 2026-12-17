@@ -1,7 +1,8 @@
 --[[
 	Crafting Buddy  -  the sales and profit window (FOUNDATION.md Choice B, Jon 2026-12-17).
 
-	One line per item over a time range (7 days, 30 days, 90 days, all): made, posted, sold, returned, the average
+	One line per item over a time range (7 days, 30 days, 90 days, all): made, posted, sold, sold with the gold still
+	in the mail (0.37.0: counted from the Auctions tab and the game's "buyer found" line), returned, the average
 	price a unit sold for, your sale rate (units sold / units posted), what the sales brought in after the house's cut,
 	what the units sold cost (first in, first out), deposits lost, and the profit. The heading row sorts. Export
 	shows one line per sale in an edit box to copy (ctrl-A, ctrl-C). Ctrl-click a line: the item's price history.
@@ -48,15 +49,16 @@ CB.On("CB_SALES", function(id, why)
 	end
 end)
 
--- the lines of the table over the last `days` days (0: all): { id, made, posted, sold, returned, gross, net, cost,
--- unknown (units sold with no cost), lost, profit (nil while unknown units remain) }; and the totals
+-- the lines of the table over the last `days` days (0: all): { id, made, posted, sold, inMail, returned, gross, net,
+-- cost, unknown (units sold with no cost), lost, profit (nil while unknown units remain), pending (what the sales in
+-- the mail should bring; nil while one has no price or no cost) }; and the totals
 function St.Rows(days)
 	local since = (days and days > 0) and (time() - days * 86400) or 0
 	local by, list = {}, {}
 	local function row(id)
 		local r = by[id]
 		if not r then
-			r = { id = id, made = 0, posted = 0, sold = 0, returned = 0, gross = 0, net = 0, cost = 0, unknown = 0, lost = 0 }
+			r = { id = id, made = 0, posted = 0, sold = 0, inMail = 0, returned = 0, gross = 0, net = 0, cost = 0, unknown = 0, lost = 0 }
 			by[id] = r
 			list[#list + 1] = r
 		end
@@ -76,8 +78,16 @@ function St.Rows(days)
 			r.unknown = r.unknown + (e.unknown or 0)
 		end
 	end
-	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0 }
+	local waiting = S.Waiting(since)
+	for id, w in pairs(waiting) do
+		local r = row(id)
+		r.inMail = w.n
+		if w.unpriced == 0 and w.uncosted == 0 then r.pending = w.net - w.cost end
+	end
+	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0, inMail = 0, pending = 0, pendingUnknown = 0 }
 	for _, r in ipairs(list) do
+		tot.inMail = tot.inMail + r.inMail
+		if r.pending then tot.pending = tot.pending + r.pending elseif r.inMail > 0 then tot.pendingUnknown = tot.pendingUnknown + r.inMail end
 		r.avg = r.sold > 0 and r.gross / r.sold or nil
 		r.rate = r.posted > 0 and math.min(1, r.sold / r.posted) or nil
 		r.profit = r.unknown == 0 and (r.net - r.cost - r.lost) or nil
@@ -106,7 +116,7 @@ end
 -- The window
 -------------------------------------------------------------------------------
 
-local SW, ROWS, ROW_H, ROWS_Y = 900, 16, 18, -70
+local SW, ROWS, ROW_H, ROWS_Y = 960, 16, 18, -70
 local win = UI.Window("CraftingBuddyStats", { title = "Sales and profit", width = SW, height = -ROWS_Y + ROWS * ROW_H + 70, x = 0, y = -40 })
 win:EnableMouseWheel(true)
 St.frame = win
@@ -118,13 +128,14 @@ St.COLS = {
 	{ key = "made", text = "Made", x = 205, w = 45, j = "RIGHT" },
 	{ key = "posted", text = "Posted", x = 255, w = 50, j = "RIGHT" },
 	{ key = "sold", text = "Sold", x = 310, w = 45, j = "RIGHT" },
-	{ key = "returned", text = "Back", x = 360, w = 45, j = "RIGHT" },
-	{ key = "avg", text = "Avg price", x = 410, w = 80, j = "RIGHT" },
-	{ key = "rate", text = "My rate", x = 495, w = 50, j = "RIGHT" },
-	{ key = "net", text = "After cut", x = 550, w = 80, j = "RIGHT" },
-	{ key = "cost", text = "Cost", x = 635, w = 80, j = "RIGHT" },
-	{ key = "lost", text = "Deposits", x = 720, w = 60, j = "RIGHT" },
-	{ key = "profit", text = "Profit", x = 785, w = 90, j = "RIGHT" },
+	{ key = "inMail", text = "In mail", x = 360, w = 55, j = "RIGHT" },
+	{ key = "returned", text = "Back", x = 420, w = 45, j = "RIGHT" },
+	{ key = "avg", text = "Avg price", x = 470, w = 80, j = "RIGHT" },
+	{ key = "rate", text = "My rate", x = 555, w = 50, j = "RIGHT" },
+	{ key = "net", text = "After cut", x = 610, w = 80, j = "RIGHT" },
+	{ key = "cost", text = "Cost", x = 695, w = 80, j = "RIGHT" },
+	{ key = "lost", text = "Deposits", x = 780, w = 60, j = "RIGHT" },
+	{ key = "profit", text = "Profit", x = 845, w = 90, j = "RIGHT" },
 }
 
 local function RangeText() return St.range > 0 and ("Last %d days"):format(St.range) or "All time" end
@@ -197,6 +208,10 @@ local function Row(i)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(CB.ItemLabel(r.id))
 		GameTooltip:AddLine(("Sold %d of %d posted; %d came back (expired or cancelled)."):format(r.sold, r.posted, r.returned), 1, 1, 1, true)
+		if r.inMail > 0 then
+			GameTooltip:AddLine(("%d more sold, gold still in the mail: counted as Sold once you take it%s."):format(r.inMail,
+				r.pending and (", should bring about " .. Money(r.pending)) or ""), 0.4, 1, 0.4, true)
+		end
 		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no cost in the ledger: /cb cost <item> <price> sets one."):format(r.unknown), 1, 0.6, 0.2, true) end
 		GameTooltip:AddLine("Profit = after the cut - cost (first in, first out) - deposits lost on returned auctions (an estimate).", 0.7, 0.7, 0.7, true)
 		GameTooltip:AddLine("Ctrl-click: price history.", 0.6, 0.6, 0.6, true)
@@ -235,21 +250,29 @@ function St.Draw()
 			row.data = r
 			local c = row.cells
 			c[1]:SetText(CB.ItemLabel(r.id))
-			c[2]:SetText(num(r.made)); c[3]:SetText(num(r.posted)); c[4]:SetText(num(r.sold)); c[5]:SetText(num(r.returned))
-			c[6]:SetText(money(r.avg))
-			c[7]:SetText(r.rate and ("%.2f"):format(r.rate) or "|cff888888-|r")
-			c[8]:SetText(money(r.net)); c[9]:SetText(r.unknown > 0 and "|cffff8800?|r" or money(r.cost)); c[10]:SetText(money(r.lost))
-			c[11]:SetText(r.profit and ((r.profit < 0 and "|cffff6060-" .. Money(-r.profit) .. "|r") or Money(r.profit)) or "|cffff8800?|r")
+			c[2]:SetText(num(r.made)); c[3]:SetText(num(r.posted)); c[4]:SetText(num(r.sold))
+			c[5]:SetText(r.inMail > 0 and ("|cff60ff60%d|r"):format(r.inMail) or "|cff888888-|r")
+			c[6]:SetText(num(r.returned))
+			c[7]:SetText(money(r.avg))
+			c[8]:SetText(r.rate and ("%.2f"):format(r.rate) or "|cff888888-|r")
+			c[9]:SetText(money(r.net)); c[10]:SetText(r.unknown > 0 and "|cffff8800?|r" or money(r.cost)); c[11]:SetText(money(r.lost))
+			c[12]:SetText(r.profit and ((r.profit < 0 and "|cffff6060-" .. Money(-r.profit) .. "|r") or Money(r.profit)) or "|cffff8800?|r")
 			row:Show()
 		elseif row then
 			row.data = nil
 			row:Hide()
 		end
 	end
-	sui.total:SetText(("%s: %d sold, %s after the cut, profit %s%s"):format(RangeText(), tot.sold, Money(tot.net), Money(tot.profit),
-		tot.unknown > 0 and (" (%d units with no cost left out)"):format(tot.unknown) or ""))
+	local inMail = ""
+	if tot.inMail > 0 then
+		inMail = ("; |cff60ff60%d sold, in the mail|r"):format(tot.inMail)
+		if tot.pending ~= 0 or tot.pendingUnknown == 0 then inMail = inMail .. (" (about %s more once taken%s)"):format(Money(tot.pending),
+			tot.pendingUnknown > 0 and (", %d units unpriced"):format(tot.pendingUnknown) or "") end
+	end
+	sui.total:SetText(("%s: %d sold, %s after the cut, profit %s%s%s"):format(RangeText(), tot.sold, Money(tot.net), Money(tot.profit),
+		tot.unknown > 0 and (" (%d units with no cost left out)"):format(tot.unknown) or "", inMail))
 	sui.note:SetText(#list == 0 and "Nothing yet: sales are recorded when you take their gold from the mail, posts when the house takes them." or
-		"Sales count when you take their gold from the mail; posts by any addon or by hand.")
+		"Sold counts when you take the gold from the mail; In mail is sold, gold on its way (the Auctions tab, or the buyer-found line in chat).")
 end
 St.Redraw = UI.Throttled(function() St.Draw() end, 0.2)
 CB.On("CB_SALES", function() St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)

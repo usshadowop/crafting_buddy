@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.37.0
+
+- **"In mail" column in the Sales and profit window** (open it with the Stats button or `/cb stats`). It counts auctions that have sold but whose gold you have not taken from the mail yet. The total line at the top says "N sold, in the mail (about X more once taken)". Hover a line to see how many are in the mail and what they should bring.
+  - A sale is known the moment the game says "A buyer has been found for your auction of ..." in chat, or when the Auctions tab shows it Sold, whichever comes first.
+  - The expected profit is the price it was up at, less the house's cut, less the item's average cost in the ledger. If the price or the cost is not known, the figure is left out and the count still shows.
+  - When you take the gold from the mail, the sale moves into Sold as before. It is never counted twice: a chat line and the Auctions tab naming the same auction are one sale.
+  - The chat line names the item but not the stack, so when several auctions of that item are up, the smallest stack is taken as the one that sold. A later read of the Auctions tab corrects it.
+- The window is a little wider to fit the column.
+- Not tested in game: the exact text of the chat line on Forever is taken from the game's string table and not yet seen. Saved data is unchanged (the waiting sales already saved gain a price).
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.36.0
 
 - **"Nothing listed" box.** When the Selling window reads an item you hold that nobody has up at the auction house, a box pops up. It shows how many you hold, what they cost, the usual price and the vendor price. You type the price to sell at (such as 1g50s) and how many to keep in stock, then press Save.
@@ -14,7 +26,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Pop-up boxes are no longer part of saved window layouts.
 - Not tested in game. Saved data gains the prices you set.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/ec1f0915734a8f9402fb2add3c015ec40d09bab5.zip
 
 ## 0.35.0
 

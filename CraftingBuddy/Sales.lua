@@ -14,6 +14,10 @@
 	  AUCTION_HOUSE_AUCTION_CREATED answers, with their deposit. Returned auctions ("Auction expired" / "Auction
 	  canceled" mails, no invoice) are counted when taken, with the deposit lost (the average deposit per unit posted
 	  of that item, times the units: an estimate).
+	* Sold, in the mail (0.37.0, Jon): a sale is known before its gold comes, from the Auctions tab's Sold rows (0.31.0)
+	  and from the game's "A buyer has been found for your auction of X" line (CHAT_MSG_SYSTEM). It waits in
+	  soldWaiting until the mail's gold is taken, and the Sales window shows it as "In mail" with the profit it should
+	  bring (the price it was up at, less the cut, less the item's average cost in the ledger).
 	* Crafts: each craft Crafter.lua counts (CB_CRAFTED), with its cost.
 
 	Saved in CraftingBuddyDB.sales (account-wide): sold, made, posted, returned: lists of { t, id, n, ... }, kept 400
@@ -120,13 +124,82 @@ function S.Record(name, n, gross, cut, t)
 end
 
 -- (0.31.0, Jon) a sale counts for the sale rate the moment the Auctions tab shows it Sold, before its mail comes:
--- soldWaiting[auctionID] = { id, n, t } until the mail's gold is taken (then it is a sale) or 31 days pass
-function S.SeenSold(auctionID, id, n)
+-- soldWaiting[auctionID] = { id, n, t, price, house } until the mail's gold is taken (then it is a sale) or 31 days
+-- pass. (0.37.0, Jon) the Sales window shows them too, as "In mail", with the profit they should bring.
+-- A sale the game announces in chat ("A buyer has been found for your auction of X") before the Auctions tab is
+-- read again is keyed "chat<n>"; the next read of the tab, or the mail, replaces it (never two for one sale).
+local chatKeys = 0
+function S.SeenSold(auctionID, id, n, price)
 	if not (auctionID and id) or S.Known and not S.Known(id) then return end
 	local w = DB().soldWaiting
 	if w[auctionID] then return end
-	w[auctionID] = { id = id, n = n or 1, t = time() }
+	if type(auctionID) ~= "string" then
+		-- the tab names the auction: a chat entry of the same item was this sale
+		for k, e in pairs(w) do if e.chat and e.id == id then w[k] = nil break end end
+	end
+	w[auctionID] = { id = id, n = n or 1, t = time(), price = price, house = CB.House and CB.House.PriceHouse() or nil,
+		chat = type(auctionID) == "string" or nil }
 	CB.Fire("CB_SALES", id, "a sale")
+end
+-- the game's chat line for a sale (ERR_AUCTION_SOLD_S) names the item only: an auction of it you had up, as last
+-- read, is taken as the one sold (the smallest stack when several); with none read, one unit at the usual price
+function S.SoldByChat(itemName)
+	local id = S.IdOf(itemName)
+	if not (id and S.Known(id)) then return end
+	local bk, best
+	for k, a in pairs(S.owned) do if a.id == id and (not best or a.n < best.n) then bk, best = k, a end end
+	if bk then
+		S.owned[bk] = nil
+		S.SeenSold(bk, id, best.n, best.price)
+	else
+		chatKeys = chatKeys + 1
+		S.SeenSold("chat" .. chatKeys .. "@" .. time(), id, 1, nil)
+	end
+	if CB.Log then CB.Log("sale", "a buyer was found for %s: its gold is on the way by mail", CB.ItemLabel(id)) end
+end
+do
+	local function Pattern(fmt)
+		return (fmt:gsub("[%%%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%%%s", "(.+)"))
+	end
+	local pats = { Pattern("A buyer has been found for your auction of %s.") }
+	if type(ERR_AUCTION_SOLD_S) == "string" and ERR_AUCTION_SOLD_S ~= "" then table.insert(pats, 1, Pattern(ERR_AUCTION_SOLD_S)) end
+	-- (not anchored: with chat timestamps on, the line starts with the time)
+	CB.On("CHAT_MSG_SYSTEM", function(msg)
+		if not CB.db or type(msg) ~= "string" or CB.Secret(msg) then return end
+		for _, pat in ipairs(pats) do
+			local name = msg:match(pat)
+			if name then S.SoldByChat(name) return end
+		end
+	end)
+end
+-- sales waiting in the mail since a time, per item: { n, net (after the cut; nil while a price is unknown), cost
+-- (nil while the ledger has no cost) }, and the totals
+function S.Waiting(since)
+	local by, tot = {}, { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }
+	for k, e in pairs(DB().soldWaiting) do
+		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
+		elseif e.t >= (since or 0) then
+			local r = by[e.id]
+			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }; by[e.id] = r end
+			r.n = r.n + e.n
+			local price = e.price
+			if not price then
+				local u = CB.Prices and CB.Prices.Reading and CB.Prices.Reading(e.id)
+				u = (u and u.low) or (CB.History and CB.History.Usual and CB.History.Usual(e.id))
+				price = u and u * e.n or nil
+			end
+			if price then r.net = r.net + CB.House.Net(price, e.house) else r.unpriced = r.unpriced + e.n end
+			local c = L.GetCost(e.id)
+			if c then r.cost = r.cost + c * e.n else r.uncosted = r.uncosted + e.n end
+		end
+	end
+	for _, r in pairs(by) do
+		r.net = math.floor(r.net + 0.5)
+		r.cost = math.floor(r.cost + 0.5)
+		tot.n, tot.net, tot.cost = tot.n + r.n, tot.net + r.net, tot.cost + r.cost
+		tot.unpriced, tot.uncosted = tot.unpriced + r.unpriced, tot.uncosted + r.uncosted
+	end
+	return by, tot
 end
 function S.TakeWaiting(id, n)
 	local w, best, bk = DB().soldWaiting, nil, nil
