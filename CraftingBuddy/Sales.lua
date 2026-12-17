@@ -96,8 +96,9 @@ local function OnTake(i)
 		gross = buyout or bid or 0, cut = consignment or 0, deposit = deposit or 0, n = tonumber(count) or 1, buyer = buyer }
 end
 if hooksecurefunc then
-	hooksecurefunc("TakeInboxMoney", OnTake)
-	hooksecurefunc("AutoLootMailItem", OnTake)
+	-- (0.16.0: a paused addon records nothing)
+	hooksecurefunc("TakeInboxMoney", function(i) if not CB.paused then OnTake(i) end end)
+	hooksecurefunc("AutoLootMailItem", function(i) if not CB.paused then OnTake(i) end end)
 end
 
 -- one sale, recorded (from a mail, or by a test)
@@ -187,8 +188,8 @@ local function OnTakeItem(i)
 	end
 end
 if hooksecurefunc then
-	hooksecurefunc("TakeInboxItem", function(i) OnTakeItem(i) end)
-	hooksecurefunc("AutoLootMailItem", function(i) OnTakeItem(i) end)
+	hooksecurefunc("TakeInboxItem", function(i) if not CB.paused then OnTakeItem(i) end end)
+	hooksecurefunc("AutoLootMailItem", function(i) if not CB.paused then OnTakeItem(i) end end)
 end
 
 -------------------------------------------------------------------------------
@@ -221,10 +222,11 @@ local function OnPost(kind, confirm, loc, duration, qty, a, b)
 	S.posting[#S.posting + 1] = { id = id, n = qty or 1, unit = unit, duration = duration, deposit = Deposit(kind, loc, id, duration, qty or 1), at = GetTime() }
 end
 if hooksecurefunc and C_AuctionHouse then
-	hooksecurefunc(C_AuctionHouse, "PostCommodity", function(...) OnPost("commodity", false, ...) end)
-	hooksecurefunc(C_AuctionHouse, "ConfirmPostCommodity", function(...) OnPost("commodity", true, ...) end)
-	hooksecurefunc(C_AuctionHouse, "PostItem", function(...) OnPost("item", false, ...) end)
-	hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", function(...) OnPost("item", true, ...) end)
+	local function Hook(name, kind, confirm) hooksecurefunc(C_AuctionHouse, name, function(...) if not CB.paused then OnPost(kind, confirm, ...) end end) end -- (0.16.0: not while paused)
+	Hook("PostCommodity", "commodity", false)
+	Hook("ConfirmPostCommodity", "commodity", true)
+	Hook("PostItem", "item", false)
+	Hook("ConfirmPostItem", "item", true)
 end
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
 	local p = table.remove(S.posting, 1)

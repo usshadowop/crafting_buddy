@@ -37,6 +37,7 @@ CB.DEFAULTS = {
 	sort = "name",          -- the main list's order (Window.lua: name, cost, profit, margin, rate, myRate, station)
 	sortDesc = false,       -- highest first
 	flat = false,           -- one list over every profession instead of a heading per profession
+	paused = false,         -- (0.16.0) Pause: the addon does nothing until unticked; kept over a /reload
 }
 
 CB.db = nil      -- CraftingBuddyDB once ADDON_LOADED has run
@@ -56,6 +57,7 @@ function CB.InitDB()
 	Table(db, "vendorBuy")  -- [itemID] = { unit, t, limited }: what a vendor charged, as seen
 	db.settingsVersion = db.settingsVersion or 1
 	CB.CheckSettings(s)
+	CB.paused = s.paused and true or false
 	-- (2, 0.15.2) crafts were all filed as "craft"; now only the queue's outputs are. Older lots of anything that
 	-- is not the output of a ticked recipe or a stock target become "made" (still costed, not offered for sale);
 	-- this runs at CB_LOADED, once the recipes and the queue can be read
@@ -131,6 +133,7 @@ end
 local listeners = {}
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, ...)
+	if CB.paused and not CB.PAUSE_OK[event] then return end -- (0.16.0) paused: nothing but loading and "closed" events
 	for _, fn in ipairs(listeners[event] or {}) do fn(...) end
 end)
 function CB.On(event, fn)
@@ -148,6 +151,7 @@ end
 local timers = {}
 local tf = CreateFrame("Frame")
 tf:SetScript("OnUpdate", function()
+	if CB.paused then return end -- (0.16.0) a paused addon's timers wait; they run once it resumes
 	if #timers == 0 then return end
 	local now = GetTime()
 	local due = {}
@@ -164,6 +168,7 @@ function CB.Every(seconds, fn)
 	local f = CreateFrame("Frame")
 	local due = 0
 	f:SetScript("OnUpdate", function()
+		if CB.paused then return end
 		local now = GetTime()
 		if now < due then return end
 		due = now + seconds
@@ -327,6 +332,51 @@ function CB.AddOption(o)
 end
 
 -------------------------------------------------------------------------------
+-- Pause (0.16.0; the owner's standard for every addon: research/OFF-SWITCH.md in wow_addon_notes). Ticked, the
+-- addon does nothing: no event reaches a listener (CB.PAUSE_OK excepted), no timer runs, no key binding, no hook
+-- records anything, every window hides and none opens, until it is unticked. No /reload either way. The setting is
+-- saved, so a paused addon stays paused over a /reload. The switch stays within reach while paused: the settings
+-- window (the minimap button's right click), the page under Options > AddOns, and /cb pause.
+-- CB.paused is the saved value cached as a plain boolean: every handler reads it, so it costs one table read.
+-------------------------------------------------------------------------------
+
+CB.paused = false
+-- events a paused addon still takes: loading, logging out (saving), and the game telling us a window closed, so
+-- that nothing believes the auction house, mailbox, vendor or bank is still open when it resumes
+CB.PAUSE_OK = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true, PLAYER_LOGOUT = true,
+	AUCTION_HOUSE_CLOSED = true, MERCHANT_CLOSED = true, MAIL_CLOSED = true, BANKFRAME_CLOSED = true, TRADE_SKILL_CLOSE = true }
+
+function CB.Paused() return CB.paused end
+
+local pausedWindows = {} -- the windows that were open when the pause began, opened again when it ends
+function CB.SetPaused(on, quiet)
+	on = on and true or false
+	CB.S().paused = on
+	if CB.paused == on then return end
+	CB.paused = on
+	local UI, O = CB.UI, CB.Options
+	local settings = O and O.window
+	if on then
+		pausedWindows = {}
+		for _, win in ipairs(UI and UI.windows or {}) do
+			if win ~= settings and win:IsShown() then pausedWindows[#pausedWindows + 1] = win; win:Hide() end
+		end
+		if not quiet then CB.Print("paused: nothing runs and no window opens until Pause is unticked (the settings, or /cb pause off).") end
+	else
+		for _, win in ipairs(pausedWindows) do win:Show() end
+		pausedWindows = {}
+		if not quiet then CB.Print("resumed.") end
+	end
+	if O and O.RefreshAll then O.RefreshAll() end
+	CB.Fire("CB_PAUSED", on)
+end
+
+CB.AddOption({ header = "Pause" })
+CB.AddOption({ key = "paused", kind = "check", label = "Pause Crafting Buddy", default = false,
+	help = "Switches the whole addon off without disabling it in the AddOns list and without a /reload: nothing is read, bought, crafted or posted, no key does anything, and no window opens, until this is unticked. Settings stay within reach: this window, Options > AddOns > Crafting Buddy, and /cb pause.",
+	onChange = function(v) CB.SetPaused(v) end })
+
+-------------------------------------------------------------------------------
 -- Loading
 -------------------------------------------------------------------------------
 
@@ -351,9 +401,16 @@ function CB.Command(word, fn, help)
 	CB.commands[word] = { fn = fn, help = help }
 end
 
+local PAUSED_OK_WORDS = { pause = true, options = true, version = true, help = true }
 function CB.Slash(msg)
 	local word, rest = CB.Trim(msg):match("^(%S*)%s*(.-)$")
 	word = (word or ""):lower()
+	if CB.paused and not PAUSED_OK_WORDS[word] then
+		-- (0.16.0) paused: no command works but the ones that reach the switch; a bare /cb opens the settings
+		CB.Print("paused. /cb pause off (or untick Pause in the settings) resumes it.")
+		if word == "" and CB.Options then CB.Options.ToggleWindow() end
+		return
+	end
 	if word == "" then
 		if CB.Window then CB.Window.Toggle() end
 		return
@@ -372,3 +429,10 @@ SlashCmdList = SlashCmdList or {}
 SlashCmdList.CRAFTINGBUDDY = function(msg) CB.Slash(msg) end
 
 CB.Command("version", function() CB.Print("version %s.", CB.Version()) end, "version - the version installed")
+CB.Command("pause", function(rest)
+	local a = CB.Trim(rest):lower()
+	if a == "on" then CB.SetPaused(true)
+	elseif a == "off" then CB.SetPaused(false)
+	elseif a == "" then CB.SetPaused(not CB.paused)
+	else CB.Print("/cb pause [on | off] (now %s)", CB.paused and "paused" or "running") end
+end, "pause [on|off] - switch the whole addon off or on without a /reload (also Pause in the settings)")

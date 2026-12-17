@@ -7,7 +7,7 @@ a comment that says what it does in more detail.
 
 | File | What it does |
 |---|---|
-| `Core.lua` | The one global table `CraftingBuddy`, saved data and defaults (`CB.InitDB`, `CB.Char`), events with many listeners (`CB.On`, `CB.Fire` for the addon's own `CB_*` events), timers (`CB.After`, `CB.Every`), chat, money, TSM, the options list every file adds to (`CB.AddOption`), the slash command (`/cb`, words added with `CB.Command`). |
+| `Core.lua` | The one global table `CraftingBuddy`, saved data and defaults (`CB.InitDB`, `CB.Char`), events with many listeners (`CB.On`, `CB.Fire` for the addon's own `CB_*` events), timers (`CB.After`, `CB.Every`), chat, money, TSM, the options list every file adds to (`CB.AddOption`), the slash command (`/cb`, words added with `CB.Command`), and (0.16.0) Pause: `CB.paused` / `CB.SetPaused`, the first option and `/cb pause`; the event frame and the timers stop on it, every other handler, hook and binding asks it first (`tests/pause_tests.lua` checks), `UI.Window` hides any window but the settings while it is on. |
 | `House.lua` | Which auction house (faction 5% / neutral 15%) from the zone; `CB.House.Net`, `.Cut`, `.PriceHouse`. |
 | `UI.lua` | Window frame with X, cog and minimize (`UI.Minimize`: folds to the title bar), tooltips, tick boxes, edit boxes, "?" icons, a throttled redraw. |
 | `Bank.lua` | The bank as last read, per character and the account bank (`CB.Bank.Count`). |
@@ -34,7 +34,7 @@ a comment that says what it does in more detail.
 
 | Field | Meaning |
 |---|---|
-| `settings` | Every option and list setting (`CB.DEFAULTS` plus what `CB.AddOption` adds); `sort`, `sortDesc`, `flat`, the filters `minRate`, `minProfit`, `maxCost`, `station`, `canMake`, `skillUp`, `holdOut`. |
+| `settings` | Every option and list setting (`CB.DEFAULTS` plus what `CB.AddOption` adds); `paused` (0.16.0, the Pause switch, kept over a /reload); `sort`, `sortDesc`, `flat`, the filters `minRate`, `minProfit`, `maxCost`, `station`, `canMake`, `skillUp`, `holdOut`. |
 | `chars[Name-Realm]` | `profs[profession] = { skill, max, at, line, recipes = { [recipeID] = { name, out, make, reagents = { { id, n, alts, opt } }, diff, ups, station, stationSrc } } }`, `queue[recipeID] = { crafts, made, at }`, `hidden[recipeID]`, `bank = { items, at }`, `inMail[itemID] = { n, t }`, `stock[itemID] = target`, `onAH[itemID] = { n, sold, t }`; queue entries made by restocking carry `restock = true`. |
 | `collapsed[profession]` | folded away in the main window |
 | `vendorBuy[itemID]` | `{ unit, t, limited }` as seen at a vendor |

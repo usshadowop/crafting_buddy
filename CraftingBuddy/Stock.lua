@@ -265,6 +265,7 @@ function St.Step()
 end
 function CraftingBuddy_StepPressed(keystate)
 	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
 	St.Step()
 end
 BINDING_NAME_CRAFTINGBUDDY_STEP = "Crafting Buddy: the next step (buy, craft or post)"

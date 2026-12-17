@@ -73,19 +73,20 @@ CB.On("CB_LOGIN", function() MM.Refresh() end)
 CB.On("CB_OPTIONS", function() MM.Refresh() end)
 
 btn:SetScript("OnClick", function(_, button)
-	if button == "RightButton" then CB.Options.ToggleWindow() else CB.Window.Toggle() end
+	-- (0.16.0) paused: either click opens the settings, where the Pause box is
+	if button == "RightButton" or CB.paused then CB.Options.ToggleWindow() else CB.Window.Toggle() end
 end)
 btn:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 	GameTooltip:SetText("Crafting Buddy", 1, 1, 1)
-	GameTooltip:AddLine("Left-click: the main window.", 0.9, 0.9, 0.9)
+	GameTooltip:AddLine(CB.paused and "Paused. Click: the settings (untick Pause to resume)." or "Left-click: the main window.", 0.9, 0.9, 0.9)
 	GameTooltip:AddLine("Right-click: settings.", 0.9, 0.9, 0.9)
 	GameTooltip:AddLine("Drag: move it along the edge of the minimap.", 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 btn:SetScript("OnDragStart", function(self)
-	self:SetScript("OnUpdate", function()
+	self:SetScript("OnUpdate", function() -- (pause-exempt: dragging the button)
 		local mx, my = Minimap:GetCenter()
 		local cx, cy = GetCursorPosition()
 		if not (CB.db and mx and my and cx and cy) then return end

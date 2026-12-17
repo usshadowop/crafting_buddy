@@ -138,10 +138,11 @@ do -- read a moment after the profession window opens or changes (its list arriv
 	local f = CreateFrame("Frame")
 	for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_CLOSE" }) do pcall(f.RegisterEvent, f, e) end
 	f:SetScript("OnEvent", function(_, event)
+		if CB.paused and event ~= "TRADE_SKILL_CLOSE" then return end -- (0.16.0: paused, only the close is noted)
 		if event == "TRADE_SKILL_CLOSE" then due = nil; R.open = nil else due = GetTime() + 0.5; R.open = true end
 	end)
 	f:SetScript("OnUpdate", function()
-		if not due or GetTime() < due or GetTime() - last < 2 then return end
+		if CB.paused or not due or GetTime() < due or GetTime() - last < 2 then return end
 		due, last = nil, GetTime()
 		R.SyncProfs()
 		local pname, n, new, nIDs, learned = R.Read()

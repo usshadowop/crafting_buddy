@@ -159,7 +159,7 @@ function L.OnMerchantBuy(index, qty)
 	if CB.Order and CB.Order.IsReagent and not CB.Order.IsReagent(id) then return end
 	L.Add(id, qty, price / stack, "vendor")
 end
-if hooksecurefunc and type(_G.BuyMerchantItem) == "function" then hooksecurefunc("BuyMerchantItem", function(i, q) L.OnMerchantBuy(i, q) end) end
+if hooksecurefunc and type(_G.BuyMerchantItem) == "function" then hooksecurefunc("BuyMerchantItem", function(i, q) if not CB.paused then L.OnMerchantBuy(i, q) end end) end
 
 CB.Command("cost", function(rest)
 	local name, money = CB.Trim(rest):match("^(.-)%s+(%S+)$")

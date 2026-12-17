@@ -92,7 +92,11 @@ function UI.Window(name, opts)
 	fill:SetPoint("BOTTOMRIGHT", -3, 3)
 	fill:SetColorTexture(0.05, 0.05, 0.06, 1)
 	win.fill = fill
-	win:SetScript("OnShow", function(self) self:Raise(); if self.onShow then self.onShow(self) end end)
+	win:SetScript("OnShow", function(self)
+		-- (0.16.0) paused: no window but the settings opens, whoever asks (a button, a command, an event that slipped by)
+		if CB.paused and not self.pauseExempt then self:Hide() return end
+		self:Raise(); if self.onShow then self.onShow(self) end
+	end)
 	win:SetScript("OnMouseDown", function(self) self:Raise() end)
 	win:SetScript("OnDragStart", function(self) self:Raise(); self:StartMoving() end)
 	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.SaveWindow(self) end)
@@ -169,7 +173,7 @@ function UI.Minimize(win, on)
 		win.folded, win.foldedSet = {}, {}
 		Sweep(win)
 		local t = 0
-		win:SetScript("OnUpdate", function(self, el)
+		win:SetScript("OnUpdate", function(self, el) -- (pause-exempt: cosmetic, a folded window's sweep)
 			t = t + (el or 0)
 			if t >= 0.1 then t = 0; Sweep(self) end
 		end)
@@ -249,7 +253,7 @@ function UI.Throttled(fn, every)
 	local dirty, last = false, -10
 	local f = CreateFrame("Frame")
 	f:SetScript("OnUpdate", function()
-		if not dirty or GetTime() - last < (every or 0.2) then return end
+		if CB.paused or not dirty or GetTime() - last < (every or 0.2) then return end
 		dirty, last = false, GetTime()
 		fn()
 	end)

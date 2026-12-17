@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.15.2
+## 0.16.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+A Pause switch: the whole addon off without the AddOns list and without a /reload.
+
+- **Pause Crafting Buddy**, the first box in the settings (the cog, or Options > AddOns > Crafting Buddy), and
+  `/cb pause` (`/cb pause on|off`). Ticked, Crafting Buddy does nothing: no prices read, nothing bought, crafted or
+  posted, no key binding works, no sale or craft is recorded, and every window closes and none opens, until you
+  untick it. The settings stay within reach: the minimap button (either click), a bare `/cb`, and the game's
+  Options page all open the settings while it is paused. Unticking brings back the windows that were open.
+- The pause is saved, so a paused Crafting Buddy stays paused over a /reload until you untick it.
+- Watch for: anything that still happens while paused (a window opening, a chat line, a purchase). Tell me what,
+  and I will close the gap. Mail you take while paused is not recorded as a sale: take it after resuming.
+- The same switch is now the standard for every addon (`research/OFF-SWITCH.md` in the notes repository).
+
+Not tested in game. Saved settings: one new setting, `paused` (off to start with); nothing else changed.
+
+## 0.15.2
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/18ba9d185a77352fe7157857b2a7b4eb6d703051.zip
 
 Selling offers only what you crafted for the queue.
 

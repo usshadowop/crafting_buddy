@@ -105,6 +105,7 @@ end
 
 local sw = UI.Window("CraftingBuddySettings", { title = CB.TITLE .. " v" .. CB.Version(), width = 440, height = 200, x = 300 })
 O.window = sw
+sw.pauseExempt = true -- (0.16.0) the one window that opens while the addon is paused: it holds the switch
 local swRefresh, swHeight = O.Build(sw, 16, -36, "CraftingBuddySettingsOption")
 sw:SetHeight(swHeight + 56)
 UI.OnShow(sw, function(self)

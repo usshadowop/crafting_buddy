@@ -249,6 +249,7 @@ function Po.Press()
 end
 function CraftingBuddy_PostPressed(keystate)
 	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
 	Po.Press()
 end
 BINDING_NAME_CRAFTINGBUDDY_POST = "Crafting Buddy: post the next crafted item"

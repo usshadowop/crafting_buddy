@@ -385,6 +385,7 @@ function O.Press()
 end
 function CraftingBuddy_BuyPressed(keystate)
 	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
 	O.Press()
 end
 BINDING_HEADER_CRAFTINGBUDDY = "Crafting Buddy"

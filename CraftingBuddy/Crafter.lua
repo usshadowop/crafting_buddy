@@ -125,12 +125,14 @@ function C.Press()
 end
 function CraftingBuddy_CraftPressed(keystate)
 	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
 	C.Press()
 end
 BINDING_NAME_CRAFTINGBUDDY_CRAFT = "Crafting Buddy: make the next craft"
 BINDING_NAME_CRAFTINGBUDDY_TOGGLE = "Crafting Buddy: open or close the main window"
 function CraftingBuddy_TogglePressed(keystate)
 	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
 	CB.Window.Toggle()
 end
 
@@ -167,6 +169,7 @@ end
 local cast = CreateFrame("Frame")
 cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
+	if CB.paused then return end -- (0.16.0: a craft made while paused is not recorded)
 	if CB.Secret(unit) or CB.Secret(spellID) or unit ~= "player" or not CB.db then return end
 	local rec = R.Get(spellID)
 	if rec then
@@ -194,6 +197,7 @@ C.BATCH_IDLE = 4
 local stop = CreateFrame("Frame")
 for _, e in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do pcall(stop.RegisterUnitEvent, stop, e, "player") end
 stop:SetScript("OnEvent", function(_, _, unit, _, spellID)
+	if CB.paused then return end
 	local b = C.last
 	if b and (spellID == nil or CB.Secret(spellID) or spellID == b.id) then b.n = b.done end
 end)
