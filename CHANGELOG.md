@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.4
+## 0.12.5
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Fixes the Lua error at vendors (Order.lua:507, GetMerchantItemInfo).
+
+- This client reads a vendor's items with C_MerchantFrame.GetItemInfo; the old GetMerchantItemInfo fails here.
+  Crafting Buddy now uses the new call everywhere it reads a vendor: the vendor auto-buy, reading vendor prices,
+  and recording what you paid a vendor (for the cost of your crafts).
+
+Watch for: at a tailoring supplies vendor, the thread and dye the queue needs bought by themselves, with a chat line.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.4
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/678fc381dba69e17a88c9a6cccfa568eb995245a.zip
 
 Buying no longer waits on "another addon is using the auction house".
 

@@ -241,6 +241,23 @@ end
 function CB.ItemLabel(id) return CB.ItemName(id) or ("item " .. tostring(id)) end
 
 -- what the bags hold of an item (bags only: what you can craft or post with right now)
+-- a vendor's item: price (of one purchase), stack (units per purchase), numAvailable (-1: no limit), extended cost.
+-- This client's call is C_MerchantFrame.GetItemInfo(index), a table [doc, forever branch]; the old global
+-- GetMerchantItemInfo failed in game ("attempt to call a nil value", 0.12.4), so it is only a guarded fallback.
+function CB.MerchantItem(index)
+	if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+		local ok, info = pcall(C_MerchantFrame.GetItemInfo, index)
+		if ok and type(info) == "table" then
+			return tonumber(info.price), tonumber(info.stackCount), tonumber(info.numAvailable), info.hasExtendedCost and true or false
+		end
+	end
+	if GetMerchantItemInfo then
+		local ok, _, _, price, stack, avail, _, _, extended = pcall(GetMerchantItemInfo, index)
+		if ok then return tonumber(price), tonumber(stack), tonumber(avail), extended and true or false end
+	end
+	return nil
+end
+
 -- how many of an item are worn or sit in the bag slots (a bag in use is not stock: Jon, 2026-12-17)
 function CB.Equipped(id)
 	if not (id and GetInventoryItemID) then return 0 end

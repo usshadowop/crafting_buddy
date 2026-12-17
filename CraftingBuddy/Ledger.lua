@@ -117,8 +117,8 @@ end
 -------------------------------------------------------------------------------
 
 function L.OnMerchantBuy(index, qty)
-	if not (CB.db and GetMerchantItemInfo) then return end
-	local _, _, price, stack, _, _, _, extended = GetMerchantItemInfo(index)
+	if not CB.db then return end
+	local price, stack, _, extended = CB.MerchantItem(index)
 	local id = GetMerchantItemID and GetMerchantItemID(index)
 	price, stack = tonumber(price), tonumber(stack) or 1
 	if not (id and price and price > 0 and extended ~= true) then return end

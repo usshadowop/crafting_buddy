@@ -90,10 +90,15 @@ end
 -- W.merchant[index] = { itemID, price, stack }: what the open vendor sells; a purchase is noted in W.merchantBuys,
 -- the item comes with the loot channel's line, as in the game ("You receive item: ...")
 W.merchant = {}
-function GetMerchantItemInfo(i)
+-- [game, Forever, Crafting Buddy 0.12.4] the old global GetMerchantItemInfo exists but fails when called
+-- ("attempt to call a nil value"); the client's call is C_MerchantFrame.GetItemInfo(index), a table [doc]
+function GetMerchantItemInfo(i) error("attempt to call a nil value") end
+C_MerchantFrame = C_MerchantFrame or {}
+function C_MerchantFrame.GetItemInfo(i)
 	local m = W.merchant[i]
 	if not m then return nil end
-	return (W.items[m.itemID] and W.items[m.itemID].name) or "?", 1, m.price, m.stack or 1, -1, true, true, 0
+	return { name = (W.items[m.itemID] and W.items[m.itemID].name) or "?", texture = 1, price = m.price, stackCount = m.stack or 1,
+		numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
 end
 function GetMerchantItemID(i) return W.merchant[i] and W.merchant[i].itemID end
 function GetMerchantNumItems() return #W.merchant end

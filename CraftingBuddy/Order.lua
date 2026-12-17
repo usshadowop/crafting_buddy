@@ -504,7 +504,7 @@ function O.BuyVendorLines(quiet)
 		if l.left > 0 and l.vendorCapped and l.status ~= "buy" then
 			for i = 1, GetMerchantNumItems() or 0 do
 				if GetMerchantItemID(i) == l.id then
-					local _, _, _, stack = GetMerchantItemInfo(i)
+					local _, stack = CB.MerchantItem(i)
 					stack = math.max(1, tonumber(stack) or 1)
 					local packs = math.ceil(l.left / stack)
 					local maxStack = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 20

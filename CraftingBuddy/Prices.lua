@@ -320,10 +320,10 @@ end
 -------------------------------------------------------------------------------
 
 function P.ReadMerchant()
-	if not (CB.db and GetMerchantNumItems and GetMerchantItemInfo) then return 0 end
+	if not (CB.db and GetMerchantNumItems) then return 0 end
 	local n = 0
 	for i = 1, GetMerchantNumItems() or 0 do
-		local _, _, price, stack, avail, _, _, extended = GetMerchantItemInfo(i)
+		local price, stack, avail, extended = CB.MerchantItem(i)
 		local id = GetMerchantItemID and GetMerchantItemID(i)
 		if not id and GetMerchantItemLink then
 			local link = GetMerchantItemLink(i)
