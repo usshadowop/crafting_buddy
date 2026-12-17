@@ -29,6 +29,9 @@ Po.FRESH = 60      -- a reading this young is good for a price
 Po.TIMEOUT = 6
 
 CB.AddOption({ header = "Selling" })
+CB.AddOption({ key = "sellOn", kind = "check", label = "Selling window (post crafted items)", default = false,
+	help = "Off to start with. Ticked: the Selling button on the main window, /cb post and the Post key post what you crafted, under the rules below. Unticked: none of it does anything.",
+	onChange = function() Po.Apply() end })
 CB.AddOption({ key = "postMinPct", kind = "number", label = "Minimum profit %", default = 20, min = 0, max = 1000, width = 50,
 	help = "Posts an item only when what you get after the house's cut is at least this much over what it cost you (its materials, first in, first out). 20: at least 20% over the cost. 0: no minimum by percent." })
 CB.AddOption({ key = "postMinGold", kind = "money", label = "Minimum profit (gold)", default = nil, width = 80,
@@ -151,7 +154,11 @@ local function Where(id)
 end
 
 -- a press: one post
+function Po.On() return CB.db and CB.S().sellOn and true or false end
+local OFF = "the Selling window is off: tick it under Selling in the settings (the cog)."
+
 function Po.Press()
+	if not Po.On() then Print(OFF) return false end
 	if not G.open then Print("open the auction house to post.") return false end
 	if Po.inflight and GetTime() - Po.inflight.at < Po.TIMEOUT then Print("a post is still on its way.") return false end
 	local l = Po.Next()
@@ -215,7 +222,7 @@ CB.On("AUCTION_HOUSE_CLOSED", function() Po.pending, Po.inflight = nil, nil end)
 
 -- keep the shown lines' prices fresh while the window is open at the auction house
 CB.Every(0.5, function()
-	if not (Po.frame and Po.frame:IsShown() and G.open) then return end
+	if not (Po.On() and Po.frame and Po.frame:IsShown() and G.open) then return end
 	if Po.pending then
 		if GetTime() - Po.pending.at > Po.TIMEOUT then Po.pending = nil end
 		return
@@ -336,8 +343,20 @@ CB.On("AUCTION_HOUSE_CLOSED", function() Po.Redraw() end)
 win:SetScript("OnShow", function() Po.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) pui.offset = math.max(0, pui.offset - delta * 3); Po.Draw() end)
 
-function Po.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
-CB.Window.AddButton("CraftingBuddySellingButton", "Selling", 80, function() Po.Toggle() end, "Post what you crafted: one post per press, never under your minimum profit (options, Selling).")
+function Po.Toggle()
+	if not Po.On() then Print(OFF) return end
+	if win:IsShown() then win:Hide() else win:Show() end
+end
+Po.button = CB.Window.AddButton("CraftingBuddySellingButton", "Selling", 80, function() Po.Toggle() end, "Post what you crafted: one post per press, never under your minimum profit (options, Selling).")
+-- shows or hides what belongs to the Selling window, as the setting says
+function Po.Apply()
+	local on = Po.On()
+	if Po.button then Po.button:SetShown(on) end
+	if not on then win:Hide() end
+end
+CB.On("CB_LOGIN", function() Po.Apply() end)
+CB.On("CB_LOADED", function() Po.Apply() end)
+
 CB.Command("post", function() Po.Toggle() end, "post - the Selling window")
 CB.Command("postkey", function(rest)
 	local key = CB.Trim(rest):upper()

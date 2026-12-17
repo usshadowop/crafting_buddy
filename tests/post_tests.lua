@@ -20,6 +20,19 @@ L.Add(BOLT, 10, 5000, "craft")
 W.fire("AUCTION_HOUSE_SHOW")
 W.run(2)
 
+print("== the Selling window is off to start with")
+do
+	check(CB.S().sellOn == false and not CraftingBuddySellingButton:IsShown(), "off: no Selling button on the main window")
+	W.chat = {}
+	W.slash("post")
+	check(not Po.frame:IsShown() and lastChat("Selling window is off") ~= nil, "/cb post says it is off")
+	local n = posts()
+	W.press(function() CraftingBuddy_PostPressed("down") end)
+	check(posts() == n, "the Post key does nothing")
+	O.Set("sellOn", true)
+	check(CraftingBuddySellingButton:IsShown(), "ticked: the button is there")
+end
+
 print("== the Selling window reads the price, then a press posts at a copper under the lowest")
 do
 	ah.listings[BOLT] = { { unitPrice = 7000, quantity = 20 } }
@@ -91,6 +104,8 @@ do
 	check(not win.minimized and win:GetHeight() == h, "restored")
 	win:Hide()
 	W.fire("AUCTION_HOUSE_CLOSED")
+	O.Set("sellOn", false)
+	check(not CraftingBuddySellingButton:IsShown(), "unticked again: the button goes")
 end
 
 print("== a window's place and folded state are kept")

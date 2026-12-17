@@ -4,9 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.8.1
+## 0.9.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The Selling window is an option now, off to start with.
+
+- Settings > Selling > "Selling window (post crafted items)": unticked, there is no Selling button on the main
+  window, and `/cb post` and the Post key only say that it is off. Tick it to try posting.
+
+Not tested in game. Saved settings: one new setting (off).
+
+## 0.8.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/2121851ac8019a5fb3112341ee0bec2f1507515a.zip
 
 Windows remember where you left them and whether they were minimized.
 
