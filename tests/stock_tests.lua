@@ -290,19 +290,29 @@ do
 	R.ClearQueue()
 end
 
-print("== pause buying: the Buy press and the vendor buy nothing; the step goes past buying")
+print("== Pause buying (sell down): what is queued is still bought; nothing new is queued")
 do
 	local Or = CB.Order
-	O.Set("buyPaused", true)
 	check(CraftingBuddyPauseBuying ~= nil, "a Pause buying tick box in the Shopping window")
-	W.fire("AUCTION_HOUSE_SHOW")
-	local n = #(ah.bought or {})
-	W.press(function() Or.Press() end)
-	check(#(ah.bought or {}) == n and lastChat("paused") ~= nil, "Buy: nothing, and chat says buying is paused")
-	check(Or.BuyVendorLines(true) == 0, "at a vendor: nothing")
-	check(Or.Read({ id = CLOTH }) == false, "no listings read for buying")
+	R.ClearQueue()
+	CB.Char().stock = { [BOLT] = 9 }
+	W.setBag(BOLT, 0)
+	O.Set("stockOn", true)
+	O.Set("buyPaused", true)
+	St.Restock()
+	check(not R.Queued(3865), "short of 9 bolts, but paused: no restock queued")
 	O.Set("buyPaused", false)
-	W.fire("AUCTION_HOUSE_CLOSED")
+	St.Restock()
+	local q = R.Queued(3865)
+	local want = q and q.crafts
+	check(want and want >= 8, "unticked: the shortfall's crafts are queued: " .. tostring(want))
+	O.Set("buyPaused", true)
+	q.made = 4
+	St.Restock()
+	check(R.Queued(3865) and R.Queued(3865).crafts == want, "ticked with a restock under way: it goes on to the end, not raised")
+	O.Set("buyPaused", false)
+	CB.Char().stock = {}
+	R.ClearQueue()
 end
 
 print("== Automation boxes: the next step does only what is ticked")

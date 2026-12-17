@@ -179,6 +179,11 @@ function St.Restock()
 					if CB.Log then CB.Log("restock", "held back %s: %s", CB.ItemLabel(id), over) end
 					if (q.made or 0) == 0 then CB.Char().queue[m.recipeID] = nil else q.crafts = q.made end
 				end
+			elseif CB.Order.Paused() and not (q and R.Left(m.recipeID) > 0) then
+				-- (0.42.0, Jon) Pause buying: selling down; nothing new is queued (what is queued already goes on)
+				l.status, l.why = "sellingdown", "Pause buying is ticked: no new crafts"
+			elseif CB.Order.Paused() then
+				l.status, l.crafts = "queued", R.Left(m.recipeID)
 			else
 				l.status, l.crafts = "queued", want
 				-- (crafts made so far count: the queue's Left is what is still to make)
@@ -347,7 +352,7 @@ function St.Step()
 		O.Build()
 		-- (0.26.0, Jon) each step only when its Automation box is ticked
 		local s = CB.S()
-		local buy = s.autoBuy ~= false and not O.Paused()
+		local buy = s.autoBuy ~= false
 		local Po = CB.Post
 		local post = s.autoPost ~= false and Po and Po.On()
 		if buy and O.inflight then return O.Press() end
@@ -405,7 +410,8 @@ local sui = { rows = {}, offset = 0 }
 St.ui = sui
 
 St.STATUS_TEXT = { stocked = "|cff00ff00stocked|r", queued = "|cffffd100restocking|r", nopay = "|cffff6060does not pay|r",
-	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r", bop = "|cffff4040binds on pickup|r" }
+	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r", bop = "|cffff4040binds on pickup|r",
+	sellingdown = "|cffff8800paused: selling down|r" }
 
 do
 	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -34, "Item:")

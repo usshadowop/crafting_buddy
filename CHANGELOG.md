@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.42.0
+
+- **"Pause buying" is now a sell-down mode.** Ticked, Crafting Buddy finishes what is already on the queue (buys its
+  materials at the auction house and vendors, and makes it) but puts nothing new on it: no restocking after sales
+  and no Auto mode crafts. A restock already under way finishes at its number and is not raised. The Stock window
+  shows "paused: selling down" for items it would otherwise restock. Posting goes on as usual.
+- Watch for: crafts you tick by hand still go on the queue (only the automatic ones stop). Not tested in game.
+  Saved settings: unchanged (same tick box).
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.41.1
 
 - **Fix: endless make-first parts and their materials.** When two queued recipes took the same part (Linen Boots and
@@ -11,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   asked for all of its bolts again, every time. So each bolt made was followed by 2 more Linen Cloth bought, without
   end. Now what you hold of a part is shared: each recipe takes from what is left, and the plan stops once they have
   enough. Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/6f213047168985d68a1802bb927c2995149cde6b.zip
 
 ## 0.41.0
 
