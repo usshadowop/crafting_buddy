@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.14.1
+## 0.15.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The Selling window uses Item Sniper's posting statuses.
+
+- **due** (blue): goes up next. **yours lowest** (green): your own auction is already the lowest, so nothing more
+  goes up until someone lists it for less or yours sell (new: Crafting Buddy now reads your auctions' prices).
+  **loss** (red): after the cut it would bring no more than it cost. **vendor** (orange): after the cut a vendor
+  pays as much or more. **no price** (red): nobody lists it and it has no usual price. **checking...** (grey):
+  its price is being read.
+- Crafting Buddy's own stay: **under your minimum** (above cost, under your minimum profit) and **no cost**.
+- Hover a row: its status is explained, with your lowest auction and the vendor price when known.
+- Liquidation still posts at any price.
+
+Watch for: "yours lowest" after a post, until someone undercuts you.
+Not tested in game. Saved settings: unchanged.
+
+## 0.14.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/f00b6d231bd251562ff4ca160218e871cb454a75.zip
 
 Buying, crafting and posting run side by side.
 

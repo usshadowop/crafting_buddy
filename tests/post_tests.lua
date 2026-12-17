@@ -90,7 +90,35 @@ do
 	check(posts() == n + 1 and ah.posts[#ah.posts].confirmed, "the game's low-price warning is confirmed while liquidating")
 	O.Set("postLiquidate", false)
 	ah.postWarnBelow = nil
+	check(line(BOLT).status == "lowest", "yours just went up at 54s, under the lowest 60s: yours lowest, nothing more goes up")
+	Po.own = {}
 	check(line(BOLT).status == "nocost", "not liquidating, no cost: not posted (/cb cost)")
+end
+
+print("== Item Sniper's statuses: due, yours lowest, loss, vendor")
+do
+	L.Add(BOLT, 10, 5000, "craft")
+	Po.own = {}
+	local r = CB.Prices.Reading(BOLT)
+	local function at(low) CB.prices.faction.now[BOLT] = { low = low, qty = 10, t = time() } end
+	O.Set("postAboveCost", true)
+	at(9000)
+	check(line(BOLT).status == "post" and Po.STATUS_TEXT.post:find("due"), "over cost: due")
+	Po.own[BOLT] = { unit = 9000, t = time() }
+	check(line(BOLT).status == "lowest", "yours up at the lowest: yours lowest")
+	Po.own[BOLT] = { unit = 9500, t = time() }
+	check(line(BOLT).status == "post", "someone lists under yours: due again")
+	Po.own = {}
+	at(5200)
+	check(line(BOLT).status == "loss", "51s99c less the cut is under the 50s it cost: loss")
+	local it = W.items[BOLT]
+	local was = it and it.sellPrice
+	if it then it.sellPrice = 6000 end
+	at(6000)
+	check(line(BOLT).status == "vendor", "a vendor pays more than the house leaves: vendor")
+	if it then it.sellPrice = was end
+	O.Set("postAboveCost", false)
+	CB.prices.faction.now[BOLT] = r
 end
 
 print("== every window can be minimized to its title bar and back")

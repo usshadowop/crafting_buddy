@@ -73,7 +73,35 @@ end
 -- the price at which net after the cut reaches `net`
 local function Gross(net) return math.ceil(net / (1 - Hs.Cut() / 100)) end
 
--- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity }
+-- the lowest price of your own auctions of an item still up (from the list of your auctions, and your posts since)
+Po.own = {}
+function Po.OwnLowest(id)
+	local o = Po.own[id]
+	return o and o.unit or nil
+end
+CB.On("OWNED_AUCTIONS_UPDATED", function()
+	if not (C_AuctionHouse and C_AuctionHouse.GetNumOwnedAuctions) then return end
+	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+	local own = {}
+	for i = 1, C_AuctionHouse.GetNumOwnedAuctions() or 0 do
+		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+		local id = a and a.itemKey and a.itemKey.itemID
+		local unit = a and a.buyoutAmount
+		if id and not CB.Secret(id) and unit and not CB.Secret(unit) and a.status ~= sold then
+			if not own[id] or unit < own[id].unit then own[id] = { unit = unit, t = time() } end
+		end
+	end
+	Po.own = own
+	Po.Redraw()
+end)
+-- what a vendor pays for one (never posted for less after the cut: Item Sniper's "vendor")
+function Po.VendorPrice(id)
+	local price = C_Item and C_Item.GetItemInfo and select(11, C_Item.GetItemInfo(id))
+	price = tonumber(price)
+	return (price and price > 0) and price or nil
+end
+
+-- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity, mine, vendor }
 function Po.Build()
 	local lines, seen = {}, {}
 	if not CB.db then Po.lines = lines return lines end
@@ -103,10 +131,18 @@ function Po.Build()
 				end
 			end
 		end
+		-- (0.15.0, Jon) the statuses are Item Sniper's where they mean the same: due, yours lowest, loss, vendor,
+		-- no price; Crafting Buddy's own: under your minimum, no cost, checking
+		l.mine = Po.OwnLowest(id)
+		l.vendor = Po.VendorPrice(id)
+		local net = l.price and Hs.Net(l.price)
 		if not l.fresh then l.status = "read"
+		elseif l.mine and l.low and l.mine <= l.low then l.status = "lowest"
 		elseif not l.price then l.status = "noprice"
 		elseif s.postLiquidate then l.status = "post"
+		elseif l.vendor and net and net <= l.vendor then l.status = "vendor"
 		elseif not l.cost then l.status = "nocost"
+		elseif net <= l.cost then l.status = "loss"
 		elseif l.price < l.floor then l.status = "low"
 		else l.status = "post" end
 		lines[#lines + 1] = l
@@ -180,6 +216,7 @@ function Po.Press()
 	local liq = CB.S().postLiquidate
 	local qty = l.commodity and l.n or 1
 	Po.inflight = { id = l.id, n = qty, price = l.price, at = GetTime() }
+	if not Po.own[l.id] or l.price < Po.own[l.id].unit then Po.own[l.id] = { unit = l.price, t = time() } end
 	G.hold = GetTime() + 2
 	local warn
 	G.Send(function()
@@ -244,8 +281,19 @@ Po.frame = win
 local pui = { rows = {}, offset = 0 }
 Po.ui = pui
 
-Po.STATUS_TEXT = { post = "|cff00ff00post|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
-	noprice = "|cffff8800no price|r", read = "|cff888888reading the price|r" }
+Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
+	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
+	read = "|cff888888checking...|r" }
+Po.STATUS_HELP = {
+	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price)",
+	lowest = "yours are up at the lowest price: nothing more goes up until someone lists it for less, or yours sell",
+	loss = "after the auction house's cut it would bring no more than it cost: not posted",
+	vendor = "after the cut it would bring no more than a vendor pays: sell it to a vendor instead",
+	noprice = "nobody lists it, and it has no usual price to post at",
+	low = "above cost, but under your minimum profit (Settings > Selling): not posted",
+	nocost = "Crafting Buddy does not know what it cost (/cb cost sets it): not posted unless liquidating",
+	read = "its price is being read",
+}
 
 do
 	local b = UI.Button(win, "CraftingBuddyPostButton", "Post", 120, function() Po.Press() end)
@@ -291,7 +339,10 @@ local function Row(i)
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
 		if l.floor then GameTooltip:AddLine(("Your minimum: %s (after the cut: the cost %s)."):format(Money(l.floor),
 			CB.S().postAboveCost and "plus a copper" or ("plus " .. (tonumber(CB.S().postMinPct) or 0) .. "%" .. ((tonumber(CB.S().postMinGold) or 0) > 0 and (" and plus " .. Money(CB.S().postMinGold)) or ""))), 0.8, 0.8, 0.8, true) end
+		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
+		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if CB.S().postLiquidate then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
+		if Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
