@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.17.0
+## 0.18.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The crafting window counts down as you craft.
+
+- While a batch is crafting, the top line reads e.g. "Crafting Bolt of Woolen Cloth: 12 of 32 made, 20 left",
+  and its row shows "12 of 32 made" in blue. Both update with each craft.
+- The Left column is redrawn after every craft too (before, only when the bags changed), so the make-first bolts
+  and the recipes that use them count down as you go.
+
+Not tested in game. Saved settings: unchanged.
+
+## 0.17.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/dffc51208d2cfc15ccff5a1955ab80c3a3619e89.zip
 
 The main window shows how many of yours are up at the auction house.
 

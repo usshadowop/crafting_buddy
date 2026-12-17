@@ -307,7 +307,10 @@ function C.Draw()
 		if t then
 			row.task = t
 			local c = row.cells
-			c[1]:SetText((t == t0 and "|cff00ff00> |r" or "") .. t.rec.name .. (t.first and " |cffffd100(first)|r" or ""))
+			local b = C.last
+			local going = b and b.id == t.id and b.done < b.n and C.Busy()
+			c[1]:SetText((going and "|cff66ccff>> |r" or (t == t0 and "|cff00ff00> |r" or "")) .. t.rec.name .. (t.first and " |cffffd100(first)|r" or "")
+				.. (going and (" |cff66ccff%d of %d made|r"):format(b.done, b.n) or ""))
 			c[2]:SetText(tostring(t.left))
 			c[3]:SetText(t.can > 0 and tostring(math.min(t.can, t.left)) or "|cffff60600|r")
 			if t.can <= 0 then
@@ -323,7 +326,12 @@ function C.Draw()
 			row:Hide()
 		end
 	end
-	if t0 then
+	local b = C.last
+	if b and b.done < b.n and C.Busy() then
+		-- (0.18.0, Jon) the batch counts down with each craft made
+		local rec = R.Get(b.id)
+		cui.next:SetText(("Crafting |cffffffff%s|r: |cff66ccff%d of %d made, %d left|r"):format(rec and rec.name or "?", b.done, b.n, b.n - b.done))
+	elseif t0 then
 		cui.next:SetText(("Next: |cffffffff%d x %s|r"):format(why, t0.rec.name))
 	else
 		cui.next:SetText("Nothing to craft now: " .. why .. ".")
@@ -337,6 +345,7 @@ CB.On("CB_RECIPES", function() C.Redraw() end)
 CB.On("CB_PRICES", function() C.Redraw() end)
 CB.On("CB_OPTIONS", function() C.ApplyWheel() end)
 CB.On("BAG_UPDATE_DELAYED", function() C.Redraw() end)
+CB.On("CB_CRAFTED", function() C.Redraw(); CB.After(0.4, function() C.Redraw() end) end) -- (each craft: the Left column counts down)
 CB.On("PLAYER_REGEN_ENABLED", function() C.ApplyWheel() end)
 CB.On("TRADE_SKILL_SHOW", function()
 	-- (Recipes.lua sets R.open on the same event; a moment later, so the list is read)

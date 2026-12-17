@@ -128,3 +128,21 @@ do
 	check(C.dingAt == nil, "the gloves made, nothing left: no ding")
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a batch counts down in the crafting window with each craft")
+do
+	W.openTrade(tailoring()); W.run(1)
+	R.Pick(3865, true); R.SetCrafts(3865, "4"); W.setBag(4338, 20)
+	C.frame:Show(); W.run(1)
+	C.last = { id = 3865, n = 4, at = GetTime(), done = 0, lastCast = GetTime() }
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 3865)
+	W.run(0.5)
+	local txt = C.ui and C.ui.next and C.ui.next:GetText() or ""
+	check(txt:find("1 of 4 made, 3 left", 1, true) ~= nil, "after one craft: 1 of 4 made, 3 left (" .. txt .. ")")
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 3865)
+	W.run(0.5)
+	txt = C.ui.next:GetText()
+	check(txt:find("2 of 4 made, 2 left", 1, true) ~= nil, "after two: 2 of 4 made, 2 left")
+	C.last = nil
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end
