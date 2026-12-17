@@ -11,4 +11,7 @@
 	<Binding name="CRAFTINGBUDDY_POST" category="ADDONS">
 		CraftingBuddy_PostPressed(keystate)
 	</Binding>
+	<Binding name="CRAFTINGBUDDY_STEP" category="ADDONS">
+		CraftingBuddy_StepPressed(keystate)
+	</Binding>
 </Bindings>

@@ -4,9 +4,33 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.9.0
+## 0.10.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Stock targets with restocking by themselves, and one key (or the scroll wheel) for the next step: buy, craft or post.
+
+- The "Stock" button (main window, or `/cb stock`) opens the Stock window. Type an item your recipes make and how
+  many to keep, then Set (or `/cb stock Bolt of Mageweave 5`; 0 removes it).
+- Stock counts your bags, bank, what you bought that is still in the mail, and your own auctions of it (read when
+  you open the auction house and after each post; sales and returns are counted in between).
+- When stock falls under the target (after a sale), and the item still pays under your Selling minimum (Minimum
+  profit % / gold, or just above cost with that box ticked), the crafts to make up the difference go on the queue
+  by themselves. The shopping order then lists the materials, and the crafting window the crafts. An item that no
+  longer pays is not restocked; the Stock window says why.
+- The next step: a key (Key Bindings > AddOns, or `/cb stepkey <key>`), or the scroll wheel (an option, on to
+  start with). At the auction house it buys the next reagent, or posts the next crafted item when there is
+  nothing to buy (only with the Selling window ticked). With a profession window open it makes the next craft. One
+  action per press, as before.
+
+Watch for: Item Sniper also uses the scroll wheel at the auction house; whichever addon set it last has it. If the
+wheel does the wrong addon's thing, untick "Scroll wheel does the next step" here or Item Sniper's wheel option.
+Not tested in game. Saved settings: two new options (Restock to the stock targets, Scroll wheel does the next
+step); per character, the stock targets and your own auctions as last read.
+
+## 0.9.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/80d859240c538d2133869302d3fa8a2084b6391d.zip
 
 The Selling window is an option now, off to start with.
 

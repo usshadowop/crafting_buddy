@@ -1,0 +1,349 @@
+--[[
+	Crafting Buddy  -  stock targets and restocking (Jon, 2026-12-17).
+
+	* A target per crafted item ("keep 5 stocked"), per character. Stock = bags + bank (as last read) + bought and in
+	  the mail + this character's own auctions of it. Own auctions are read with QueryOwnedAuctions when the auction
+	  house opens and after each post (one request, through the gate); between reads, posts, sales and returned
+	  auctions recorded since (Sales.lua) are added and taken off.
+	* Restock: when stock is under the target and the item still pays (its profit after the cut, with the materials
+	  bought or made as the plan says, meets the Selling minimum: Minimum profit % and Minimum profit (gold), or just
+	  above cost with "Post at anything above cost"), the shortfall's crafts are put on the queue. The queue then
+	  drives the shopping order (materials, intermediates made first) and the crafting window as for any queued
+	  recipe. An item that no longer pays is not restocked; the Stock window says why.
+	* The next step: one press of the Step key, or a turn of the scroll wheel (an option), does whichever is next, one
+	  protected action per press: at the auction house, buy the next reagent; with nothing to buy, post the next
+	  crafted item (only with the Selling window on); with a profession window open, make the next craft.
+
+	Saved per character: chars[c].stock[itemID] = target; chars[c].onAH[itemID] = { n, sold, t } (the last read: units up, units shown as sold).
+]]
+
+local CB = _G.CraftingBuddy
+local P, R, G, UI = CB.Prices, CB.Recipes, CB.Gate, CB.UI
+local Print, Money = CB.Print, CB.Money
+
+local St = { lines = {} }
+CB.Stock = St
+
+CB.AddOption({ header = "Stock" })
+CB.AddOption({ key = "stockOn", kind = "check", label = "Restock to the stock targets", default = true,
+	help = "When an item with a stock target (the Stock window, or /cb stock <item> <n>) falls under it, and it still pays under the Selling minimum, the crafts to make up the difference go on the queue: the shopping order then buys the materials and the crafting window makes them." })
+CB.AddOption({ key = "stepWheel", kind = "check", label = "Scroll wheel does the next step", default = true,
+	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has it: untick this, or Item Sniper's, to choose." })
+
+local function Ch() return CB.Char() end
+local function Targets()
+	local ch = Ch()
+	if type(ch.stock) ~= "table" then ch.stock = {} end
+	return ch.stock
+end
+local function OnAHTable()
+	local ch = Ch()
+	if type(ch.onAH) ~= "table" then ch.onAH = {} end
+	return ch.onAH
+end
+
+-- units of the item up on the auction house now (the last read, with posts, sales and returns since)
+function St.OnAH(id)
+	local r = OnAHTable()[id]
+	local n, t = r and r.n or 0, r and r.t or 0
+	local me = CB.CharKey()
+	if CB.Sales then
+		local db = CB.Sales.DB()
+		-- (a sale shows on the house's list as sold at once, and its mail comes later: the units the last read
+		--  showed as sold are not taken off a second time when their gold is taken)
+		local sold = 0
+		for _, e in ipairs(db.posted) do if e.id == id and e.ch == me and e.t > t then n = n + e.n end end
+		for _, e in ipairs(db.sold) do if e.id == id and e.ch == me and e.t > t then sold = sold + e.n end end
+		n = n - math.max(0, sold - (r and r.sold or 0))
+		for _, e in ipairs(db.returned) do if e.id == id and e.ch == me and e.t > t then n = n - e.n end end
+	end
+	return math.max(0, n)
+end
+
+-- stock of an item: all, held (bags + bank + mail), on the auction house
+function St.Count(id)
+	local held = P.Have(id)
+	local ah = St.OnAH(id)
+	return held + ah, held, ah
+end
+
+-- does a recipe still pay under the Selling minimum? ok, and why not
+function St.Pays(rec)
+	local p = P.Profit(rec)
+	if not (p and p.value and p.cost) then return false, "no price" end
+	local s = CB.S()
+	local make = math.max(1, rec.make or 1)
+	if s.postAboveCost then
+		if p.value > p.cost then return true end
+		return false, "not above cost"
+	end
+	local need = p.cost * (1 + (tonumber(s.postMinPct) or 0) / 100)
+	need = math.max(need, p.cost + (tonumber(s.postMinGold) or 0) * make)
+	if p.value >= need then return true end
+	return false, ("under your minimum (%s after the cut, needs %s)"):format(Money(p.value / make), Money(need / make))
+end
+
+-- the lines and the queue: { id, target, have, held, ah, short, recipe, crafts, status, why }
+function St.Restock()
+	if not CB.db then return {} end
+	local lines = {}
+	local makers = R.Makers()
+	for id, target in pairs(Targets()) do
+		local l = { id = id, target = target }
+		l.have, l.held, l.ah = St.Count(id)
+		l.short = math.max(0, target - l.have)
+		local m = makers[id]
+		if not m then
+			l.status, l.why = "norecipe", "no recipe of this character makes it"
+		else
+			l.recipe = m.recipeID
+			local make = math.max(1, m.rec.make or 1)
+			local want = math.ceil(l.short / make)
+			local q = R.Queued(m.recipeID)
+			local ok, why = St.Pays(m.rec)
+			if l.short <= 0 then
+				l.status = "stocked"
+				if q and q.restock then CB.Char().queue[m.recipeID] = nil end
+			elseif not CB.S().stockOn then
+				l.status = "off"
+			elseif not ok then
+				l.status, l.why = "nopay", why
+				if q and q.restock then CB.Char().queue[m.recipeID] = nil end
+			else
+				l.status, l.crafts = "queued", want
+				-- (crafts made so far count: the queue's Left is what is still to make)
+				if not q then
+					CB.Char().queue[m.recipeID] = { made = 0, at = time(), crafts = want, restock = true }
+				elseif q.restock then
+					q.crafts = (q.made or 0) + want
+				elseif R.Left(m.recipeID) < want then
+					q.crafts = (q.made or 0) + want
+				end
+			end
+		end
+		lines[#lines + 1] = l
+	end
+	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
+	St.lines = lines
+	return lines
+end
+St.Run = UI.Throttled(function()
+	local before = R.QueueCount()
+	St.Restock()
+	local after = R.QueueCount()
+	if before ~= after then R.Changed() end
+	St.Draw()
+end, 1)
+CB.On("CB_SALES", function() St.Run() end)
+CB.On("CB_PRICES", function() St.Run() end)
+CB.On("BAG_UPDATE_DELAYED", function() St.Run() end)
+CB.On("CB_LOGIN", function() St.Run() end)
+
+function St.SetTarget(id, n)
+	n = math.floor(tonumber(n) or 0)
+	if n > 0 then Targets()[id] = n else Targets()[id] = nil end
+	local m = R.Makers()[id]
+	if n <= 0 and m then
+		local q = R.Queued(m.recipeID)
+		if q and q.restock then CB.Char().queue[m.recipeID] = nil end
+	end
+	St.Restock()
+	R.Changed()
+end
+
+-------------------------------------------------------------------------------
+-- Own auctions: read when the house opens and after each post
+-------------------------------------------------------------------------------
+
+function St.ReadOwned()
+	if not (C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions) then return false end
+	if next(Targets()) == nil then return false end
+	if G.Busy() then St.wantOwned = true return false end
+	St.wantOwned = nil
+	return G.Send(function() C_AuctionHouse.QueryOwnedAuctions({}) end)
+end
+CB.On("OWNED_AUCTIONS_UPDATED", function()
+	if not (CB.db and C_AuctionHouse.GetNumOwnedAuctions) then return end
+	local counts, soldN = {}, {}
+	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+	for i = 1, C_AuctionHouse.GetNumOwnedAuctions() or 0 do
+		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+		local id = a and a.itemKey and a.itemKey.itemID
+		if id and not CB.Secret(id) then
+			if a.status ~= sold then counts[id] = (counts[id] or 0) + (a.quantity or 1)
+			else soldN[id] = (soldN[id] or 0) + (a.quantity or 1) end
+		end
+	end
+	local t = OnAHTable()
+	local now = time()
+	for id in pairs(Targets()) do t[id] = { n = counts[id] or 0, sold = soldN[id], t = now } end
+	St.Run()
+end)
+CB.On("AUCTION_HOUSE_SHOW", function() St.wantOwned = true end)
+CB.On("AUCTION_HOUSE_AUCTION_CREATED", function() CB.After(1, function() St.wantOwned = true end) end)
+CB.Every(1, function()
+	if St.wantOwned and G.open and not (CB.Order.WantsGate and CB.Order.WantsGate()) then St.ReadOwned() end
+end)
+
+-------------------------------------------------------------------------------
+-- The next step: buy, post or craft, one protected action per press
+-------------------------------------------------------------------------------
+
+function St.Step()
+	if G.open then
+		local O = CB.Order
+		O.Build()
+		if O.inflight or O.prep or O.NextToRead() then return O.Press() end
+		local Po = CB.Post
+		if Po and Po.On() and (Po.Next() or Po.NextToRead()) then return Po.Press() end
+		Print("nothing to buy%s now.", Po and Po.On() and " or post" or "")
+		return false
+	end
+	if R.open then return CB.Crafter.Press() end
+	Print("open the auction house (buy, post) or a profession window (craft).")
+	return false
+end
+function CraftingBuddy_StepPressed(keystate)
+	if keystate == "up" then return end
+	St.Step()
+end
+BINDING_NAME_CRAFTINGBUDDY_STEP = "Crafting Buddy: the next step (buy, craft or post)"
+
+-- the scroll wheel wants to step now: at the auction house, or with a profession window open
+function St.WheelWanted()
+	if not (CB.db and CB.S().stepWheel) then return false end
+	return (G.open or R.open) and true or false
+end
+CB.On("AUCTION_HOUSE_SHOW", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
+CB.On("AUCTION_HOUSE_CLOSED", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+
+local SW, ROWS, ROW_H, ROWS_Y = 640, 12, 18, -92
+local win = UI.Window("CraftingBuddyStock", { title = "Stock: keep crafted items stocked", width = SW, height = -ROWS_Y + ROWS * ROW_H + 40, x = -100, y = -80 })
+win:EnableMouseWheel(true)
+St.frame = win
+local sui = { rows = {}, offset = 0 }
+St.ui = sui
+
+St.STATUS_TEXT = { stocked = "|cff00ff00stocked|r", queued = "|cffffd100restocking|r", nopay = "|cffff6060does not pay|r",
+	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r" }
+
+do
+	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -34, "Item:")
+	local name = UI.Edit(win, "CraftingBuddyStockItem", 200, function() end, nil, "The item's name (or the start of it), or shift-click it from your bags.")
+	name:SetPoint("TOPLEFT", 50, -30)
+	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 262, -34, "Keep:")
+	local n = UI.Edit(win, "CraftingBuddyStockCount", 40, function() end, nil, "How many to keep stocked (0 removes the target).")
+	n:SetPoint("TOPLEFT", 300, -30)
+	local set = UI.Button(win, "CraftingBuddyStockSet", "Set", 60, function()
+		local id = St.Find(name:GetText())
+		if not id then Print("no crafted item called '%s' (one your recipes make).", name:GetText()) return end
+		St.SetTarget(id, n:GetText())
+		Print("%s: keep %d stocked.", CB.ItemLabel(id), Targets()[id] or 0)
+		St.Draw()
+	end, "Sets the target for the item.")
+	set:SetPoint("TOPLEFT", 350, -28)
+	sui.name, sui.n = name, n
+	sui.sum = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -58, "")
+	sui.sum:SetPoint("RIGHT", win, "RIGHT", -12, 0); sui.sum:SetJustifyH("LEFT")
+	local heads = { { "Item", 0, 190 }, { "Keep", 195, 40, "RIGHT" }, { "Held", 240, 40, "RIGHT" }, { "On AH", 285, 45, "RIGHT" },
+		{ "Short", 335, 40, "RIGHT" }, { "", 385, 230 } }
+	St.COLS = heads
+	for _, h in ipairs(heads) do
+		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
+		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+	end
+end
+
+-- an item ID from a name, a link or a number: outputs of this character's recipes
+function St.Find(text)
+	text = CB.Trim(text or "")
+	local id = tonumber(text) or tonumber(text:match("item:(%d+)"))
+	if id then return id end
+	local f = R.Find(text)
+	return f and f.rec and f.rec.out or nil
+end
+
+local function Row(i)
+	if sui.rows[i] then return sui.rows[i] end
+	local row = CreateFrame("Button", "CraftingBuddyStockRow" .. i, win)
+	row:SetSize(SW - 24, ROW_H)
+	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.cells = {}
+	for k, h in ipairs(St.COLS) do
+		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("LEFT", h[2], 0)
+		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+		row.cells[k] = fs
+	end
+	row:SetScript("OnEnter", function(self)
+		local l = self.line
+		if not l then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(CB.ItemLabel(l.id))
+		GameTooltip:AddLine(("Keep %d. Held %d (bags, bank, mail), %d on the auction house."):format(l.target, l.held, l.ah), 1, 1, 1, true)
+		if l.why then GameTooltip:AddLine("Not restocked: " .. l.why .. ".", 1, 0.5, 0.3, true) end
+		if l.crafts then GameTooltip:AddLine(("%d craft(s) on the queue for it."):format(l.crafts), 0.8, 0.8, 0.8, true) end
+		GameTooltip:AddLine("Click: put it in the boxes above to change the target.", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row:SetScript("OnClick", function(self)
+		if not self.line then return end
+		sui.name:SetText(CB.ItemName(self.line.id) or tostring(self.line.id))
+		sui.n:SetText(tostring(self.line.target))
+	end)
+	sui.rows[i] = row
+	return row
+end
+
+function St.Draw()
+	if not (CB.db and win:IsShown()) then return end
+	local lines = St.lines
+	sui.offset = math.max(0, math.min(sui.offset, #lines - ROWS))
+	for i = 1, ROWS do
+		local l = lines[sui.offset + i]
+		local row = sui.rows[i] or (l and Row(i))
+		if l then
+			row.line = l
+			local c = row.cells
+			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.target)); c[3]:SetText(tostring(l.held)); c[4]:SetText(tostring(l.ah))
+			c[5]:SetText(l.short > 0 and ("|cffffffff%d|r"):format(l.short) or "|cff888888-|r")
+			c[6]:SetText((St.STATUS_TEXT[l.status] or l.status) .. (l.crafts and (" (%d craft%s queued)"):format(l.crafts, l.crafts > 1 and "s" or "") or ""))
+			row:Show()
+		elseif row then
+			row.line = nil
+			row:Hide()
+		end
+	end
+	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_STEP")
+	sui.sum:SetText(#lines == 0 and "No targets yet: type an item and how many to keep, then Set."
+		or ("Next step: %s%s."):format(key and ("the " .. key .. " key") or "/cb stepkey <key>", CB.S().stepWheel and " or the scroll wheel" or ""))
+end
+win:SetScript("OnShow", function() St.Restock(); St.Draw() end)
+win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
+
+function St.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
+CB.Window.AddButton("CraftingBuddyStockButton", "Stock", 70, function() St.Toggle() end, "Stock targets: keep crafted items stocked, restocked by themselves after sales.")
+
+CB.Command("stock", function(rest)
+	local a = CB.Trim(rest)
+	if a == "" then St.Toggle() return end
+	local text, n = a:match("^(.-)%s+(%d+)$")
+	local id = St.Find(text or a)
+	if not id then Print("/cb stock <item> <n>: keep n of a crafted item stocked (0 removes it).") return end
+	St.SetTarget(id, n or 0)
+	Print("%s: keep %d stocked.", CB.ItemLabel(id), Targets()[id] or 0)
+end, "stock [item n] - the Stock window, or keep n of a crafted item stocked")
+CB.Command("stepkey", function(rest)
+	local key = CB.Trim(rest):upper()
+	if key == "" then Print("/cb stepkey <key>: binds the next-step key (buy, craft or post).") return end
+	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return end
+	SetBinding(key, "CRAFTINGBUDDY_STEP")
+	if SaveBindings then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1) end
+	Print("%s does the next step.", key)
+end, "stepkey <key> - the key that does the next step (buy, craft or post)")

@@ -143,7 +143,10 @@ local wheelBtn = CreateFrame("Button", "CraftingBuddyWheelButton", UIParent)
 wheelBtn:SetSize(1, 1)
 wheelBtn:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -50, 50)
 wheelBtn:RegisterForClicks("AnyDown")
-wheelBtn:SetScript("OnClick", function() C.Press() end)
+wheelBtn:SetScript("OnClick", function()
+	-- (the wheel does the next step: buy or post at the auction house, craft at a profession; Stock.lua)
+	if CB.Stock and CB.Stock.WheelWanted() then CB.Stock.Step() else C.Press() end
+end)
 local owner = CreateFrame("Frame")
 
 -------------------------------------------------------------------------------
@@ -161,7 +164,7 @@ function C.ApplyWheel()
 	if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
 	if InCombatLockdown and InCombatLockdown() then return end
 	ClearOverrideBindings(owner)
-	if CB.db and CB.S().craftWheel and win:IsShown() and R.open then
+	if CB.db and ((CB.S().craftWheel and win:IsShown() and R.open) or (CB.Stock and CB.Stock.WheelWanted())) then
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELUP", "CraftingBuddyWheelButton")
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELDOWN", "CraftingBuddyWheelButton")
 	end
