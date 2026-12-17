@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.13.0
+## 0.14.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+A ding when the next craft is ready.
+
+- When a batch Crafting Buddy started finishes and there is another craft to make, it plays a short ding (the
+  map ping sound): your cue to scroll or press again. No ding when nothing is left to craft.
+- Settings > Crafting > "Ding when the next craft is ready" (on to start with).
+
+Watch for: the ding after each batch; if the sound is wrong or too quiet, say which you would like.
+Not tested in game. Saved settings: one new option.
+
+## 0.13.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/f9e935843eb33a3825107d298dd84af7e36cbd6a.zip
 
 The profession a craft needs is opened for you.
 

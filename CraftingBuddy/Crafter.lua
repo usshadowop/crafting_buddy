@@ -27,6 +27,8 @@ CB.AddOption({ key = "craftWheel", kind = "check", label = "Scroll wheel crafts"
 	help = "While the crafting window and a profession window are both open, a turn of the scroll wheel (over the world, not over a list) makes the next craft, like the Craft button. The wheel goes back to the camera when either window closes." })
 CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profession window", default = true,
 	help = "Opens the crafting window when you open a profession that has something to make for the queue." })
+CB.AddOption({ key = "craftDing", kind = "check", label = "Ding when the next craft is ready", default = true,
+	help = "A short ding (the map ping) when a batch Crafting Buddy started has finished and the next craft can be made: your cue to scroll or press again. Never the whisper sound." })
 CB.AddOption({ key = "openProf", kind = "check", label = "Open the profession a craft needs", default = true,
 	help = "When the next craft belongs to a profession whose window is not open (Tailoring, say), a press of Craft, the step key or the scroll wheel opens that profession's window first; the next press crafts. Off: it only tells you which one to open." })
 
@@ -163,8 +165,21 @@ cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
 		local b = C.last
 		if b and b.id == spellID then b.done, b.lastCast = b.done + 1, GetTime() end
 		C.Crafted(spellID, rec)
+		if b and b.id == spellID and b.done >= b.n and not b.dinged then
+			b.dinged = true
+			-- (a moment later, once the bags have the output: is there a next craft to make?)
+			CB.After(0.3, function() if C.Next() then C.Ding() end end)
+		end
 	end
 end)
+-- (0.13.1, Jon) the cue that the next craft is ready: the map ping, never the whisper sound
+C.DING = 3175 -- (SOUNDKIT.MAP_PING where the client names it)
+function C.Ding()
+	if not (CB.db and CB.S().craftDing and PlaySound) then return end
+	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.MAP_PING) or C.DING, "Master")
+	C.dingAt = GetTime()
+end
+
 -- a batch with no cast for this long is over (interrupted, out of reagents): the next press starts a new one
 C.BATCH_IDLE = 4
 -- (a cast that fails or is interrupted ends the batch at once)

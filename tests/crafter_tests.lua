@@ -110,3 +110,21 @@ do
 	CB.Options.Set("openProf", true); R.ClearQueue()
 	C_TradeSkillUI.OpenTradeSkill = nil
 end
+
+print("== a ding when a batch is done and the next craft is ready")
+do
+	W.openTrade(tailoring()); W.run(1)
+	W.setBag(4338, 20); W.setBag(2321, 4); W.setBag(4339, 0)
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	C.last, C.dingAt = nil, nil
+	local before = W.sounds or 0
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	W.run(1)
+	check(C.dingAt ~= nil and (W.sounds or 0) > before, "the bolts made, the gloves ready: ding")
+	C.dingAt = nil
+	W.run(5)
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	W.run(1)
+	check(C.dingAt == nil, "the gloves made, nothing left: no ding")
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end
