@@ -14,9 +14,26 @@ local UI = CB.UI
 local Log = { KEEP = 3000 }
 CB.ActivityLog = Log
 
-Log.KINDS = { buy = "|cff00ff00buy|r", vendor = "|cff00ff00vendor|r", craft = "|cffffd100craft|r", post = "|cff66ccffpost|r",
-	sale = "|cff00ff00sale|r", cancel = "|cffff8800cancel|r", restock = "|cffffd100restock|r", rate = "|cff66ccffrate|r", info = "|cff888888note|r" }
-Log.ORDER = { "all", "buy", "vendor", "craft", "post", "sale", "cancel", "restock", "rate", "info" }
+-- (0.32.0, Jon) every kind of entry, each with its own tick box in the window
+Log.KINDS = { buy = "|cff00ff00buy|r", vendor = "|cff00ff00vendor|r", craft = "|cffffd100craft|r", held = "|cffff9040held|r",
+	post = "|cff66ccffpost|r", sale = "|cff00ff00sale|r", expired = "|cffff8800expired|r", cancel = "|cffff8800cancel|r",
+	restock = "|cffffd100restock|r", rate = "|cff66ccffrate|r", setting = "|cffccccccsetting|r", pause = "|cffccccccpause|r",
+	ah = "|cffccccccAH|r", error = "|cffff4040error|r", message = "|cff888888message|r", info = "|cff888888note|r" }
+Log.ORDER = { "buy", "vendor", "craft", "held", "post", "sale", "expired", "cancel",
+	"restock", "rate", "setting", "pause", "ah", "error", "message", "info" }
+Log.LABEL = { buy = "Bought (AH)", vendor = "Bought (vendor)", craft = "Crafted", held = "Held crafts", post = "Posted",
+	sale = "Sold", expired = "Expired", cancel = "Cancelled", restock = "Restocks", rate = "Sale rates", setting = "Settings",
+	pause = "Pause", ah = "Auction house", error = "Errors", message = "Chat messages", info = "Notes" }
+Log.HELP = { buy = "Purchases at the auction house.", vendor = "Purchases from vendors.", craft = "Crafts made.",
+	held = "Queued crafts held because they no longer pay, and back when they pay again.", post = "Auctions posted.",
+	sale = "Sales, when their gold is taken from the mail.", expired = "Auctions that came back unsold.",
+	cancel = "Auctions cancelled, by any addon or by hand.", restock = "Restocks queued or held back.",
+	rate = "Changes to an item's sale rate (My rate) and what changed it.", setting = "A setting changed, and to what.",
+	pause = "The addon paused or resumed.", ah = "The auction house opened or closed.",
+	error = "Anything that went wrong: a refused or failed purchase, a refused post, a warning.",
+	message = "Every line Crafting Buddy writes in the chat (off to start with: most repeat the other entries).",
+	info = "Other notes." }
+Log.HIDDEN_AT_START = { message = true }
 
 local function DB()
 	CB.db.log = type(CB.db.log) == "table" and CB.db.log or {}
@@ -42,29 +59,53 @@ end
 -- The window
 -------------------------------------------------------------------------------
 
-local LW, ROWS, ROW_H, ROWS_Y = 860, 20, 16, -62
+local LW, ROWS, ROW_H, ROWS_Y = 880, 20, 16, -110
 local win = UI.Window("CraftingBuddyLog", { title = "Activity log", width = LW, height = -ROWS_Y + ROWS * ROW_H + 44, x = 0, y = 0 })
 win:EnableMouseWheel(true)
 Log.frame = win
-local lui = { rows = {}, offset = 0, kind = "all" }
+local lui = { rows = {}, offset = 0 }
 
-local function KindText() return lui.kind == "all" and "Show: everything" or ("Show: " .. lui.kind) end
+function Log.HideDB()
+	CB.db.logHide = type(CB.db.logHide) == "table" and CB.db.logHide or {}
+	return CB.db.logHide
+end
+function Log.Hidden(k)
+	local h = CB.db and Log.HideDB()[k]
+	if h == nil then return Log.HIDDEN_AT_START[k] or false end
+	return h
+end
 
 do
-	local kb = UI.Button(win, "CraftingBuddyLogKind", KindText(), 140, function(self)
-		local k = 1
-		for i, v in ipairs(Log.ORDER) do if v == lui.kind then k = i end end
-		lui.kind = Log.ORDER[k % #Log.ORDER + 1]
-		self:SetText(KindText())
-		lui.offset = 0
-		Log.Draw()
-	end, "Which kind of entry to show: a click goes to the next.")
-	kb:SetPoint("TOPLEFT", 12, -30)
-	lui.note = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 162, -35, "")
+	-- one tick box per kind, two rows of 8; All / None
+	lui.boxes = {}
+	for i, k in ipairs(Log.ORDER) do
+		local c = UI.Check(win, "CraftingBuddyLogShow_" .. k, Log.LABEL[k], function(on)
+			Log.HideDB()[k] = not on
+			lui.offset = 0
+			Log.Draw()
+		end, "Show " .. Log.LABEL[k]:lower() .. ": " .. Log.HELP[k])
+		local col, line = (i - 1) % 8, math.floor((i - 1) / 8)
+		c:SetPoint("TOPLEFT", 12 + col * 100, -28 - line * 20)
+		lui.boxes[k] = c
+	end
+	local all = UI.Button(win, "CraftingBuddyLogAll", "All", 44, function()
+		for _, k in ipairs(Log.ORDER) do Log.HideDB()[k] = false end
+		lui.offset = 0; Log.Draw()
+	end, "Tick every kind.")
+	all:SetPoint("TOPLEFT", 815, -30)
+	local none = UI.Button(win, "CraftingBuddyLogNone", "None", 44, function()
+		for _, k in ipairs(Log.ORDER) do Log.HideDB()[k] = true end
+		lui.offset = 0; Log.Draw()
+	end, "Untick every kind (then tick the ones to see).")
+	none:SetPoint("TOPLEFT", 815, -52)
+end
+
+do
+	lui.note = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -78, "")
 	lui.note:SetPoint("RIGHT", win, "RIGHT", -110, 0); lui.note:SetJustifyH("LEFT")
 	local ex = UI.Button(win, "CraftingBuddyLogExport", "Export", 90, function() Log.ShowExport() end,
 		"The entries shown, one per line, to copy (ctrl-A, ctrl-C).")
-	ex:SetPoint("TOPRIGHT", -12, -30)
+	ex:SetPoint("TOPRIGHT", -12, -74)
 	for _, h in ipairs({ { "When", 0, 120 }, { "What", 125, 60 }, { "", 190, 640 } }) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH("LEFT")
@@ -76,7 +117,7 @@ local function Shown()
 	local list = CB.db and DB() or {}
 	for i = #list, 1, -1 do
 		local e = list[i]
-		if lui.kind == "all" or e.k == lui.kind then out[#out + 1] = e end
+		if not Log.Hidden(e.k) then out[#out + 1] = e end
 	end
 	return out
 end
@@ -100,6 +141,7 @@ end
 
 function Log.Draw()
 	if not (CB.db and win:IsShown()) then return end
+	for k, c in pairs(lui.boxes or {}) do c:SetChecked(not Log.Hidden(k)) end
 	local list = Shown()
 	lui.offset = math.max(0, math.min(lui.offset, #list - ROWS))
 	for i = 1, ROWS do
@@ -114,7 +156,7 @@ function Log.Draw()
 			row:Hide()
 		end
 	end
-	lui.note:SetText(#list == 0 and "Nothing yet." or ("%d entr%s, newest first; the wheel scrolls. [step]: done by the next-step key or the scroll wheel."):format(#list, #list == 1 and "y" or "ies"))
+	lui.note:SetText(#list == 0 and "Nothing to show: tick the kinds to see above." or ("%d entr%s, newest first; the wheel scrolls. [step]: done by the next-step key or the scroll wheel."):format(#list, #list == 1 and "y" or "ies"))
 end
 Log.Redraw = UI.Throttled(function() Log.Draw() end, 0.2)
 UI.OnShow(win, function() Log.Draw() end)
@@ -151,3 +193,18 @@ end
 function Log.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
 CB.Window.AddButton("CraftingBuddyLogButton", "Log", 60, function() Log.Toggle() end, "The activity log: every purchase, craft, post, sale, cancel and restock, with its time.")
 CB.Command("log", function() Log.Toggle() end, "log - the activity log")
+
+-- (0.32.0) entries for the game's events Crafting Buddy follows
+CB.On("AUCTION_HOUSE_SHOW", function() if not CB.paused then CB.Log("ah", "auction house opened") end end)
+CB.On("AUCTION_HOUSE_CLOSED", function() if not CB.paused then CB.Log("ah", "auction house closed") end end)
+CB.On("AUCTION_HOUSE_SHOW_ERROR", function() if not CB.paused then CB.Log("error", "the auction house refused an action") end end)
+CB.On("AUCTION_HOUSE_POST_ERROR", function() if not CB.paused then CB.Log("error", "the auction house refused a post") end end)
+CB.On("COMMODITY_PURCHASE_FAILED", function() if not CB.paused then CB.Log("error", "a purchase failed (someone bought those units first)") end end)
+CB.On("CB_OPTIONS", function(key, value)
+	if CB.paused or key == "paused" then return end
+	local label = key
+	for _, o in ipairs(CB.OPTIONS or {}) do if o.key == key then label = o.label or key end end
+	local v = value
+	if type(v) == "boolean" then v = v and "on" or "off" elseif v == nil then v = "empty" end
+	CB.Log("setting", "%s set to %s", label, tostring(v))
+end)

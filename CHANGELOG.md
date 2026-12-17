@@ -4,6 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.32.0
+
+- **Selling window: Revenue and Profit columns.** Revenue is what the units in your bags bring at today's price, after the auction house's cut. Profit is revenue minus their cost. A loss shows in red brackets, like (50s). Hover a line for the breakdown. The window is wider to fit them.
+- **Posting costs count as costs now.** Each item's cost includes the deposits you expect to lose on listings that don't sell before one does:
+  - It uses your own average deposit for that item and your sale rate. With no rate yet, it counts one lost deposit. It never counts more than three.
+  - This applies to the main window's Cost and Profit, the Selling minimum and its loss check, the restock and hold checks, and the new Profit column.
+  - Before you have posted an item once, its posting cost is 0.
+- **A cancel now costs its deposit** in the sales stats and the profit totals, whoever cancels. The lost deposit is logged.
+- **The activity log has a tick box for every kind of entry.** The kinds are: bought (AH), bought (vendor), crafted, held crafts, posted, sold, expired, cancelled, restocks, sale rates, settings, pause, auction house open/close, errors, chat messages and notes.
+  - All and None buttons tick or untick every kind at once.
+  - New entries: setting changes (what changed and to what), pause and resume, opening and closing the auction house, auction house refusals and failed purchases, expired auctions, and every line Crafting Buddy writes in chat.
+  - Chat lines are hidden to start with, because most repeat other entries. Orange or red warnings show under "Errors".
+- Not tested in game. Whether the game refunds the deposit when an auction sells is general knowledge, not checked for Forever. The posting cost assumes it does, so only unsold listings are counted. The saved data gains the log's tick box choices.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.31.0
 
 - **My rate now follows sales and cancels as they happen.** It used to count a sale only after you took the gold from the mailbox. Your saved data showed 3 recorded sales against many "Sold" rows, so it read 0.00.
@@ -16,7 +32,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Saved settings: an auction length left at the old 24-hour default moves to 2 hours once. The sales data gains two small tables.
 - Not tested in game yet.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/ee58ebae9fadf930b367632801bcd1bde3ec9ab1.zip
 
 ## 0.30.0
 

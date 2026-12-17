@@ -88,7 +88,7 @@ function C.Build()
 				if (t.held and true or false) ~= (C.heldSeen[id] or false) then
 					C.heldSeen[id] = t.held and true or false
 					if CB.Log then
-						CB.Log("craft", t.held and "%s held: %s; its materials are free for other crafts" or "%s pays again: back in the queue",
+						CB.Log("held", t.held and "%s held: %s; its materials are free for other crafts" or "%s pays again: back in the queue",
 							t.rec.name, t.held or "")
 					end
 				end

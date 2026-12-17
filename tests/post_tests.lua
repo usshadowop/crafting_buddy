@@ -65,12 +65,12 @@ do
 	check(posts() == n, "a press posts nothing")
 	O.Set("postAboveCost", true)
 	l = line(BOLT)
-	check(l.status == "post" and l.floor == math.ceil(5001 / 0.95), "Post at anything above cost: posts")
+	check(l.listing > 0 and l.status == "post" and l.floor == math.ceil((5001 + l.listing) / 0.95), "Post at anything above cost (the deposits lost counted in the cost): posts " .. l.listing)
 	O.Set("postAboveCost", false)
 	O.Set("postMinPct", 0)
 	O.Set("postMinGold", 1000)
 	l = line(BOLT)
-	check(l.floor == math.ceil(6000 / 0.95) and l.status == "low", "a 10s minimum in gold: the same floor, not posted")
+	check(l.floor == math.ceil((6000 + l.listing) / 0.95) and l.status == "low", "a 10s minimum in gold: the same floor, not posted")
 	O.Set("postMinGold", nil); O.Set("postMinPct", 20)
 end
 
@@ -265,4 +265,34 @@ do
 	check(CB.S().postHours == 24 and CB.Post.Duration() == 3, "24h pressed: 24 hours")
 	W.click(_G.CraftingBuddyPostHours2)
 	check(CB.S().postHours == 2, "back to 2")
+end
+
+print("== revenue and profit for each line; a loss in brackets")
+do
+	local l = { n = 2, price = 10000, cost = 12000 }
+	local rev, prof = CB.Post.Potential(l)
+	check(rev == 19000 and prof == 19000 - 24000, "2 at 1g: 1g90s after the cut, 50s loss")
+	check(select(2, CB.Post.Potential({ n = 1, price = 100 })) == nil, "no cost: no profit shown")
+end
+
+print("== the log: a tick box per kind; chat lines and settings are logged; hidden kinds are left out")
+do
+	local Log = CB.ActivityLog
+	CB.Print("hello from the test")
+	O.Set("postMinPct", 25); O.Set("postMinPct", 20)
+	local msg, set
+	for _, e in ipairs(CB.db.log) do
+		if e.k == "message" and e.m:find("hello from the test") then msg = true end
+		if e.k == "setting" and e.m:find("set to 25") then set = true end
+	end
+	check(msg and set, "a chat line and a setting change are in the log")
+	check(Log.Hidden("message") and not Log.Hidden("sale"), "chat messages hidden to start with, the rest shown")
+	Log.frame:Show()
+	check(_G.CraftingBuddyLogShow_sale and _G.CraftingBuddyLogShow_sale:GetChecked(), "a tick box per kind")
+	_G.CraftingBuddyLogShow_setting:SetChecked(false); W.click(_G.CraftingBuddyLogShow_setting) -- (the game unticks it before OnClick)
+	check(Log.Hidden("setting"), "unticked: hidden")
+	W.click(_G.CraftingBuddyLogAll)
+	check(not Log.Hidden("message"), "All: every kind")
+	Log.HideDB().message = nil
+	Log.frame:Hide()
 end

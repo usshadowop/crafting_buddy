@@ -189,6 +189,12 @@ end
 function CB.Print(fmt, ...)
 	local msg = select("#", ...) > 0 and fmt:format(...) or tostring(fmt)
 	if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffCrafting Buddy:|r " .. msg) end
+	-- (0.32.0, Jon) every chat line goes into the log too (the "Chat messages" kind; a warning in orange or red: "Errors")
+	if CB.Log and not CB.logging then
+		CB.logging = true
+		pcall(CB.Log, msg:find("|cffff[0-8]") and "error" or "message", "%s", msg)
+		CB.logging = nil
+	end
 end
 
 function CB.Trim(t) return (tostring(t or "")):match("^%s*(.-)%s*$") end
@@ -359,6 +365,7 @@ function CB.SetPaused(on, quiet)
 	CB.S().paused = on
 	if CB.paused == on then return end
 	CB.paused = on
+	if CB.Log then CB.Log("pause", on and "paused" or "resumed") end
 	local UI, O = CB.UI, CB.Options
 	local settings = O and O.window
 	if on then

@@ -152,7 +152,9 @@ if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.CancelAuction then
 		if not (a and S.Known(a.id)) then return end
 		S.owned[auctionID] = nil
 		-- counted now; its "Auction canceled" mail, when taken, is then not counted again
-		table.insert(DB().returned, { t = time(), id = a.id, n = a.n, lost = 0, ch = CB.CharKey(), cancel = true, mail = true })
+		local lost = math.floor((S.DepositEach(a.id) or 0) * a.n + 0.5)
+		table.insert(DB().returned, { t = time(), id = a.id, n = a.n, lost = lost, ch = CB.CharKey(), cancel = true, mail = true })
+		if CB.Log and lost > 0 then CB.Log("cancel", "the deposit lost on %d %s: %s", a.n, CB.ItemLabel(a.id), Money(lost)) end
 		CB.Fire("CB_SALES", a.id, "a cancellation")
 	end)
 end
@@ -228,6 +230,7 @@ local function OnTakeItem(i)
 				local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
 				table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
 				CB.Fire("CB_SALES", id, "an expired auction")
+				if CB.Log then CB.Log(pat == Patterns().cancel and "cancel" or "expired", "%d %s came back by mail (%s)", n, CB.ItemLabel(id), pat == Patterns().cancel and "cancelled" or "expired") end
 			end
 			return
 		end
@@ -309,6 +312,30 @@ function S.Reprice(id, unitCost)
 end
 
 -- units posted of an item since a time (all characters)
+-- (0.32.0, Jon) the deposit a unit of the item costs to post, as your own posts of it paid (the last 30 days, else
+-- all); nil before the first post. The deposit is lost when an auction expires or is cancelled.
+function S.DepositEach(id)
+	local since = time() - 30 * 86400
+	for _, from in ipairs({ since, 0 }) do
+		local d, n = 0, 0
+		for _, p in ipairs(DB().posted) do
+			if p.id == id and p.t >= from and p.deposit then d = d + p.deposit; n = n + (p.n or 1) end
+		end
+		if n > 0 then return d / n end
+	end
+	return nil
+end
+-- what posting costs per unit sold, on average: the deposits of the listings that fail before one sells. With a
+-- sale rate r, (1 - r) / r failed listings per sale (at most 3); with no rate yet, one. 0 before any post.
+S.MAX_RELISTS = 3
+function S.ListingCost(id)
+	local d = id and S.DepositEach(id)
+	if not d or d <= 0 then return 0 end
+	local r = CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id)
+	local fails = (not r) and 1 or (r <= 0 and S.MAX_RELISTS) or math.min(S.MAX_RELISTS, (1 - r) / r)
+	return math.floor(d * fails + 0.5)
+end
+
 function S.PostedUnits(id, since)
 	local n = 0
 	for _, p in ipairs(DB().posted) do if p.id == id and p.t >= (since or 0) then n = n + p.n end end

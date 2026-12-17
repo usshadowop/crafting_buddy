@@ -407,9 +407,10 @@ function W.RowTooltip(self)
 	local p = d.p or P.Profit(rec, makers)
 	if p then
 		if p.value then
-			GameTooltip:AddLine(("Profit a craft: %s. It makes %d at %s each (%s), %s after the %d%% cut, minus reagents at %s."):format(
+			GameTooltip:AddLine(("Profit a craft: %s. It makes %d at %s each (%s), %s after the %d%% cut, minus reagents and posting at %s%s."):format(
 				P.ProfitText(p), rec.make or 1, Money(p.outPrice), P.SOURCE_TEXT[p.outSource] or p.outSource or "?", Money(p.value),
-				CB.House.Cut(), p.cost and Money(p.cost) or ("? (%d reagent(s) without a price)"):format(p.unpriced)), 0.8, 0.8, 0.8, true)
+				CB.House.Cut(), p.cost and Money(p.cost) or ("? (%d reagent(s) without a price)"):format(p.unpriced),
+				(p.listing or 0) > 0 and (" (posting: " .. Money(p.listing) .. ", the deposits lost on listings that do not sell)") or ""), 0.8, 0.8, 0.8, true)
 		else
 			GameTooltip:AddLine("Profit a craft: what it makes has no price yet.", 0.8, 0.8, 0.8, true)
 		end

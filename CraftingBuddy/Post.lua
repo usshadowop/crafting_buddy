@@ -123,6 +123,9 @@ function Po.Build()
 	local liqOne = Po.LiqDB()
 	local function Line(id, n, leftover)
 		local l = { id = id, n = n, cost = L.GetCost(id), commodity = CB.Order.IsCommodity(id), leftover = leftover }
+		-- (0.32.0, Jon) the cost includes posting: the deposits expected to be lost before a unit sells
+		l.listing = CB.Sales.ListingCost(id)
+		if l.cost then l.matCost = l.cost; l.cost = l.cost + l.listing end
 		l.liq = liqAll or liqOne[id] or false
 		return l
 	end
@@ -326,7 +329,7 @@ end)
 -- The window
 -------------------------------------------------------------------------------
 
-local PW, ROWS, ROW_H, ROWS_Y = 720, 14, 18, -92
+local PW, ROWS, ROW_H, ROWS_Y = 880, 14, 18, -92
 local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 72, x = 200, y = -60 })
 win:EnableMouseWheel(true)
 Po.frame = win
@@ -389,7 +392,8 @@ do
 	local hl = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 0, 0, "Length:")
 	hl:ClearAllPoints(); hl:SetPoint("RIGHT", prev, "LEFT", -4, 0)
 	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
-		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" }, { "", 605, 85 } }
+		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" },
+		{ "Revenue", 600, 75, "RIGHT" }, { "Profit", 680, 75, "RIGHT" }, { "", 765, 85 } }
 	Po.COLS = heads
 	for _, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
@@ -415,10 +419,14 @@ local function Row(i)
 		if not l then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(CB.ItemLabel(l.id))
-		if l.cost then GameTooltip:AddLine(("Cost %s each (first in, first out)."):format(Money(l.cost)), 1, 1, 1, true) end
+		if l.cost then GameTooltip:AddLine(("Cost %s each: materials %s (first in, first out)%s."):format(Money(l.cost), Money(l.matCost or l.cost),
+			(l.listing or 0) > 0 and (", posting " .. Money(l.listing) .. " (the deposits lost on listings that do not sell, from your sale rate)") or ""), 1, 1, 1, true) end
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
 		if l.floor then GameTooltip:AddLine(("Your minimum: %s (after the cut: the cost %s)."):format(Money(l.floor),
 			CB.S().postAboveCost and "plus a copper" or ("plus " .. (tonumber(CB.S().postMinPct) or 0) .. "%" .. ((tonumber(CB.S().postMinGold) or 0) > 0 and (" and plus " .. Money(CB.S().postMinGold)) or ""))), 0.8, 0.8, 0.8, true) end
+		local rev, prof = Po.Potential(l)
+		if rev then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
+			prof and (prof >= 0 and (", " .. Money(prof) .. " profit") or (", a loss of " .. Money(-prof))) or ""), 1, 1, 1, true) end
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
@@ -444,6 +452,16 @@ end
 
 local function m(v) return v and Money(v) or "|cff888888-|r" end
 
+-- (0.32.0) a line's revenue (the units in the bags at the price it would post at, else the lowest listing, after
+-- the house's cut) and profit over their cost (nil while the cost is not known)
+function Po.Potential(l)
+	local price = l.price or l.low
+	if not price then return nil, nil end
+	local rev = math.floor(Hs.Net(price) * (l.n or 0))
+	if not l.cost then return rev, nil end
+	return rev, rev - math.floor(l.cost * (l.n or 0))
+end
+
 function Po.Draw()
 	if not (CB.db and win:IsShown()) then return end
 	local d = Po.Duration()
@@ -462,7 +480,12 @@ function Po.Draw()
 			local c = row.cells
 			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.n)); c[3]:SetText(m(l.cost))
 			c[4]:SetText(l.listed == false and "|cff888888none listed|r" or m(l.low)); c[5]:SetText(m(l.price)); c[6]:SetText(m(l.floor))
-			c[7]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
+			-- (0.32.0, Jon) what the units in the bags would bring at today's price after the cut, and the profit over
+			-- their cost; a loss in brackets, red
+			local rev, prof = Po.Potential(l)
+			c[7]:SetText(rev and m(rev) or m(nil))
+			c[8]:SetText(prof == nil and m(nil) or prof >= 0 and ("|cff00ff00%s|r"):format(Money(prof)) or ("|cffff6060(%s)|r"):format(Money(-prof)))
+			c[9]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
 			row:Show()

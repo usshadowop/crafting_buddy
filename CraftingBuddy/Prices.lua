@@ -134,6 +134,9 @@ function P.Profit(rec, makers)
 		end
 	end
 	if r.unpriced > 0 then r.cost = nil end
+	-- (0.32.0, Jon) the cost includes posting: the deposits lost on listings that do not sell (Sales.ListingCost)
+	r.listing = CB.Sales and CB.Sales.ListingCost and CB.Sales.ListingCost(rec.out) * (rec.make or 1) or 0
+	if r.cost then r.cost = r.cost + r.listing end
 	if r.value and r.cost then
 		r.profit = r.value - r.cost
 		if r.cost > 0 then r.margin = r.profit / r.cost end

@@ -393,6 +393,8 @@ do
 	check(S.WaitingUnits(BOLT) == 0 and St2.MyRate(BOLT) == 1, "its mail taken: a sale, not two")
 	W.press(function() C_AuctionHouse.CancelAuction(9202) end)
 	check(math.abs(St2.MyRate(BOLT) - 0.5) < 0.001, "a cancel: 1 of 2")
+	local back = S.DB().returned[#S.DB().returned]
+	check(back.cancel and back.lost == math.floor((S.DepositEach(BOLT) or 0) + 0.5), "the cancel loses the deposit: " .. tostring(back.lost))
 	local found
 	for _, e in ipairs(CB.db.log or {}) do if e.m:find("A cancellation changed") and e.m:find("0.50") then found = true end end
 	check(found, "the log: a cancellation changed the sale rate to 0.50")
