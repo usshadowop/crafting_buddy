@@ -29,3 +29,23 @@ do
 	check(CB.S().makeSub == true and CB.S().makeEach == 1, "the page's Defaults button puts the defaults back")
 	O.window:Hide()
 end
+
+print("== the minimap button: shown to start with, the option hides it")
+do
+	local b = _G.CraftingBuddyMinimapButton
+	check(b and b:IsShown(), "shown after login")
+	CB.Options.Set("minimap", false)
+	check(not b:IsShown(), "the option hides it")
+	W.slash("minimap on")
+	check(b:IsShown() and CB.S().minimap == true, "/cb minimap on shows it again")
+	local before = CraftingBuddyFrame:IsShown()
+	b:GetScript("OnClick")(b, "LeftButton")
+	check(CraftingBuddyFrame:IsShown() ~= before, "left-click opens or closes the main window")
+	b:GetScript("OnClick")(b, "LeftButton")
+	b:GetScript("OnClick")(b, "RightButton")
+	check(CraftingBuddySettings:IsShown(), "right-click: the settings window")
+	CraftingBuddySettings:Hide()
+	local found
+	for _, o in ipairs(CB.OPTIONS) do if o.key == "minimap" then found = o end end
+	check(found and found.help, "the option is listed (both settings places) with its help")
+end

@@ -4,9 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.5.0
+## 0.6.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+A minimap button, with an option to show or hide it.
+
+- The button sits on the edge of the minimap (the Crafting Buddy anvil icon). Left-click opens or closes the main
+  window, right-click opens the settings. Drag it along the edge to move it; it stays where you put it.
+- Shown to start with. "Show the minimap button" (settings window and Options > AddOns, under Minimap) or
+  `/cb minimap on|off` hides or shows it.
+
+Watch for: that it does not sit on top of Item Sniper's button (it starts a little further round; drag it if it
+does). Not tested in game. Saved settings: two new settings (shown or not, where it sits).
+
+## 0.5.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/454dad338291d1aff42590bbcef25add5bda43b8.zip
 
 Crafting Buddy records your crafting sales itself and shows sales and profit in its own window.
 

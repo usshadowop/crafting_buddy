@@ -22,6 +22,7 @@ a comment that says what it does in more detail.
 | `Crafter.lua` | The crafting window: what to make (`C.Build`: the make-first plan, then the queue), the next craft (`C.Next`), a press (`C.Press` from the Craft button, the `CRAFTINGBUDDY_CRAFT` binding or the scroll wheel's override binding) calls `C_TradeSkillUI.CraftRecipe`; every craft of a known recipe (`UNIT_SPELLCAST_SUCCEEDED`) goes through `C.Crafted`: `Recipes.Made`, reagents out of the ledger, a lot of the output in. |
 | `Sales.lua` | Recording: sales from seller invoices when their gold is taken (hooks on `TakeInboxMoney` / `AutoLootMailItem`, counted on `PLAYER_MONEY`), posts by anyone (hooks on `PostCommodity` / `PostItem` / the confirms, counted on `AUCTION_HOUSE_AUCTION_CREATED`), returned auctions when taken, crafts (`CB_CRAFTED`); `S.Record`, `S.Profit`, `S.Reprice`, `S.PostedUnits`. |
 | `Stats.lua` | The Sales and profit window (`St.Rows`, ranges, sort, export) and `St.MyRate` for the main window's My rate column. |
+| `Minimap.lua` | The minimap button (left-click the main window, right-click settings, drag to move) and its option; `/cb minimap`. |
 | `Bindings.xml` | Key bindings (Key Bindings > AddOns > Crafting Buddy). The game loads it by its name; it is not listed in the `.toc`. |
 | `Options.lua` | Loaded last: builds the settings window (the cog) and the Options > AddOns canvas page from `CB.OPTIONS`, so both match. |
 
