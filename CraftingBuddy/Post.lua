@@ -329,8 +329,8 @@ end)
 -- The window
 -------------------------------------------------------------------------------
 
-local PW, ROWS, ROW_H, ROWS_Y = 880, 14, 18, -92
-local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 92, x = 200, y = -60 })
+local PW, ROWS, ROW_H, ROWS_Y = 980, 14, 18, -92
+local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 104, x = 200, y = -60 })
 win:EnableMouseWheel(true)
 Po.frame = win
 local pui = { rows = {}, offset = 0 }
@@ -393,7 +393,7 @@ do
 	hl:ClearAllPoints(); hl:SetPoint("RIGHT", prev, "LEFT", -4, 0)
 	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
 		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" },
-		{ "Revenue", 600, 75, "RIGHT" }, { "Profit", 680, 75, "RIGHT" }, { "", 765, 85 } }
+		{ "Revenue", 600, 75, "RIGHT" }, { "Profit each", 680, 70, "RIGHT" }, { "Profit, all", 755, 75, "RIGHT" }, { "", 840, 95 } }
 	Po.COLS = heads
 	for _, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
@@ -403,11 +403,13 @@ do
 	local lh = UI.Text(win, "GameFontNormalSmall", "TOPRIGHT", 0, 0, "Liquidate")
 	lh:ClearAllPoints(); lh:SetPoint("TOPRIGHT", win, "TOPRIGHT", -8, ROWS_Y + 14)
 	-- (0.33.0, Jon) the total of every line: units, revenue, profit (a loss in brackets)
-	pui.total = {}
+	pui.total, pui.liqTotal = {}, {}
 	for k, h in ipairs(heads) do
-		local fs = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y - ROWS * ROW_H - 4, "")
-		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
-		pui.total[k] = fs
+		for line, t in ipairs({ pui.total, pui.liqTotal }) do
+			local fs = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y - ROWS * ROW_H - 4 - (line - 1) * 16, "")
+			fs:SetWidth(k == 1 and 300 or h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+			t[k] = fs
+		end
 	end
 end
 
@@ -461,6 +463,12 @@ local function Row(i)
 end
 
 local function m(v) return v and Money(v) or "|cff888888-|r" end
+-- a profit: green, or a loss in red brackets; "-" when unknown
+function Po.ProfitText(p)
+	if p == nil then return m(nil) end
+	if p >= 0 then return ("|cff00ff00%s|r"):format(Money(p)) end
+	return ("|cffff6060(%s)|r"):format(Money(-p))
+end
 
 -- (0.32.0) a line's revenue (the units in the bags at the price it would post at, else the lowest listing, after
 -- the house's cut) and profit over their cost (nil while the cost is not known)
@@ -494,8 +502,10 @@ function Po.Draw()
 			-- their cost; a loss in brackets, red
 			local rev, prof = Po.Potential(l)
 			c[7]:SetText(rev and m(rev) or m(nil))
-			c[8]:SetText(prof == nil and m(nil) or prof >= 0 and ("|cff00ff00%s|r"):format(Money(prof)) or ("|cffff6060(%s)|r"):format(Money(-prof)))
-			c[9]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
+			local each = prof and (l.n or 0) > 0 and math.floor(prof / l.n) or nil
+			c[8]:SetText(Po.ProfitText(each))
+			c[9]:SetText(Po.ProfitText(prof))
+			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
 			row:Show()
@@ -505,20 +515,25 @@ function Po.Draw()
 		end
 	end
 	-- the total line: everything in the bags, revenue at today's prices after the cut, and profit over its cost
-	local units, rev, prof, unknown = 0, 0, 0, 0
+	-- (0.34.0, Jon) and what a liquidation now would yield: everything a copper under the lowest listing
+	local units, rev, prof, unknown, lrev, lprof = 0, 0, 0, 0, 0, 0
 	for _, l in ipairs(lines) do
 		units = units + (l.n or 0)
 		local r, p = Po.Potential(l)
 		rev = rev + (r or 0)
 		if p then prof = prof + p elseif r then unknown = unknown + 1 end
+		local lr, lp = Po.Potential({ n = l.n, cost = l.cost, price = l.low and math.max(1, l.low - 1) or l.price })
+		lrev = lrev + (lr or 0)
+		lprof = lprof + (lp or 0)
 	end
-	local tt = pui.total
-	if tt then
-		tt[1]:SetText(#lines > 0 and ("Total (%d item%s)"):format(#lines, #lines == 1 and "" or "s") or "")
-		tt[2]:SetText(#lines > 0 and tostring(units) or "")
-		tt[7]:SetText(#lines > 0 and Money(rev) or "")
-		tt[8]:SetText(#lines == 0 and "" or (prof >= 0 and ("|cff00ff00%s|r"):format(Money(prof)) or ("|cffff6060(%s)|r"):format(Money(-prof))))
-		tt[9]:SetText(unknown > 0 and ("|cff888888%d without a cost|r"):format(unknown) or "")
+	for line, t in ipairs({ pui.total, pui.liqTotal }) do
+		local shown = #lines > 0
+		t[1]:SetText(not shown and "" or line == 1 and ("Total (%d item%s, at the prices shown)"):format(#lines, #lines == 1 and "" or "s")
+			or "|cffff8800If liquidated now|r (a copper under the lowest)")
+		t[2]:SetText(shown and line == 1 and tostring(units) or "")
+		t[7]:SetText(shown and Money(line == 1 and rev or lrev) or "")
+		t[9]:SetText(shown and Po.ProfitText(line == 1 and prof or lprof) or "")
+		t[10]:SetText(shown and line == 1 and unknown > 0 and ("|cff888888%d without a cost|r"):format(unknown) or "")
 	end
 	local nx = Po.Next()
 	if #lines == 0 then pui.next:SetText("Nothing crafted in the bags.")

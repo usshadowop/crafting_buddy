@@ -314,3 +314,9 @@ do
 	check(not main.minimized and not post.minimized, "/cb windows expand")
 	main:Hide(); post:Hide()
 end
+
+print("== profit each and for all held; a loss in brackets")
+do
+	check(CB.Post.ProfitText(-150):find("%(1s 50c%)") or CB.Post.ProfitText(-150):find("%(") , "a loss in brackets")
+	check(CB.Post.ProfitText(nil):find("-") ~= nil, "unknown: -")
+end

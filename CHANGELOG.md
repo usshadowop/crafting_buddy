@@ -4,12 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.34.0
+
+- **The Selling window has two profit columns:** "Profit each" for one item, and "Profit, all" for every one you hold. For example, 2 boots at 2s each show 2s and 4s. A loss shows in red brackets.
+- **Two total lines at the bottom:**
+  - Everything you hold at the prices shown: units, revenue and profit.
+  - "If liquidated now": revenue and profit if everything sold a copper under today's lowest listing.
+- The window is wider to fit the new columns.
+- Not tested in game. Saved settings are unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.33.1
 
 - The settings no longer run off the bottom of the screen. The settings window is never taller than most of the screen, and the options inside it scroll with the mouse wheel or the scroll bar. The Options > AddOns page scrolls the same way.
 - Not tested in game. Saved settings are unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/5bc292186a8ec53f0104cbf1a8fcd1b9fd964008.zip
 
 ## 0.33.0
 
