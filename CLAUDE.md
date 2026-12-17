@@ -16,6 +16,14 @@
    match the newest `main`. Do it again before each of those steps: other chats move `main` while you work. When
    you tell the owner what you looked at, name the version.
 
+4. **Check the standards list.** `STANDARDS.md` in `wow_addon_notes` numbers every rule the owner has set. This
+   repository has read it up to the marker below. If the list has newer entries, tell the owner what they are in
+   one line each and ask which to adopt here; change nothing for them until the owner says so. Then move the
+   marker (a documentation-only commit).
+
+   **Notes read up to: S15 (2026-12-17).** S14's default layout per context is not built yet (Item Sniper has
+   Save/Load layout; Crafting Buddy has neither): the owner has seen the entry and decides when.
+
 `docs/CODE-OVERVIEW.md` maps the code (files, saved data, main flows). `docs/HANDOFF.md` is where the last chat
 left off. A chat that ends a stretch of work brings it up to date.
 
@@ -28,6 +36,9 @@ left off. A chat that ends a stretch of work brings it up to date.
   Go by `wow_addon_notes`, this repo's code and docs, the `forever` branch of `Gethe/wow-ui-source`, and what the
   owner reports from the game. When outside material is the only source, name it as general and unchecked for
   Forever.
+- **A Pause switch**, the first option in the settings and the slash command's `pause` word: the whole addon off (no
+  events, ticks, keys, hooks or windows) without the AddOns list and without a /reload; the settings stay within
+  reach. See `research/OFF-SWITCH.md` in `wow_addon_notes`; `tests/pause_tests.lua` fails when a handler is not guarded.
 - **Never use the whisper / "pst" sound (`SOUNDKIT.TELL_MESSAGE`) for any feature of the addon.** It makes the
   owner think a whisper came in. Use another sound (a coin, the alarm clock, the raid warning). The tests fail if
   any addon file plays it.
