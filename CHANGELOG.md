@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.18.0
+## 0.19.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting times, and a different ding.
+
+- Each recipe's craft is timed the first time you make it and kept (for every character): the time from one craft
+  to the next in a batch, else the cast bar's length. It is a running average, so one odd craft moves it little.
+- The crafting window has a Time column: how long what is left of each line takes (32 bolts x 20 s = 10 min 40 s),
+  or "not timed" until you have made one.
+- While a batch crafts, the top line adds "next scroll in about ..." (ticking down), and the line under it gives
+  the total crafting time of everything left, with a note of recipes not timed yet.
+- The "next craft ready" sound is now the ready check bell instead of the map ping.
+
+Watch for: the times settling after a few crafts; the bell after each batch.
+Not tested in game. Saved settings: a new table of craft times.
+
+## 0.18.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/53951cd1a8b206c6f1e13e875813c72b5f20effb.zip
 
 The crafting window counts down as you craft.
 

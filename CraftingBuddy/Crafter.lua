@@ -28,7 +28,7 @@ CB.AddOption({ key = "craftWheel", kind = "check", label = "Scroll wheel crafts"
 CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profession window", default = true,
 	help = "Opens the crafting window when you open a profession that has something to make for the queue." })
 CB.AddOption({ key = "craftDing", kind = "check", label = "Ding when the next craft is ready", default = true,
-	help = "A short ding (the map ping) when a batch Crafting Buddy started has finished and the next craft can be made: your cue to scroll or press again. Never the whisper sound." })
+	help = "A bell (the ready check sound) when a batch Crafting Buddy started has finished and the next craft can be made: your cue to scroll or press again. Never the whisper sound." })
 CB.AddOption({ key = "openProf", kind = "check", label = "Open the profession a craft needs", default = true,
 	help = "When the next craft belongs to a profession whose window is not open (Tailoring, say), a press of Craft, the step key or the scroll wheel opens that profession's window first; the next press crafts. Off: it only tells you which one to open." })
 
@@ -166,6 +166,42 @@ function C.Crafted(id, rec)
 	return unit
 end
 
+-------------------------------------------------------------------------------
+-- (0.19.0, Jon) How long a craft takes: timed once and kept (account-wide), per recipe, as the time from one craft
+-- to the next in a batch (the cast and the moment between casts), else the cast bar's length.
+-------------------------------------------------------------------------------
+
+local function Times()
+	if type(CB.db.craftTime) ~= "table" then CB.db.craftTime = {} end
+	return CB.db.craftTime
+end
+-- seconds one craft of a recipe takes, or nil when never timed
+function C.Time(id) return CB.db and Times()[id] or nil end
+local function Keep(id, secs)
+	if not (secs and secs > 0.2 and secs < 120) then return end
+	local t = Times()
+	t[id] = t[id] and (t[id] * 0.7 + secs * 0.3) or secs -- (a running average: one odd craft moves it little)
+end
+C.KeepTime = Keep
+-- "1 min 20 s", "45 s"
+function C.Duration(secs)
+	if not secs then return nil end
+	secs = math.floor(secs + 0.5)
+	if secs < 60 then return secs .. " s" end
+	local m, s = math.floor(secs / 60), secs % 60
+	if m < 60 then return s > 0 and ("%d min %d s"):format(m, s) or (m .. " min") end
+	return ("%d h %d min"):format(math.floor(m / 60), m % 60)
+end
+local timer = CreateFrame("Frame")
+pcall(timer.RegisterUnitEvent, timer, "UNIT_SPELLCAST_START", "player")
+timer:SetScript("OnEvent", function(_, _, unit, _, spellID)
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+	if not CB.db or CB.Secret(spellID) or not R.Get(spellID) or Times()[spellID] then return end
+	-- (the first time: the cast bar's own length, until a batch gives the real pace)
+	local _, _, _, startMs, endMs = UnitCastingInfo("player")
+	if startMs and endMs and endMs > startMs then Keep(spellID, (endMs - startMs) / 1000) end
+end)
+
 local cast = CreateFrame("Frame")
 cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
@@ -174,7 +210,10 @@ cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
 	local rec = R.Get(spellID)
 	if rec then
 		local b = C.last
-		if b and b.id == spellID then b.done, b.lastCast = b.done + 1, GetTime() end
+		if b and b.id == spellID then
+			if b.lastCast and b.done > 0 then Keep(spellID, GetTime() - b.lastCast) end
+			b.done, b.lastCast = b.done + 1, GetTime()
+		end
 		C.Crafted(spellID, rec)
 		if b and b.id == spellID and b.done >= b.n and not b.dinged then
 			b.dinged = true
@@ -184,10 +223,10 @@ cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
 	end
 end)
 -- (0.13.1, Jon) the cue that the next craft is ready: the map ping, never the whisper sound
-C.DING = 3175 -- (SOUNDKIT.MAP_PING where the client names it)
+C.DING = 8960 -- (0.19.0, Jon: another sound than the map ping) the ready check bell, SOUNDKIT.READY_CHECK
 function C.Ding()
 	if not (CB.db and CB.S().craftDing and PlaySound) then return end
-	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.MAP_PING) or C.DING, "Master")
+	pcall(PlaySound, (SOUNDKIT and SOUNDKIT.READY_CHECK) or C.DING, "Master")
 	C.dingAt = GetTime()
 end
 
@@ -220,7 +259,7 @@ local owner = CreateFrame("Frame")
 -- The window
 -------------------------------------------------------------------------------
 
-local CW, ROWS, ROW_H, ROWS_Y = 620, 12, 18, -92
+local CW, ROWS, ROW_H, ROWS_Y = 700, 12, 18, -92
 local win = UI.Window("CraftingBuddyCrafter", { title = "Crafting: what the queue makes", width = CW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 200, y = 60 })
 win:EnableMouseWheel(true)
 C.frame = win
@@ -253,7 +292,7 @@ do
 	for _, fs in ipairs({ cui.next, cui.sub }) do
 		fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
 	end
-	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 } }
+	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 }, { "Time", 596, 80, "RIGHT" } }
 	C.COLS = heads
 	for _, h in ipairs(heads) do
 		local l = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
@@ -320,6 +359,8 @@ function C.Draw()
 			else
 				c[4]:SetText("|cff00ff00ready|r")
 			end
+			local secs = C.Time(t.id)
+			c[5]:SetText(secs and C.Duration(secs * t.left) or "|cff888888not timed|r")
 			row:Show()
 		elseif row then
 			row.task = nil
@@ -330,17 +371,29 @@ function C.Draw()
 	if b and b.done < b.n and C.Busy() then
 		-- (0.18.0, Jon) the batch counts down with each craft made
 		local rec = R.Get(b.id)
-		cui.next:SetText(("Crafting |cffffffff%s|r: |cff66ccff%d of %d made, %d left|r"):format(rec and rec.name or "?", b.done, b.n, b.n - b.done))
+		local secs = C.Time(b.id)
+		local nextIn = secs and math.max(0, secs * (b.n - b.done) - (GetTime() - (b.lastCast or b.at)))
+		cui.next:SetText(("Crafting |cffffffff%s|r: |cff66ccff%d of %d made, %d left|r%s"):format(rec and rec.name or "?", b.done, b.n, b.n - b.done,
+			nextIn and (" |cffffd100(next scroll in about %s)|r"):format(C.Duration(nextIn)) or ""))
 	elseif t0 then
 		cui.next:SetText(("Next: |cffffffff%d x %s|r"):format(why, t0.rec.name))
 	else
 		cui.next:SetText("Nothing to craft now: " .. why .. ".")
 	end
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CRAFT")
-	cui.sub:SetText(key and ("Craft key: " .. key .. ".") or "No key bound: Options > Key Bindings > AddOns, or /cb craftkey <key>.")
+	-- total crafting time of everything left, from the crafts timed so far
+	local total, untimed = 0, 0
+	for _, t in ipairs(tasks) do
+		local secs = C.Time(t.id)
+		if secs then total = total + secs * t.left else untimed = untimed + 1 end
+	end
+	local totalText = #tasks > 0 and (("Total crafting time: about |cffffffff%s|r%s. "):format(C.Duration(total),
+		untimed > 0 and (" (+ %d recipe(s) not timed yet)"):format(untimed) or "")) or ""
+	cui.sub:SetText(totalText .. (key and ("Craft key: " .. key .. ".") or "No key bound: Options > Key Bindings > AddOns, or /cb craftkey <key>."))
 	cui.craft:SetEnabled(t0 ~= nil)
 end
 C.Redraw = UI.Throttled(function() C.Draw() end, 0.15)
+CB.Every(1, function() if C.frame:IsShown() and C.last and C.last.done < C.last.n then C.Redraw() end end) -- (the time left ticks down)
 CB.On("CB_RECIPES", function() C.Redraw() end)
 CB.On("CB_PRICES", function() C.Redraw() end)
 CB.On("CB_OPTIONS", function() C.ApplyWheel() end)

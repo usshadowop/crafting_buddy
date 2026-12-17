@@ -146,3 +146,23 @@ do
 	C.last = nil
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a craft is timed once and kept; the window says how long is left")
+do
+	CB.db.craftTime = {}
+	W.openTrade(tailoring()); W.run(1)
+	R.Pick(3865, true); R.SetCrafts(3865, "4"); W.setBag(4338, 20)
+	C.frame:Show(); W.run(1)
+	C.last = { id = 3865, n = 4, at = GetTime(), done = 0 }
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 3865)
+	W.run(3)
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c2", 3865)
+	check(C.Time(3865) and math.abs(C.Time(3865) - 3) < 0.01, "3 s from one craft to the next: kept (" .. tostring(C.Time(3865)) .. ")")
+	W.run(0.5)
+	local txt = C.ui.next:GetText()
+	check(txt:find("next scroll in about", 1, true) ~= nil, "the next scroll's time is shown: " .. txt)
+	check(C.ui.sub:GetText():find("Total crafting time: about", 1, true) ~= nil, "and the total: " .. C.ui.sub:GetText())
+	check(C.Duration(32 * 20) == "10 min 40 s", "32 bolts x 20 s = 10 min 40 s")
+	C.last = nil
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end

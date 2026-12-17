@@ -38,6 +38,7 @@ a comment that says what it does in more detail.
 | `chars[Name-Realm]` | `profs[profession] = { skill, max, at, line, recipes = { [recipeID] = { name, out, make, reagents = { { id, n, alts, opt } }, diff, ups, station, stationSrc } } }`, `queue[recipeID] = { crafts, made, at }`, `hidden[recipeID]`, `bank = { items, at }`, `inMail[itemID] = { n, t }`, `stock[itemID] = target`, `onAH[itemID] = { n, sold, t }`; queue entries made by restocking carry `restock = true`. |
 | `collapsed[profession]` | folded away in the main window |
 | `vendorBuy[itemID]` | `{ unit, t, limited }` as seen at a vendor |
+| `craftTime[recipeID]` | seconds one craft takes (a running average from one craft to the next in a batch, else the cast bar), for the crafting window's times |
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
 | `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch } }` (kept 400 days); `names[itemName] = itemID` |
