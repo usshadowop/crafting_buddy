@@ -87,3 +87,26 @@ do
 	check(C.last.done == C.last.n, "an interrupted batch ends at once")
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a craft whose profession is closed: a press opens that profession first")
+do
+	W.setBag(4338, 20); W.setBag(2321, 4); R.Pick(3865, true); R.SetCrafts(3865, "1")
+	CB.Char().profs.Tailoring.line = 197
+	local asked
+	C_TradeSkillUI.OpenTradeSkill = function(line) asked = line; W.openTrade(tailoring()); return true end
+	W.chat = {}
+	local n = #W.crafted
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(asked == 197 and lastChat("opening Tailoring") ~= nil and #W.crafted == n, "the press opens Tailoring (its skill line) and crafts nothing yet")
+	W.run(1)
+	C.last = nil
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == n + 1, "the next press crafts")
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+	CB.Options.Set("openProf", false)
+	R.Pick(3865, true); asked = nil; W.chat = {}
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(asked == nil and lastChat("open Tailoring") ~= nil, "the option off: it only says which to open")
+	CB.Options.Set("openProf", true); R.ClearQueue()
+	C_TradeSkillUI.OpenTradeSkill = nil
+end

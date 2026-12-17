@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.8
+## 0.13.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The profession a craft needs is opened for you.
+
+- When the next craft belongs to a profession whose window is not open (Tailoring for the bolts, say), a press of
+  Craft, the step key, or the scroll wheel at the auction house opens that profession's window; the next press
+  crafts. Chat says "opening Tailoring". If a different profession is open, it switches to the right one.
+- Settings > Crafting > "Open the profession a craft needs" (on to start with). Off, it only says which to open.
+- The scroll wheel is only Crafting Buddy's at the auction house or with a profession open, so away from both, use
+  the Craft button or a bound key for the first press.
+
+Watch for: whether the game lets an addon open the window (C_TradeSkillUI.OpenTradeSkill). If chat keeps saying
+"open Tailoring to make ..." with the option on, tell me.
+Not tested in game. Saved settings: one new option.
+
+## 0.12.8
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/8cb396031b8c534fbf45c82edb7269cc3aa86e07.zip
 
 One scroll (or press) crafts the whole batch, not one at a time.
 

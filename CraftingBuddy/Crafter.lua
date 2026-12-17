@@ -27,12 +27,33 @@ CB.AddOption({ key = "craftWheel", kind = "check", label = "Scroll wheel crafts"
 	help = "While the crafting window and a profession window are both open, a turn of the scroll wheel (over the world, not over a list) makes the next craft, like the Craft button. The wheel goes back to the camera when either window closes." })
 CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profession window", default = true,
 	help = "Opens the crafting window when you open a profession that has something to make for the queue." })
+CB.AddOption({ key = "openProf", kind = "check", label = "Open the profession a craft needs", default = true,
+	help = "When the next craft belongs to a profession whose window is not open (Tailoring, say), a press of Craft, the step key or the scroll wheel opens that profession's window first; the next press crafts. Off: it only tells you which one to open." })
 
 -- the profession whose window is open now (its name as the recipes are filed under), or nil
 function C.OpenProf()
 	if not R.open or not C_TradeSkillUI then return nil end
 	local info = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
 	return info and info.professionName or nil
+end
+
+-- (0.12.9, Jon) open a profession's window from the addon: C_TradeSkillUI.OpenTradeSkill(skillLineID) [doc, forever
+-- branch: no restriction listed; not yet seen in game]. The skill line is what the profession was read with.
+function C.OpenProfession(prof)
+	if not (CB.db and CB.S().openProf and prof) then return false end
+	if InCombatLockdown and InCombatLockdown() then return false end
+	if not (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill) then return false end
+	local p = CB.Char().profs[prof]
+	local line = p and tonumber(p.line)
+	if not line then return false end
+	if C.opening and C.opening.prof == prof and GetTime() - C.opening.at < 3 then return true end -- (on its way)
+	local ok, opened = pcall(C_TradeSkillUI.OpenTradeSkill, line)
+	if ok and opened ~= false then
+		C.opening = { prof = prof, at = GetTime() }
+		Print("opening %s; the next press crafts.", prof)
+		return true
+	end
+	return false
 end
 
 -- the lines of the window: { id, rec, prof, left, can, first (make-first plan), open }
@@ -69,7 +90,7 @@ function C.Next()
 			closed = closed or t
 		end
 	end
-	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name) end
+	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name), closed end
 	local t = tasks[1]
 	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
 end
@@ -83,7 +104,8 @@ function C.Press()
 	-- the game's repeat. The batch is over when all its casts are counted, or nothing was cast for a while.
 	local b = C.last
 	if b and b.done < b.n and GetTime() - (b.lastCast or b.at) < C.BATCH_IDLE then return false end
-	local t, n = C.Next()
+	local t, n, closed = C.Next()
+	if not t and closed and C.OpenProfession(closed.prof) then return true end
 	if not t then Print("nothing to craft now: %s.", n) return false end
 	if not (C_TradeSkillUI and C_TradeSkillUI.CraftRecipe) then Print("this client cannot craft from an addon.") return false end
 	if C_TradeSkillUI.GetRecipeInfo and not C_TradeSkillUI.GetRecipeInfo(t.id) then
