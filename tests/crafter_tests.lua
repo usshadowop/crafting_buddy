@@ -230,3 +230,26 @@ do
 	it.bind = nil
 	R.ClearQueue()
 end
+
+print("== bolts you hold are shared by every queued recipe that takes them (no endless bolt making)")
+do
+	local t = tailoring()
+	t.recipes[12055] = W.recipe(12055, "Red Mageweave Bag", 10050, 1, { { 4339, 4 } })
+	W.openTrade(t); W.run(1)
+	R.ClearQueue()
+	CB.S().makeSub = true
+	R.Pick(12053, true); R.SetCrafts(12053, "3")  -- 6 bolts
+	R.Pick(12055, true); R.SetCrafts(12055, "3")  -- 12 bolts
+	W.setBag(2321, 6); W.setBag(4338, 0)
+	W.setBag(4339, 15)                           -- 18 wanted, 15 held: 3 to make
+	local need, order, plan = CB.Prices.Need()
+	check(plan.crafts[3865] == 3 and need[4338] == 15, "3 bolts to make, 15 cloth for them: " .. tostring(plan.crafts[3865]) .. ", " .. tostring(need[4338]))
+	W.setBag(4339, 16)                           -- one more made
+	need, order, plan = CB.Prices.Need()
+	check(plan.crafts[3865] == 2 and need[4338] == 10, "after one more bolt: 2 left to make, 10 cloth")
+	W.setBag(4339, 18)
+	need, order, plan = CB.Prices.Need()
+	check(not plan.crafts[3865] and not need[4338], "all 18 held: nothing more to make or buy")
+	CB.S().makeSub = false
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end

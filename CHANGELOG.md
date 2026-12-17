@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.41.1
+
+- **Fix: endless make-first parts and their materials.** When two queued recipes took the same part (Linen Boots and
+  Linen Reagent Bag both take Bolt of Linen Cloth), the bolts you held counted only for the first recipe; the second
+  asked for all of its bolts again, every time. So each bolt made was followed by 2 more Linen Cloth bought, without
+  end. Now what you hold of a part is shared: each recipe takes from what is left, and the plan stops once they have
+  enough. Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.41.0
 
 Your rule (Jon, 2026-12-17): today's prices decide; what you paid is for the reports.
@@ -18,7 +27,7 @@ Your rule (Jon, 2026-12-17): today's prices decide; what you paid is for the rep
   anything above cost") now decide what gets crafted and restocked, not what made goods sell for. Same saved values.
 - Stats and the Selling Profit columns keep counting first in, first out, so you can see which buys went badly.
 - Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/5612f8f324d80f66f68e25bf0d3edcb51b3c38e6.zip
 
 ## 0.40.1
 

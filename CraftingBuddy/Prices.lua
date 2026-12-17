@@ -191,14 +191,17 @@ function P.Need()
 	local makers = makeSub and R.Makers() or {}
 	plan.makers = makers
 	local optional = CB.S().optional
-	local counted, spent = {}, {} -- (what you hold of an item is set against it once; spent: units of held mats promised already)
+	local counted, spent = {}, {} -- (counted[id]: what is left of what you hold of an item, shared by the recipes that take it; spent: units of held mats promised already)
 	local function add(id, units, depth)
 		local m = makeSub and depth <= P.MAKE_DEPTH and makers[id]
 		if m then
 			local _, how = P.UnitCost(id, depth, makers)
-			local have = counted[id] and 0 or P.Have(id)
-			counted[id] = true
-			local short = units - have
+			-- (0.41.1) what you hold of it is shared by every recipe that takes it: each takes from what is left.
+			-- (Before, only the first recipe got any: the next one made all it took again, and so on without end.)
+			if not counted[id] then counted[id] = P.Have(id) end
+			local use = math.min(counted[id], units)
+			counted[id] = counted[id] - use
+			local short = units - use
 			plan.made[id] = (plan.made[id] or 0) + units
 			if short <= 0 then return end
 			local crafts = math.ceil(short / (m.rec.make or 1))
