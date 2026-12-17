@@ -20,6 +20,8 @@ a comment that says what it does in more detail.
 | `Ledger.lua` | The reagent ledger: lots of units at a price (`L.Add`), used first in, first out (`L.Take`), `L.GetCost`, `CraftingBuddy.GetCost` and `CraftingBuddy.IsCraftedGood` for Item Sniper, vendor purchases of reagents via a hook on `BuyMerchantItem`, `/cb cost`. |
 | `Order.lua` | The shopping order: lines from `P.Need` with a cap from the Buy up to equation (`O.Compile`, `O.Cap`; a vendor reagent is capped under the vendor), reading the next line's listings ahead (`O.Read`, `O.Decide`), one purchase per press (`O.Press` from the Buy button or the `CRAFTINGBUDDY_BUY` binding), the quote check, the ledger and in-the-mail counts after a purchase, Auction won mails, buying vendor lines at a merchant, the order window. |
 | `Crafter.lua` | The crafting window: what to make (`C.Build`: the make-first plan, then the queue), the next craft (`C.Next`), a press (`C.Press` from the Craft button, the `CRAFTINGBUDDY_CRAFT` binding or the scroll wheel's override binding) calls `C_TradeSkillUI.CraftRecipe`; every craft of a known recipe (`UNIT_SPELLCAST_SUCCEEDED`) goes through `C.Crafted`: `Recipes.Made`, reagents out of the ledger, a lot of the output in. |
+| `Sales.lua` | Recording: sales from seller invoices when their gold is taken (hooks on `TakeInboxMoney` / `AutoLootMailItem`, counted on `PLAYER_MONEY`), posts by anyone (hooks on `PostCommodity` / `PostItem` / the confirms, counted on `AUCTION_HOUSE_AUCTION_CREATED`), returned auctions when taken, crafts (`CB_CRAFTED`); `S.Record`, `S.Profit`, `S.Reprice`, `S.PostedUnits`. |
+| `Stats.lua` | The Sales and profit window (`St.Rows`, ranges, sort, export) and `St.MyRate` for the main window's My rate column. |
 | `Bindings.xml` | Key bindings (Key Bindings > AddOns > Crafting Buddy). The game loads it by its name; it is not listed in the `.toc`. |
 | `Options.lua` | Loaded last: builds the settings window (the cog) and the Options > AddOns canvas page from `CB.OPTIONS`, so both match. |
 
@@ -35,6 +37,7 @@ a comment that says what it does in more detail.
 | `vendorBuy[itemID]` | `{ unit, t, limited }` as seen at a vendor |
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
+| `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch } }` (kept 400 days); `names[itemName] = itemID` |
 | `ledger` | `lots[itemID] = { { q, c, s, t, ch } }` (units, unit cost, source, time, character), oldest first; `unknown[itemID]` = units used with no lot |
 
 `CraftingBuddyPricesDB` (account): `[house]` (`faction` / `neutral`) = `{ now = { [itemID] = { low, qty, t } }, hist = { [itemID] = { [localDay] = "h,min,sum,n,qty;..." } } }`; `keyLevel[itemID]` = the item level the house files it under (learned from answers).
@@ -47,3 +50,4 @@ a comment that says what it does in more detail.
 - **The queue:** tick -> `chars[c].queue[id]`; `P.Need` turns the crafts left into reagents to buy and intermediates to make first.
 - **Buying:** `O.Build` (lines, caps) -> `O.Step` every 0.25 s reads the next line's listings when `Gate.Busy()` is nil -> `O.Decide` keeps `O.prep` (units, expected cost, most it may cost) -> a press: `O.Press` -> `StartCommoditiesPurchase` (or `PlaceBid` for gear) -> `COMMODITY_PRICE_UPDATED`: confirm when the total is within the most, else cancel -> `COMMODITY_PURCHASE_SUCCEEDED` -> `O.Bought` (ledger lot, in the mail, sound).
 - **Crafting:** a press -> `C.Next` (first line whose profession window is open and whose reagents are in the bags) -> `CraftRecipe(id, n)` -> per craft `UNIT_SPELLCAST_SUCCEEDED` -> `C.Crafted` -> `Ledger.Take` the reagents, `Ledger.Add` the output at their cost, `Recipes.Made`.
+- **A sale:** take the mail's gold -> hook reads the seller invoice -> `PLAYER_MONEY` -> `S.Record` (name -> ID, `Ledger.Take` the units sold for their cost) -> `CB_SALES` -> the stats window and My rate.

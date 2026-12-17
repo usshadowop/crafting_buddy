@@ -1,0 +1,243 @@
+--[[
+	Crafting Buddy  -  the sales and profit window (FOUNDATION.md Choice B, Jon 2026-12-17).
+
+	One line per item over a time range (7 days, 30 days, 90 days, all): made, posted, sold, returned, the average
+	price a unit sold for, your sale rate (units sold / units posted), what the sales brought in after the house's cut,
+	what the units sold cost (first in, first out), deposits lost, and the profit. The heading row sorts. Export
+	shows one line per sale in an edit box to copy (ctrl-A, ctrl-C). Ctrl-click a line: the item's price history.
+
+	Stats.MyRate(itemID) is the main window's "My rate" column: units sold / units posted over the last 30 days
+	(nil when nothing was posted).
+]]
+
+local CB = _G.CraftingBuddy
+local S, UI = CB.Sales, CB.UI
+local Money = CB.Money
+
+local St = { range = 30 }
+CB.Stats = St
+
+St.RANGES = { 7, 30, 90, 0 } -- days; 0: all
+St.RATE_DAYS = 30
+
+function St.MyRate(id)
+	if not CB.db or not id then return nil end
+	local since = time() - St.RATE_DAYS * 86400
+	local posted = S.PostedUnits(id, since)
+	if posted <= 0 then return nil end
+	local sold = 0
+	for _, s in ipairs(S.DB().sold) do if s.id == id and s.t >= since then sold = sold + s.n end end
+	return math.min(1, sold / posted)
+end
+
+-- the lines of the table over the last `days` days (0: all): { id, made, posted, sold, returned, gross, net, cost,
+-- unknown (units sold with no cost), lost, profit (nil while unknown units remain) }; and the totals
+function St.Rows(days)
+	local since = (days and days > 0) and (time() - days * 86400) or 0
+	local by, list = {}, {}
+	local function row(id)
+		local r = by[id]
+		if not r then
+			r = { id = id, made = 0, posted = 0, sold = 0, returned = 0, gross = 0, net = 0, cost = 0, unknown = 0, lost = 0 }
+			by[id] = r
+			list[#list + 1] = r
+		end
+		return r
+	end
+	local db = S.DB()
+	for _, e in ipairs(db.made) do if e.t >= since then local r = row(e.id); r.made = r.made + e.n end end
+	for _, e in ipairs(db.posted) do if e.t >= since then local r = row(e.id); r.posted = r.posted + e.n end end
+	for _, e in ipairs(db.returned) do if e.t >= since then local r = row(e.id); r.returned = r.returned + e.n; r.lost = r.lost + (e.lost or 0) end end
+	for _, e in ipairs(db.sold) do
+		if e.t >= since then
+			local r = row(e.id)
+			r.sold = r.sold + e.n
+			r.gross = r.gross + (e.gross or 0)
+			r.net = r.net + (e.gross or 0) - (e.cut or 0)
+			r.cost = r.cost + (e.cost or 0)
+			r.unknown = r.unknown + (e.unknown or 0)
+		end
+	end
+	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0 }
+	for _, r in ipairs(list) do
+		r.avg = r.sold > 0 and r.gross / r.sold or nil
+		r.rate = r.posted > 0 and math.min(1, r.sold / r.posted) or nil
+		r.profit = r.unknown == 0 and (r.net - r.cost - r.lost) or nil
+		tot.net, tot.cost, tot.lost, tot.sold = tot.net + r.net, tot.cost + r.cost, tot.lost + r.lost, tot.sold + r.sold
+		tot.unknown = tot.unknown + r.unknown
+		if r.profit then tot.profit = tot.profit + r.profit end
+	end
+	return list, tot
+end
+
+-- one line per sale, oldest first, tab-separated with a heading line
+function St.Export(days)
+	local since = (days and days > 0) and (time() - days * 86400) or 0
+	local out = { "date\titem\tunits\tbuyout\tcut\tcost\tprofit\tcharacter" }
+	for _, e in ipairs(S.DB().sold) do
+		if e.t >= since then
+			local p = S.Profit(e)
+			out[#out + 1] = table.concat({ date("%Y-%m-%d %H:%M", e.t), CB.ItemName(e.id) or ("item " .. e.id), e.n, e.gross or 0, e.cut or 0,
+				e.unknown and "?" or (e.cost or 0), p or "?", e.ch or "" }, "\t")
+		end
+	end
+	return table.concat(out, "\n")
+end
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+
+local SW, ROWS, ROW_H, ROWS_Y = 900, 16, 18, -70
+local win = UI.Window("CraftingBuddyStats", { title = "Sales and profit", width = SW, height = -ROWS_Y + ROWS * ROW_H + 70, x = 0, y = -40 })
+win:EnableMouseWheel(true)
+St.frame = win
+local sui = { rows = {}, offset = 0, sort = "profit", desc = true }
+St.ui = sui
+
+St.COLS = {
+	{ key = "name", text = "Item", x = 0, w = 200 },
+	{ key = "made", text = "Made", x = 205, w = 45, j = "RIGHT" },
+	{ key = "posted", text = "Posted", x = 255, w = 50, j = "RIGHT" },
+	{ key = "sold", text = "Sold", x = 310, w = 45, j = "RIGHT" },
+	{ key = "returned", text = "Back", x = 360, w = 45, j = "RIGHT" },
+	{ key = "avg", text = "Avg price", x = 410, w = 80, j = "RIGHT" },
+	{ key = "rate", text = "My rate", x = 495, w = 50, j = "RIGHT" },
+	{ key = "net", text = "After cut", x = 550, w = 80, j = "RIGHT" },
+	{ key = "cost", text = "Cost", x = 635, w = 80, j = "RIGHT" },
+	{ key = "lost", text = "Deposits", x = 720, w = 60, j = "RIGHT" },
+	{ key = "profit", text = "Profit", x = 785, w = 90, j = "RIGHT" },
+}
+
+local function RangeText() return St.range > 0 and ("Last %d days"):format(St.range) or "All time" end
+
+do
+	local rb = UI.Button(win, "CraftingBuddyStatsRange", RangeText(), 110, function(self)
+		local k = 1
+		for i, d in ipairs(St.RANGES) do if d == St.range then k = i end end
+		St.range = St.RANGES[k % #St.RANGES + 1]
+		self:SetText(RangeText())
+		St.Draw()
+	end, "The time range: 7, 30, 90 days or all.")
+	rb:SetPoint("TOPLEFT", 12, -30)
+	sui.range = rb
+	sui.total = UI.Text(win, "GameFontHighlight", "TOPLEFT", 132, -34, "")
+	sui.total:SetPoint("RIGHT", win, "RIGHT", -12, 0)
+	sui.total:SetJustifyH("LEFT")
+	for _, c in ipairs(St.COLS) do
+		local h = CreateFrame("Button", nil, win)
+		h:SetSize(c.w, 16)
+		h:SetPoint("TOPLEFT", 12 + c.x, ROWS_Y + 16)
+		local fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		fs:SetAllPoints(); fs:SetJustifyH(c.j or "LEFT"); fs:SetText(c.text)
+		h:SetScript("OnClick", function()
+			if sui.sort == c.key then sui.desc = not sui.desc else sui.sort, sui.desc = c.key, c.key ~= "name" end
+			St.Draw()
+		end)
+	end
+	local ex = UI.Button(win, "CraftingBuddyStatsExport", "Export", 90, function() St.ShowExport() end, "One line per sale in the time range, to copy (ctrl-A, ctrl-C) into a spreadsheet.")
+	ex:SetPoint("BOTTOMRIGHT", -12, 10)
+	sui.note = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
+	sui.note:SetPoint("RIGHT", ex, "LEFT", -10, 0)
+	sui.note:SetJustifyH("LEFT")
+end
+
+local exportWin
+function St.ShowExport()
+	if not exportWin then
+		exportWin = UI.Window("CraftingBuddyExport", { title = "Sales: ctrl-A, ctrl-C to copy", width = 600, height = 360 })
+		local sf = CreateFrame("ScrollFrame", "CraftingBuddyExportScroll", exportWin, "UIPanelScrollFrameTemplate")
+		sf:SetPoint("TOPLEFT", 12, -30); sf:SetPoint("BOTTOMRIGHT", -32, 12)
+		local e = CreateFrame("EditBox", "CraftingBuddyExportBox", sf)
+		e:SetMultiLine(true); e:SetFontObject(ChatFontNormal); e:SetWidth(540); e:SetAutoFocus(false)
+		e:SetScript("OnEscapePressed", function(self) self:ClearFocus(); exportWin:Hide() end)
+		sf:SetScrollChild(e)
+		exportWin.box = e
+	end
+	exportWin.box:SetText(St.Export(St.range))
+	exportWin:Show()
+	exportWin.box:SetFocus()
+	exportWin.box:HighlightText()
+end
+
+local function Row(i)
+	if sui.rows[i] then return sui.rows[i] end
+	local row = CreateFrame("Button", "CraftingBuddyStatsRow" .. i, win)
+	row:SetSize(SW - 24, ROW_H)
+	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.cells = {}
+	for k, c in ipairs(St.COLS) do
+		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("LEFT", c.x, 0)
+		fs:SetWidth(c.w); fs:SetJustifyH(c.j or "LEFT"); fs:SetWordWrap(false)
+		row.cells[k] = fs
+	end
+	row:SetScript("OnEnter", function(self)
+		local r = self.data
+		if not r then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(CB.ItemLabel(r.id))
+		GameTooltip:AddLine(("Sold %d of %d posted; %d came back (expired or cancelled)."):format(r.sold, r.posted, r.returned), 1, 1, 1, true)
+		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no cost in the ledger: /cb cost <item> <price> sets one."):format(r.unknown), 1, 0.6, 0.2, true) end
+		GameTooltip:AddLine("Profit = after the cut - cost (first in, first out) - deposits lost on returned auctions (an estimate).", 0.7, 0.7, 0.7, true)
+		GameTooltip:AddLine("Ctrl-click: price history.", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row:SetScript("OnClick", function(self) if self.data and IsControlKeyDown and IsControlKeyDown() and CB.History then CB.History.Show(self.data.id) end end)
+	sui.rows[i] = row
+	return row
+end
+
+local function money(v) return v and v ~= 0 and Money(v) or "|cff888888-|r" end
+local function num(v) return v and v > 0 and tostring(v) or "|cff888888-|r" end
+
+function St.Draw()
+	if not (CB.db and win:IsShown()) then return end
+	local list, tot = St.Rows(St.range)
+	for _, r in ipairs(list) do r.name = CB.ItemName(r.id) or ("item " .. r.id) end
+	local key, desc = sui.sort, sui.desc
+	table.sort(list, function(a, b)
+		local x, y = a[key], b[key]
+		if x == y or x == nil or y == nil then
+			if x == nil and y ~= nil then return false end
+			if y == nil and x ~= nil then return true end
+			return a.name < b.name
+		end
+		if desc then return x > y end
+		return x < y
+	end)
+	St.list = list
+	sui.offset = math.max(0, math.min(sui.offset, #list - ROWS))
+	for i = 1, ROWS do
+		local r = list[sui.offset + i]
+		local row = sui.rows[i] or (r and Row(i))
+		if r then
+			row.data = r
+			local c = row.cells
+			c[1]:SetText(CB.ItemLabel(r.id))
+			c[2]:SetText(num(r.made)); c[3]:SetText(num(r.posted)); c[4]:SetText(num(r.sold)); c[5]:SetText(num(r.returned))
+			c[6]:SetText(money(r.avg))
+			c[7]:SetText(r.rate and ("%.2f"):format(r.rate) or "|cff888888-|r")
+			c[8]:SetText(money(r.net)); c[9]:SetText(r.unknown > 0 and "|cffff8800?|r" or money(r.cost)); c[10]:SetText(money(r.lost))
+			c[11]:SetText(r.profit and ((r.profit < 0 and "|cffff6060-" .. Money(-r.profit) .. "|r") or Money(r.profit)) or "|cffff8800?|r")
+			row:Show()
+		elseif row then
+			row.data = nil
+			row:Hide()
+		end
+	end
+	sui.total:SetText(("%s: %d sold, %s after the cut, profit %s%s"):format(RangeText(), tot.sold, Money(tot.net), Money(tot.profit),
+		tot.unknown > 0 and (" (%d units with no cost left out)"):format(tot.unknown) or ""))
+	sui.note:SetText(#list == 0 and "Nothing yet: sales are recorded when you take their gold from the mail, posts when the house takes them." or
+		"Sales count when you take their gold from the mail; posts by any addon or by hand.")
+end
+St.Redraw = UI.Throttled(function() St.Draw() end, 0.2)
+CB.On("CB_SALES", function() St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)
+win:SetScript("OnShow", function() St.Draw() end)
+win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
+
+function St.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
+CB.Window.AddButton("CraftingBuddyStatsButton", "Stats", 70, function() St.Toggle() end, "Sales and profit of what you craft.")
+CB.Command("stats", function() St.Toggle() end, "stats - the sales and profit window")

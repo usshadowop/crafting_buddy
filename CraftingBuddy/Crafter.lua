@@ -123,6 +123,7 @@ function C.Crafted(id, rec)
 	if rec.out then L.Add(rec.out, make, unit, guessed > 0 and "craft?" or "craft") end
 	R.Made(id, 1)
 	CB.Fire("CB_LEDGER")
+	CB.Fire("CB_CRAFTED", id, rec, unit, make)
 	return unit
 end
 

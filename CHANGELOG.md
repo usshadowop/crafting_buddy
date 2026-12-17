@@ -4,9 +4,32 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.4.0
+## 0.5.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting Buddy records your crafting sales itself and shows sales and profit in its own window.
+
+- Sales: when you take the gold of an "Auction successful" mail (one by one or with Open All), the sale is
+  recorded with its price, the house's cut and the cost of the units sold (first in, first out from the ledger).
+  Only items it knows count: outputs of any of your characters' recipes, and items it has in the ledger. It works
+  whoever posted them (Item Sniper, by hand, another addon) and whether Item Sniper is installed or not. Chat says
+  what each sale made.
+- Posts by anyone are counted when the house takes them, with their deposit. Expired and cancelled auctions are
+  counted when you take them from the mail, with the deposit lost (an estimate: the average deposit of that item).
+- The "Stats" button (or `/cb stats`) opens Sales and profit: per item, made, posted, sold, came back, average price,
+  your sale rate, after the cut, cost, deposits lost and profit, over 7, 30, 90 days or all. Headings sort. Export
+  gives one line per sale to copy into a spreadsheet.
+- The main window's "My rate" column now shows your own sale rate: units sold / units posted, last 30 days.
+- A sale whose units have no price in the ledger (made or bought before Crafting Buddy) shows "?" for cost and
+  profit until `/cb cost <item> <price>` sets one.
+
+Watch for: a sale counted twice or not at all (tell me which mail). Not tested in game: all of it, in particular the
+names in the invoices matching the items. Saved settings: a new sales table; nothing older changed.
+
+## 0.4.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/873cdff7a92fc1d2561f08776324163976d75caf.zip
 
 Crafting Buddy crafts the queue, one key press at a time, and knows what each crafted item cost.
 

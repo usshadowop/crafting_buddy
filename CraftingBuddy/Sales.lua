@@ -1,0 +1,279 @@
+--[[
+	Crafting Buddy  -  recording sales, posts, returns and crafts (FOUNDATION.md Choice B: it records crafting sales
+	itself, always, whoever posted them; Jon 2026-12-17).
+
+	* A sale is the "seller" invoice of an "Auction successful" mail (GetInboxInvoiceInfo [doc]). It is counted when
+	  its gold arrives: TakeInboxMoney and AutoLootMailItem are hooked (the game's window and Open All call them),
+	  the mail's invoice is read at that moment, and the sale is recorded on the PLAYER_MONEY that brings the gold
+	  (quick start, mail: a refused take counts nothing, a double click counts once, three identical mails three
+	  times). Only items Crafting Buddy knows are kept: outputs of any character's recipes, and anything with lots in
+	  the ledger. The invoice names the item; the ID comes from the names of those items.
+	* Profit of a sale: the buyout less the house's cut (consignment), less the cost of the units sold, taken from
+	  the ledger first in, first out. Units with no lot leave the cost unknown until /cb cost prices them.
+	* Posts: PostCommodity, PostItem and their Confirm calls are hooked (whoever calls them), counted when
+	  AUCTION_HOUSE_AUCTION_CREATED answers, with their deposit. Returned auctions ("Auction expired" / "Auction
+	  canceled" mails, no invoice) are counted when taken, with the deposit lost (the average deposit per unit posted
+	  of that item, times the units: an estimate).
+	* Crafts: each craft Crafter.lua counts (CB_CRAFTED), with its cost.
+
+	Saved in CraftingBuddyDB.sales (account-wide): sold, made, posted, returned: lists of { t, id, n, ... }, kept 400
+	days; names[itemName] = itemID.
+]]
+
+local CB = _G.CraftingBuddy
+local R, L = CB.Recipes, CB.Ledger
+local Print, Money = CB.Print, CB.Money
+
+local S = { pending = {}, posting = {} }
+CB.Sales = S
+
+S.KEEP_DAYS = 400
+S.TAKE_WAIT = 10 -- a take whose gold has not come in this long counts nothing
+
+local function DB()
+	local db = CB.db
+	db.sales = type(db.sales) == "table" and db.sales or {}
+	local s = db.sales
+	for _, k in ipairs({ "sold", "made", "posted", "returned", "names" }) do
+		if type(s[k]) ~= "table" then s[k] = {} end
+	end
+	return s
+end
+S.DB = DB
+
+-------------------------------------------------------------------------------
+-- Which item a name is
+-------------------------------------------------------------------------------
+
+-- the items whose sales are kept: outputs of any character's recipes, and items with ledger lots
+function S.Known(id)
+	if not id then return false end
+	if R.IsCraftedGood(id) then return true end
+	return (L.DB().lots[id] or L.DB().unknown[id]) and true or false
+end
+
+-- the item ID of a name from an invoice, or nil
+function S.IdOf(name)
+	if not name or name == "" then return nil end
+	local names = DB().names
+	if names[name] then return names[name] end
+	local found
+	local function try(id)
+		if found or not id then return end
+		local n = CB.ItemName(id)
+		if n then names[n] = id end
+		if n == name then found = id end
+	end
+	for c in pairs(CB.db.chars or {}) do
+		R.Each(function(_, rec) try(rec.out) end, c)
+	end
+	for id in pairs(L.DB().lots) do try(id) end
+	for id in pairs(L.DB().unknown) do try(id) end
+	return found
+end
+
+-------------------------------------------------------------------------------
+-- Sales from the mailbox
+-------------------------------------------------------------------------------
+
+local function plain(...)
+	for i = 1, select("#", ...) do if CB.Secret((select(i, ...))) then return false end end
+	return true
+end
+
+-- a mail's gold is being taken: read its invoice now, count it when the gold comes
+local function OnTake(i)
+	if not CB.db or not GetInboxInvoiceInfo then return end
+	local kind, itemName, buyer, bid, buyout, deposit, consignment, _, _, _, count = GetInboxInvoiceInfo(i)
+	if not plain(kind, itemName, buyout, consignment, count) or kind ~= "seller" then return end
+	local _, _, sender, subject, money = GetInboxHeaderInfo(i)
+	if (money or 0) <= 0 then return end -- (the gold is taken already)
+	local now = GetTime()
+	for _, p in ipairs(S.pending) do
+		if p.index == i and p.subject == subject and p.money == money and now - p.at < 2 then return end -- (a double click)
+	end
+	S.pending[#S.pending + 1] = { index = i, subject = subject, money = money, at = now, name = itemName,
+		gross = buyout or bid or 0, cut = consignment or 0, deposit = deposit or 0, n = tonumber(count) or 1, buyer = buyer }
+end
+if hooksecurefunc then
+	hooksecurefunc("TakeInboxMoney", OnTake)
+	hooksecurefunc("AutoLootMailItem", OnTake)
+end
+
+-- one sale, recorded (from a mail, or by a test)
+function S.Record(name, n, gross, cut, t)
+	local id = S.IdOf(name)
+	if not (id and S.Known(id)) then return nil end
+	local cost, known, unknown = L.Take(id, n)
+	local sale = { t = t or time(), id = id, n = n, gross = gross, cut = cut or 0, ch = CB.CharKey(), house = CB.House and CB.House.PriceHouse() or nil }
+	sale.cost = cost
+	if unknown > 0 then sale.unknown = unknown end
+	table.insert(DB().sold, sale)
+	local profit = S.Profit(sale)
+	Print("sold %d %s for %s%s.", n, CB.ItemLabel(id), Money(gross - (cut or 0)),
+		profit and (": profit " .. Money(profit)) or " (cost unknown: /cb cost)")
+	CB.Fire("CB_SALES", id)
+	return sale
+end
+
+-- a sale's profit after the cut and the cost; nil while part of the cost is unknown
+function S.Profit(sale)
+	if sale.unknown then return nil end
+	return (sale.gross or 0) - (sale.cut or 0) - (sale.cost or 0)
+end
+
+local lastMoney
+CB.On("PLAYER_MONEY", function()
+	local money = GetMoney()
+	local gain = lastMoney and (money - lastMoney) or nil
+	lastMoney = money
+	if #S.pending == 0 then return end
+	local now = GetTime()
+	local pick
+	for k, p in ipairs(S.pending) do
+		if now - p.at <= S.TAKE_WAIT and (gain == nil or p.money == gain) then pick = k break end
+	end
+	if not pick then
+		for k, p in ipairs(S.pending) do if now - p.at <= S.TAKE_WAIT then pick = k break end end
+	end
+	if not pick then S.pending = {} return end
+	local p = table.remove(S.pending, pick)
+	S.Record(p.name, p.n, p.gross, p.cut)
+end)
+CB.On("MAIL_SHOW", function() lastMoney = GetMoney() end)
+CB.On("PLAYER_LOGIN", function() lastMoney = GetMoney() end)
+
+-- returned auctions: "Auction expired: Name (3)", "Auction canceled: Name" (no invoice), counted when taken
+local function Patterns()
+	local out = {}
+	for _, fmt in ipairs({ AUCTION_EXPIRED_MAIL_SUBJECT or "", AUCTION_REMOVED_MAIL_SUBJECT or "" }) do
+		if fmt ~= "" then
+			local pat = "^" .. fmt:lower():gsub("[%%%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%%%s", "(.+)") .. "$"
+			out[#out + 1] = pat
+		end
+	end
+	return out
+end
+local function OnTakeItem(i)
+	if not CB.db or not GetInboxHeaderInfo then return end
+	if GetInboxInvoiceInfo and GetInboxInvoiceInfo(i) then return end
+	local _, _, _, subject = GetInboxHeaderInfo(i)
+	if not subject or CB.Secret(subject) then return end
+	for _, pat in ipairs(Patterns()) do
+		local what = subject:lower():match(pat)
+		if what then
+			local name, n = what:match("^(.-)%s*%((%d+)%)$")
+			name, n = name or what, tonumber(n) or 1
+			-- (the subject is lower-cased here: the item is found by its name without case)
+			local id
+			for nm, x in pairs(DB().names) do if nm:lower() == name then id = x end end
+			if not id then
+				local it = select(2, GetInboxItem(i, 1))
+				if it and CB.ItemName(it) then id = it; DB().names[CB.ItemName(it)] = it end
+			end
+			if id and S.Known(id) then
+				local key = i .. "|" .. subject
+				if S.lastReturn and S.lastReturn.key == key and GetTime() - S.lastReturn.at < 2 then return end
+				S.lastReturn = { key = key, at = GetTime() }
+				local posted = S.PostedUnits(id, 0)
+				local deposits = 0
+				for _, p in ipairs(DB().posted) do if p.id == id then deposits = deposits + (p.deposit or 0) end end
+				local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
+				table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
+				CB.Fire("CB_SALES", id)
+			end
+			return
+		end
+	end
+end
+if hooksecurefunc then
+	hooksecurefunc("TakeInboxItem", function(i) OnTakeItem(i) end)
+	hooksecurefunc("AutoLootMailItem", function(i) OnTakeItem(i) end)
+end
+
+-------------------------------------------------------------------------------
+-- Posts (whoever posts), counted when the house answers
+-------------------------------------------------------------------------------
+
+local function ItemOf(loc)
+	if type(loc) ~= "table" then return nil end
+	if loc.itemID then return loc.itemID end
+	if C_Item and C_Item.GetItemID then
+		local ok, id = pcall(C_Item.GetItemID, loc)
+		if ok then return id end
+	end
+	return nil
+end
+local function Deposit(kind, loc, id, duration, qty)
+	local f = C_AuctionHouse and (kind == "item" and C_AuctionHouse.CalculateItemDeposit or C_AuctionHouse.CalculateCommodityDeposit)
+	if not f then return 0 end
+	local ok, d
+	if kind == "item" then ok, d = pcall(f, loc, duration, qty) else ok, d = pcall(f, id, duration, qty) end
+	return ok and tonumber(d) or 0
+end
+local function OnPost(kind, confirm, loc, duration, qty, a, b)
+	if not CB.db then return end
+	local id = ItemOf(loc)
+	if not id or CB.Secret(id) or not S.Known(id) then return end
+	local unit = kind == "item" and (b or a) or a
+	local last = S.posting[#S.posting]
+	if confirm and last and last.id == id and last.n == qty then return end -- (the confirmation of the post before)
+	S.posting[#S.posting + 1] = { id = id, n = qty or 1, unit = unit, duration = duration, deposit = Deposit(kind, loc, id, duration, qty or 1), at = GetTime() }
+end
+if hooksecurefunc and C_AuctionHouse then
+	hooksecurefunc(C_AuctionHouse, "PostCommodity", function(...) OnPost("commodity", false, ...) end)
+	hooksecurefunc(C_AuctionHouse, "ConfirmPostCommodity", function(...) OnPost("commodity", true, ...) end)
+	hooksecurefunc(C_AuctionHouse, "PostItem", function(...) OnPost("item", false, ...) end)
+	hooksecurefunc(C_AuctionHouse, "ConfirmPostItem", function(...) OnPost("item", true, ...) end)
+end
+CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
+	local p = table.remove(S.posting, 1)
+	while p and GetTime() - p.at > 30 do p = table.remove(S.posting, 1) end
+	if not p then return end
+	table.insert(DB().posted, { t = time(), id = p.id, n = p.n, unit = p.unit, deposit = p.deposit, ch = CB.CharKey() })
+	CB.Fire("CB_SALES", p.id)
+end)
+CB.On("AUCTION_HOUSE_POST_ERROR", function() table.remove(S.posting, 1) end)
+CB.On("AUCTION_HOUSE_CLOSED", function() S.posting = {} end)
+
+-------------------------------------------------------------------------------
+-- Crafts, repricing, pruning
+-------------------------------------------------------------------------------
+
+CB.On("CB_CRAFTED", function(id, rec, unit, make)
+	if not rec.out then return end
+	table.insert(DB().made, { t = time(), id = rec.out, n = make, cost = unit and unit * make or nil, recipe = id, ch = CB.CharKey() })
+	CB.Fire("CB_SALES", rec.out)
+end)
+
+-- /cb cost: sales with units of no known cost get them. Returns the units priced.
+function S.Reprice(id, unitCost)
+	local n = 0
+	for _, s in ipairs(DB().sold) do
+		if s.id == id and s.unknown then
+			s.cost = (s.cost or 0) + unitCost * s.unknown
+			n = n + s.unknown
+			s.unknown = nil
+		end
+	end
+	if n > 0 then CB.Fire("CB_SALES", id) end
+	return n
+end
+
+-- units posted of an item since a time (all characters)
+function S.PostedUnits(id, since)
+	local n = 0
+	for _, p in ipairs(DB().posted) do if p.id == id and p.t >= (since or 0) then n = n + p.n end end
+	return n
+end
+
+function S.Prune()
+	if not CB.db then return end
+	local cut = time() - S.KEEP_DAYS * 86400
+	for _, k in ipairs({ "sold", "made", "posted", "returned" }) do
+		local list, keep = DB()[k], {}
+		for _, e in ipairs(list) do if (e.t or 0) >= cut then keep[#keep + 1] = e end end
+		DB()[k] = keep
+	end
+end
+CB.On("CB_LOGIN", function() S.Prune(); lastMoney = GetMoney() end)
