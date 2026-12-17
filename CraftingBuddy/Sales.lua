@@ -34,7 +34,7 @@ local function DB()
 	local db = CB.db
 	db.sales = type(db.sales) == "table" and db.sales or {}
 	local s = db.sales
-	for _, k in ipairs({ "sold", "made", "posted", "returned", "names" }) do
+	for _, k in ipairs({ "sold", "made", "posted", "returned", "names", "spent" }) do
 		if type(s[k]) ~= "table" then s[k] = {} end
 	end
 	return s
@@ -272,10 +272,79 @@ end
 function S.Prune()
 	if not CB.db then return end
 	local cut = time() - S.KEEP_DAYS * 86400
-	for _, k in ipairs({ "sold", "made", "posted", "returned" }) do
+	for _, k in ipairs({ "sold", "made", "posted", "returned", "spent" }) do
 		local list, keep = DB()[k], {}
 		for _, e in ipairs(list) do if (e.t or 0) >= cut then keep[#keep + 1] = e end end
 		DB()[k] = keep
 	end
 end
-CB.On("CB_LOGIN", function() S.Prune(); lastMoney = GetMoney() end)
+CB.On("CB_LOGIN", function() S.Prune(); lastMoney = GetMoney(); S.loginAt = time() end)
+
+-------------------------------------------------------------------------------
+-- Money (0.21.0, Jon): what was spent on mats (auction house and vendor), profit, and unsold crafted goods, over
+-- this session, today and the last 7 days. Shown at the bottom of the Shopping window.
+-------------------------------------------------------------------------------
+
+function S.Spent(id, qty, total, where)
+	if not (CB.db and (tonumber(total) or 0) > 0) then return end
+	table.insert(DB().spent, { t = time(), id = id, n = qty, g = total, w = where, ch = CB.CharKey() })
+	CB.Fire("CB_SPENT")
+end
+
+-- the start of each span: this session (since login), today (since local midnight), the last 7 days
+function S.Spans()
+	local now = time()
+	local d = date("*t", now)
+	local midnight = now - ((d.hour or 0) * 3600 + (d.min or 0) * 60 + (d.sec or 0))
+	return { session = S.loginAt or now, today = midnight, week = now - 7 * 86400 }
+end
+
+-- gold spent on mats since `since` (every character of the account)
+function S.SpentSince(since)
+	local g = 0
+	for _, e in ipairs(DB().spent) do if (e.t or 0) >= since then g = g + (e.g or 0) end end
+	return g
+end
+
+-- profit from sales since `since`: after the cut, the mats' cost and lost deposits; and how many units sold with
+-- no known cost (left out of the profit)
+function S.ProfitSince(since)
+	local p, unknown = 0, 0
+	local db = DB()
+	for _, e in ipairs(db.sold) do
+		if (e.t or 0) >= since then
+			if e.unknown then unknown = unknown + e.unknown
+			else p = p + (e.gross or 0) - (e.cut or 0) - (e.cost or 0) end
+		end
+	end
+	for _, e in ipairs(db.returned) do if (e.t or 0) >= since then p = p - (e.lost or 0) end end
+	return p, unknown
+end
+
+-- crafted goods this character still holds (bags, bank, mail, up for sale): units, worth at today's price (the
+-- reading, else the usual price), and what they cost. A good: an item no known recipe takes as a reagent.
+function S.Unsold()
+	local part = {}
+	if CB.Recipes and CB.Recipes.Each then
+		CB.Recipes.Each(function(_, rec) for _, r in ipairs(rec.reagents or {}) do if r.id then part[r.id] = true end end end)
+	end
+	local me = CB.CharKey()
+	local units, worth, cost, unpriced = 0, 0, 0, 0
+	for id, list in pairs(CB.db.ledger and CB.db.ledger.lots or {}) do
+		if not part[id] then
+			local n, c = 0, 0
+			for _, lot in ipairs(list) do
+				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made")) then
+					n = n + (lot.q or 0); c = c + (lot.c or 0) * (lot.q or 0)
+				end
+			end
+			if n > 0 then
+				local r = CB.Prices and CB.Prices.Reading and CB.Prices.Reading(id)
+				local price = (r and r.low) or (CB.History and CB.History.Usual and CB.History.Usual(id)) or CB.TSM("DBMarket", id)
+				units, cost = units + n, cost + c
+				if price then worth = worth + price * n else unpriced = unpriced + n end
+			end
+		end
+	end
+	return units, worth, cost, unpriced
+end

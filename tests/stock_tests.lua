@@ -216,3 +216,25 @@ do
 	Po.On, Po.Next, Po.Press, C.Next, C.Press, O.NextToRead, O.Press = on, nxt, press, cnext, cpress, onext, opress
 	W.fire("AUCTION_HOUSE_CLOSED"); W.run(1)
 end
+
+print("== money in the Shopping window: spent, profit, unsold crafted goods")
+do
+	local S = CB.Sales
+	local sp = S.Spans()
+	local before = S.SpentSince(sp.week)
+	S.Spent(BOLT, 2, 5000, "ah")
+	check(S.SpentSince(sp.session) >= 5000 and S.SpentSince(sp.week) == before + 5000, "a buy counts as spent")
+	table.insert(CB.db.sales.spent, { t = time() - 10 * 86400, g = 777, id = BOLT, n = 1 })
+	check(S.SpentSince(sp.week) == before + 5000, "older than 7 days: not in the week")
+	local PANTS = 99997
+	CB.db.ledger.lots[PANTS] = { { q = 2, c = 1000, s = "made", t = time(), ch = CB.CharKey() } }
+	local units, worth, cost = S.Unsold()
+	check(units >= 2 and cost >= 2000, "unsold goods counted with their cost")
+	CB.db.ledger.lots[PANTS] = nil
+	local p0 = S.ProfitSince(sp.today)
+	table.insert(CB.db.sales.sold, { t = time(), id = PANTS, n = 1, gross = 3000, cut = 150, cost = 1000 })
+	check(S.ProfitSince(sp.today) == p0 + 1850, "profit after the cut and the cost")
+	table.remove(CB.db.sales.sold)
+	CB.Order.DrawMoney()
+	check(true, "the money lines draw")
+end

@@ -402,6 +402,7 @@ function O.Bought(id, qty, total)
 	ch.inMail[id] = m
 	if CB.Ledger then CB.Ledger.Add(id, qty, total / qty, "ah") end
 	O.spent = (O.spent or 0) + total
+	if CB.Sales and CB.Sales.Spent then CB.Sales.Spent(id, qty, total, "ah") end
 	if CB.S().buySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.LOOT_WINDOW_COIN_SOUND, "Master") end
 	Print("bought %d %s for %s (%s each).", qty, CB.ItemLabel(id), Money(total), Money(total / qty))
 	O.Build()
@@ -539,7 +540,7 @@ end)
 -------------------------------------------------------------------------------
 
 local OW, OROWS, OROW_H, OROWS_Y = 720, 14, 18, -112
-local win = UI.Window("CraftingBuddyOrder", { title = "Shopping: what the queue needs", width = OW, height = -OROWS_Y + OROWS * OROW_H + 64, x = -200, y = 60 })
+local win = UI.Window("CraftingBuddyOrder", { title = "Shopping: what the queue needs", width = OW, height = -OROWS_Y + OROWS * OROW_H + 100, x = -200, y = 60 })
 win:EnableMouseWheel(true)
 O.frame = win
 local oui = { rows = {}, offset = 0 }
@@ -583,7 +584,11 @@ do
 	oui.vendor = vend
 	local craftB = UI.Button(win, "CraftingBuddyOrderCraft", "Crafting", 90, function() if CB.Crafter then CB.Crafter.Toggle() end end, "The crafting window: make what the queue needs, one key press at a time.")
 	craftB:SetPoint("BOTTOMRIGHT", -12, 10)
-	oui.spent = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 196, 16, "")
+	-- (0.21.0, Jon) gold now, spent, profit, unsold crafted goods
+	oui.money = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 52, "")
+	oui.money:SetWidth(OW - 24); oui.money:SetJustifyH("LEFT")
+	oui.spent = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 36, "")
+	oui.spent:SetWidth(OW - 24); oui.spent:SetJustifyH("LEFT")
 end
 
 O.STATUS_TEXT = { buy = "|cff00ff00buy|r", wait = "|cffffd100listed over the cap|r", vendor = "|cffff8800buy from vendor|r",
@@ -674,9 +679,30 @@ function O.Draw()
 	oui.plan:SetText(first ~= "" and ("|cffffd100Make first:|r " .. first) or "")
 	oui.buy:SetEnabled(G.open and #lines > 0 and not f)
 	oui.vendor:SetEnabled(MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() and vendorN > 0 or false)
-	oui.spent:SetText(O.spent and ("Spent this session: %s"):format(Money(O.spent)) or "")
+	O.DrawMoney()
+end
+local function G0(v) return (v and v ~= 0) and Money(math.abs(v)) or "0" end
+local function Signed(v) return (v or 0) < 0 and ("|cffff4040-" .. G0(v) .. "|r") or G0(v) end
+function O.DrawMoney()
+	local S = CB.Sales
+	if not (S and S.Spans and CB.db) then return end
+	local sp = S.Spans()
+	local ps, us = S.ProfitSince(sp.session)
+	local pt, ut = S.ProfitSince(sp.today)
+	local pw, uw = S.ProfitSince(sp.week)
+	local units, worth, cost, unpriced = S.Unsold()
+	oui.money:SetText(("|cffffd100Gold:|r %s     |cffffd100Spent on mats:|r this session %s, today %s, last 7 days %s"):format(
+		G0(GetMoney()), G0(S.SpentSince(sp.session)), G0(S.SpentSince(sp.today)), G0(S.SpentSince(sp.week))))
+	local unk = (us + ut + uw) > 0 and " |cff888888(some sales have no cost: /cb cost)|r" or ""
+	local goods = units > 0 and ("%d, worth about %s (cost %s)%s"):format(units, G0(worth), G0(cost),
+		unpriced > 0 and (", %d with no price"):format(unpriced) or "") or "none"
+	oui.spent:SetText(("|cffffd100Profit:|r this session %s, today %s, last 7 days %s%s     |cffffd100Crafted goods unsold:|r %s"):format(
+		Signed(ps), Signed(pt), Signed(pw), unk, goods))
 end
 O.Redraw = UI.Throttled(function() O.Draw() end, 0.15)
+CB.On("PLAYER_MONEY", function() if CB.paused then return end if win:IsShown() then O.Redraw() end end)
+CB.On("CB_SALES", function() if CB.paused then return end if win:IsShown() then O.Redraw() end end)
+CB.On("CB_LEDGER", function() if CB.paused then return end if win:IsShown() then O.Redraw() end end)
 CB.On("CB_RECIPES", function() O.Redraw() end)
 CB.On("CB_PRICES", function() O.Redraw() end)
 CB.On("BAG_UPDATE_DELAYED", function() O.Redraw() end)

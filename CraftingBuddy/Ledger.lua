@@ -162,6 +162,7 @@ function L.OnMerchantBuy(index, qty)
 	-- the units only count for an item a recipe takes (thread, dye, vials)
 	if CB.Order and CB.Order.IsReagent and not CB.Order.IsReagent(id) then return end
 	L.Add(id, qty, price / stack, "vendor")
+	if CB.Sales and CB.Sales.Spent then CB.Sales.Spent(id, qty, price / stack * qty, "vendor") end
 end
 if hooksecurefunc and type(_G.BuyMerchantItem) == "function" then hooksecurefunc("BuyMerchantItem", function(i, q) if not CB.paused then L.OnMerchantBuy(i, q) end end) end
 

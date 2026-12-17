@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.20.0
+## 0.21.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Money at the bottom of the Shopping window.
+
+- Gold: what this character holds now.
+- Spent on mats: this session (since you logged in), today (since midnight) and the last 7 days. It counts
+  auction house buys made with Crafting Buddy, and vendor buys of reagents.
+- Profit: the same three spans, from sales after the house's cut, the mats' cost and lost deposits. Sales with
+  no known cost are left out, and the line says so.
+- Crafted goods unsold: how many finished items you crafted and still hold (bags, bank, mail or up for sale),
+  what they are worth at today's lowest price (or the usual price), and what they cost.
+- Watch for: spending only counts from this version on, so today and the week start at 0.
+- Not tested in game. Saved data: a new "spent" list in the sales record; older builds ignore it.
+
+## 0.20.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/4850264496ba12b1daca863be04a1fd1f4b0172c.zip
 
 The order of the scroll, and finished goods in Selling.
 

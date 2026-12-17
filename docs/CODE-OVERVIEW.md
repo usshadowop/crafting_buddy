@@ -41,7 +41,7 @@ a comment that says what it does in more detail.
 | `craftTime[recipeID]` | seconds one craft takes (a running average from one craft to the next in a batch, else the cast bar), for the crafting window's times |
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
-| `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch } }` (kept 400 days); `names[itemName] = itemID` |
+| `sales` | `sold = { { t, id, n, gross, cut, cost, unknown, ch, house } }`, `made = { { t, id, n, cost, recipe, ch } }`, `posted = { { t, id, n, unit, deposit, ch } }`, `returned = { { t, id, n, lost, ch } }`, `spent = { { t, id, n, g, w, ch } }` (gold spent on mats, w = "ah" or "vendor"; 0.21.0) (kept 400 days); `names[itemName] = itemID` |
 | `windows[name]` | `{ x, y, min }`: where each window's top left corner was left, and whether it is minimized (`UI.SaveWindow`, `UI.RestoreWindows` at `CB_LOADED`) |
 | `ledger` | `lots[itemID] = { { q, c, s, t, ch } }` (units, unit cost, source, time, character), oldest first; `unknown[itemID]` = units used with no lot |
 
