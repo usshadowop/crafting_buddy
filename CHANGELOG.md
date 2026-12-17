@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.27.0
+## 0.28.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The vendor finder.
+
+- When you leave the auction house and the queue still needs vendor goods (thread, dye, vials), a box pops up:
+  each item, how many, and who sells it, nearest first. Also the Vendors button on the main window and /cb vendors.
+  The "Vendor finder" setting (on to start with) turns the pop-up off.
+- A map pin and the game's arrow go on the nearest seller by themselves. "Next vendor" moves to the next one.
+- "Ping <vendor>" targets that vendor, puts a circle over them and pings them, like Ench Seller Helper's Find. It
+  only reaches a vendor in sight, and each ping needs its own click (the game allows no automatic pings), so
+  follow the arrow, then press Ping.
+- Who sells what is learned in game: each vendor you open is remembered (name, where you stood, what it sells).
+  Until you have opened a vendor that sells an item once, the box says "no seller known yet".
+- Not tested in game. Saved data: a new list of vendors seen.
+
+## 0.27.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/6f479fcd1ebe3349d063c7784e162b371cd53aa4.zip
 
 The activity log, and three fixes from your screenshot.
 

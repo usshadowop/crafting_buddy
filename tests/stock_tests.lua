@@ -344,3 +344,36 @@ do
 	CB.stepAt = nil
 	CB.Char().inMail = {}
 end
+
+print("== vendor finder: learns who sells what; after the auction house a box with the nearest seller, a pin and a ping")
+do
+	local Vd = CB.Vendors
+	R.ClearQueue()
+	W.setBag(2321, 0); W.setBag(4339, 4)
+	CB.Char().inMail = {}
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	O.Set("vendorAuto", false)
+	-- two thread sellers: one far, one near
+	W.npc = { name = "Far Trader", id = 701 }; W.where = { map = 1453, x = 0.9, y = 0.9 }
+	W.merchant = { { itemID = 2321, price = 100, stack = 1 } }
+	W.fire("MERCHANT_SHOW")
+	W.npc = { name = "Near Trader", id = 702 }; W.where = { map = 1453, x = 0.2, y = 0.2 }
+	W.fire("MERCHANT_SHOW")
+	W.npc, W.merchant = nil, {}
+	check(CB.db.vendors[701] and CB.db.vendors[701].items[2321] and CB.db.vendors[702], "both vendors learned with what they sell")
+	W.where = { map = 1453, x = 0.25, y = 0.25 }
+	W.fire("AUCTION_HOUSE_SHOW"); W.fire("AUCTION_HOUSE_CLOSED")
+	W.run(1)
+	check(CraftingBuddyVendors:IsShown(), "leaving the auction house with thread short: the box opens")
+	check(W.waypoint and W.waypoint.x == 0.2 and W.tracked, "the map pin goes on the nearest seller")
+	check(CraftingBuddyVendorPing:GetAttribute("macrotext"):find("/targetexact Near Trader", 1, true), "Ping targets and pings the nearest seller")
+	Vd.Next()
+	check(CraftingBuddyVendorPing:GetAttribute("macrotext"):find("Far Trader", 1, true) and W.waypoint.x == 0.9, "Next goes to the other seller")
+	CraftingBuddyVendors:Hide()
+	O.Set("vendorFind", false)
+	W.fire("AUCTION_HOUSE_SHOW"); W.fire("AUCTION_HOUSE_CLOSED"); W.run(1)
+	check(not CraftingBuddyVendors:IsShown(), "the option off: no box")
+	O.Set("vendorFind", true); O.Set("vendorAuto", true)
+	R.ClearQueue()
+end

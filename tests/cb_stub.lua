@@ -102,3 +102,29 @@ function W.setBag(itemID, qty)
 		W.bagCounts[1][#W.bags[1]] = qty
 	end
 end
+
+-- (0.28.0) the vendor finder: the NPC you talk to, the map and where you stand, map pins
+W.npc = nil -- { name, id }
+W.where = { map = 1453, x = 0.5, y = 0.5 }
+local unitName = UnitName
+function UnitName(unit)
+	if unit == "npc" then return W.npc and W.npc.name end
+	if unit == "target" then return W.target end
+	return unitName(unit)
+end
+function UnitExists(unit) if unit == "target" then return W.target ~= nil end return unit == "player" end
+function UnitGUID(unit) if unit == "npc" and W.npc then return ("Creature-0-1-0-1-%d-0000"):format(W.npc.id) end end
+if not strsplit then
+	function strsplit(sep, s)
+		local out = {}
+		for part in (s .. sep):gmatch("(.-)" .. sep:gsub("%-", "%%-")) do out[#out + 1] = part end
+		return unpack(out)
+	end
+end
+UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { uiMapID = map, x = x, y = y } end }
+C_Map = C_Map or {}
+C_Map.GetBestMapForUnit = function() return W.where.map end
+C_Map.GetPlayerMapPosition = function() local w = W.where; return { GetXY = function() return w.x, w.y end } end
+C_Map.CanSetUserWaypointOnMap = function() return true end
+C_Map.SetUserWaypoint = function(p) W.waypoint = p end
+C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) W.tracked = on end }
