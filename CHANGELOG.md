@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.25.0
+## 0.26.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Choose what the automation does.
+
+- A new section in the settings, "Automation: what the next-step key and wheel do", with four tick boxes: Buy,
+  Craft, Sell (post) and Cancel. The next-step key and the scroll wheel only do what is ticked. Buy, Craft and Sell
+  start ticked (as before); Cancel starts unticked (it is the old "Auto cancel" box, moved here).
+- The buttons and their own keys (Buy, Craft, Post, Cancel) always work, whatever is ticked here.
+- Not tested in game. Saved settings: three new options; Auto cancel keeps its setting.
+
+## 0.25.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/50cc6f6195bd8dc82ca225f1ee84af3142d015a0.zip
 
 **Window layouts** (the standard for every addon with several windows: `research/WINDOW-LAYOUTS.md` in
 `wow_addon_notes`). A **Layouts** button on the main window opens the Layouts window: type a name and press Save

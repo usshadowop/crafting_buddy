@@ -30,9 +30,6 @@ Cn.TIMEOUT = 6
 
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
 	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed cheaper than it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
-CB.AddOption({ key = "cancelAuto", kind = "check", label = "Auto cancel (the next-step key and the wheel cancel too)", default = false,
-	help = "Off to start with. Ticked: when there is nothing to post, the next-step key or scroll wheel cancels the next auction that is due, one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
-
 -- the items a recipe of yours makes
 local function Made()
 	local out = {}

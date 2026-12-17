@@ -304,3 +304,21 @@ do
 	O.Set("buyPaused", false)
 	W.fire("AUCTION_HOUSE_CLOSED")
 end
+
+print("== Automation boxes: the next step does only what is ticked")
+do
+	O.Set("autoBuy", false); O.Set("autoCraft", false)
+	W.fire("AUCTION_HOUSE_SHOW")
+	local n = #(ah.bought or {})
+	local craftCalls = 0
+	local was = CB.Crafter.Press
+	CB.Crafter.Press = function() craftCalls = craftCalls + 1 return true end
+	local readWas = CB.Order.Press
+	local buyCalls = 0
+	CB.Order.Press = function() buyCalls = buyCalls + 1 return false end
+	W.press(function() St.Step() end)
+	check(buyCalls == 0 and craftCalls == 0, "Buy and Craft unticked: the step neither buys nor crafts")
+	CB.Crafter.Press, CB.Order.Press = was, readWas
+	O.Set("autoBuy", true); O.Set("autoCraft", true)
+	W.fire("AUCTION_HOUSE_CLOSED")
+end

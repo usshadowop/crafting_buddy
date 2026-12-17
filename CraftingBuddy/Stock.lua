@@ -34,6 +34,16 @@ CB.AddOption({ key = "autoOn", kind = "check", label = "Auto mode: stock every r
 	help = "Ticked: every recipe the main window shows with its filters as they are now (station, Min rate, Min profit, Max cost, Can make now, Skill-ups only, I hold the output; hidden recipes left out) gets the stock count below as its target. As prices move and one starts to pay under your Selling minimum, its crafts go on the queue by themselves; the next step (key or scroll wheel) then buys, crafts and posts them. A target you set for an item by hand wins over this count." })
 CB.AddOption({ key = "autoStock", kind = "number", label = "Auto mode: keep this many of each", default = 3, min = 1, max = 200, width = 40,
 	help = "The stock count Auto mode gives every recipe that passes the filters." })
+-- (0.26.0, Jon) what the automation (the next-step key and the scroll wheel) may do: tick as much or as little as you like
+CB.AddOption({ header = "Automation: what the next-step key and wheel do" })
+CB.AddOption({ key = "autoBuy", kind = "check", label = "Buy", default = true,
+	help = "Ticked: the next-step key and the scroll wheel buy the queue's materials at the auction house. Unticked: they never buy; the Buy button and key still do." })
+CB.AddOption({ key = "autoCraft", kind = "check", label = "Craft", default = true,
+	help = "Ticked: the next-step key and the scroll wheel make the next craft (and open its profession window when it is closed). Unticked: they never craft; the Craft button and key still do." })
+CB.AddOption({ key = "autoPost", kind = "check", label = "Sell (post)", default = true,
+	help = "Ticked: the next-step key and the scroll wheel post your crafted goods (with the Selling window on). Unticked: they never post; the Post button and key still do." })
+CB.AddOption({ key = "cancelAuto", kind = "check", label = "Cancel", default = false,
+	help = "Off to start with. Ticked: when there is nothing to post, the next-step key and the scroll wheel cancel the next auction of yours that others have undercut (Settings > Selling: Cancel when more than N are ahead), one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
 CB.AddOption({ key = "stepWheel", kind = "check", label = "Scroll wheel does the next step", default = true,
 	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has it: untick this, or Item Sniper's, to choose." })
 
@@ -270,18 +280,22 @@ function St.Step()
 		-- (0.14.1) a craft going on does not hold up posting or buying: they do not stop a craft [game, Jon]
 		local O = CB.Order
 		O.Build()
-		if O.inflight then return O.Press() end
+		-- (0.26.0, Jon) each step only when its Automation box is ticked
+		local s = CB.S()
+		local buy = s.autoBuy ~= false and not O.Paused()
 		local Po = CB.Post
-		if Po and Po.On() and not Po.inflight and Po.Next() then return Po.Press() end
+		local post = s.autoPost ~= false and Po and Po.On()
+		if buy and O.inflight then return O.Press() end
+		if post and not Po.inflight and Po.Next() then return Po.Press() end
 		-- (0.22.0, Jon) Auto cancel: an auction others have undercut, after the posts
 		local Cn = CB.Cancel
-		if Po and Po.On() and Cn and CB.S().cancelAuto and Cn.Next() then return Cn.Press() end
-		if not CB.Crafter.Busy() then
+		if Po and Po.On() and Cn and s.cancelAuto and Cn.Next() then return Cn.Press() end
+		if s.autoCraft ~= false and not CB.Crafter.Busy() then
 			local t, _, closed = CB.Crafter.Next()
 			if t or closed then return CB.Crafter.Press() end -- (closed: Press opens that profession first)
 		end
-		if not O.Paused() and (O.prep or O.NextToRead()) then return O.Press() end
-		if Po and Po.On() and (Po.inflight or Po.NextToRead()) then return Po.Press() end
+		if buy and (O.prep or O.NextToRead()) then return O.Press() end
+		if post and (Po.inflight or Po.NextToRead()) then return Po.Press() end
 		if CB.Crafter.Busy() then return false end -- (crafting, nothing else to do: quiet)
 		if St.saidAt and GetTime() - St.saidAt < 5 then return false end -- (the wheel ticks fast: say it once)
 		St.saidAt = GetTime()
@@ -289,6 +303,7 @@ function St.Step()
 		Print("nothing to buy%s now%s.", Po and Po.On() and " or post" or "", R.open and why and ("; nothing to craft: " .. why) or (not R.open and "; open your profession window to craft" or ""))
 		return false
 	end
+	if CB.S().autoCraft == false then Print("crafting is not ticked under Automation in the settings.") return false end
 	if R.open then return CB.Crafter.Press() end
 	local _, _, closed = CB.Crafter.Next()
 	if closed and CB.Crafter.OpenProfession(closed.prof) then return true end
