@@ -440,7 +440,9 @@ local function Row(i)
 		local l = self.line
 		if not l then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(CB.ItemLabel(l.id))
+		-- (0.38.2) the game's own item tooltip first, so TSM and other addons add their lines, then ours below
+		local link = select(2, CB.ItemName(l.id))
+		if link and link:find("|H", 1, true) then GameTooltip:SetHyperlink(link); GameTooltip:AddLine(" ") else GameTooltip:SetText(CB.ItemLabel(l.id)) end
 		if l.cost then GameTooltip:AddLine(("Cost %s each: materials %s (first in, first out)%s."):format(Money(l.cost), Money(l.matCost or l.cost),
 			(l.listing or 0) > 0 and (", posting " .. Money(l.listing) .. " (the deposits lost on listings that do not sell, from your sale rate)") or ""), 1, 1, 1, true) end
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end

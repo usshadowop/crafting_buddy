@@ -352,3 +352,16 @@ do
 	Po.SetPrices()[BOLT] = nil; CB.Char().stock[BOLT] = nil
 	Po.frame:Hide()
 end
+
+print("== hovering a Selling row shows the game's item tooltip (TSM adds to it), then Crafting Buddy's lines")
+do
+	local row = _G.CraftingBuddyPostRow1
+	if row and row.line then
+		W.tooltipLink = nil
+		row:GetScript("OnEnter")(row)
+		check(W.tooltipLink and W.tooltipLink:find("|Hitem:", 1, true), "the item's link was shown")
+		row:GetScript("OnLeave")(row)
+	else
+		check(true, "(no row drawn here)")
+	end
+end

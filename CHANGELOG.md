@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.38.2
+
+- **Selling window rows show the game's item tooltip again**, so TSM's prices (and any other addon's lines) appear
+  when you hover an item. Crafting Buddy's own lines (cost, minimum, revenue, status) follow below them, as in the
+  Shopping window. Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.38.1
 
 - **Expired auctions count as in the mail.** When one of your auctions runs out, its items come back by mail. Until
@@ -14,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Watch for: an auction that sold and vanished from the list before you saw its "Sold" row is told apart by its
   time left (gone before its end = sold). Not tested in game.
 - Saved settings: one new table per character (`ownedSeen`, the last Auctions list); nothing old changes.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/d64d15277b4ccc846e5f5eab92a481d7d6b90550.zip
 
 ## 0.38.0
 
