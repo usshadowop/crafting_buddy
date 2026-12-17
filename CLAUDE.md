@@ -21,8 +21,7 @@
    one line each and ask which to adopt here; change nothing for them until the owner says so. Then move the
    marker (a documentation-only commit).
 
-   **Notes read up to: S15 (2026-12-17).** S14's default layout per context is not built yet (Item Sniper has
-   Save/Load layout; Crafting Buddy has neither): the owner has seen the entry and decides when.
+   **Notes read up to: S15 (2026-12-17).** S13 (Pause) and S14 (layouts, with a default per place) are built here.
 
 `docs/CODE-OVERVIEW.md` maps the code (files, saved data, main flows). `docs/HANDOFF.md` is where the last chat
 left off. A chat that ends a stretch of work brings it up to date.
