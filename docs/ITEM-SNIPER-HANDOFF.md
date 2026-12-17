@@ -6,6 +6,9 @@ Crafting Buddy takes over crafting from Item Sniper, and **Item Sniper drops all
 Crafting Buddy must answer so the Item Sniper side knows exactly what to remove and what saved data to leave for
 migration.
 
+**Answered (Crafting Buddy 0.5.0, 2026-12-17):** see `docs/ITEM-SNIPER-HANDOFF-SUMMARY.md`, the block Jon
+pastes into the Item Sniper project. The questions below stay as the checklist it answers.
+
 **How to use it.** The Crafting Buddy project fills in every "Answer:" line as the feature is built (a fact, an API
 name with its signature, or "not replaced, Item Sniper keeps it"). When a feature's answers are complete, mark its
 heading `[ready]`. Then run the "copy-paste for the Item Sniper project" step at the end: it produces the short
