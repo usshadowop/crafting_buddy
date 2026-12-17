@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.38.1
+
+- **Expired auctions count as in the mail.** When one of your auctions runs out, its items come back by mail. Until
+  now Crafting Buddy only noticed them when you opened the mailbox, so in between Auto could restock items that were
+  already on their way back. Now an auction that leaves the Auctions list without selling is counted as in the mail
+  straight away (and logged under "Expired"). A cancel you make in the game's own Auctions tab is counted the same
+  way; Crafting Buddy's own cancels already were. Opening the mailbox still sets the true count.
+- Watch for: an auction that sold and vanished from the list before you saw its "Sold" row is told apart by its
+  time left (gone before its end = sold). Not tested in game.
+- Saved settings: one new table per character (`ownedSeen`, the last Auctions list); nothing old changes.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.38.0
 
 - **A vendor you stand at now buys everything the Vendor finder sent you there for.** Seen in game: Fine Thread was 90c at Daniel Bartlett and 88c at the auction house, so the Shopping order said "buy at the auction house" and the vendor bought nothing, while the Vendor finder still listed him. The finder and the purchase at an open vendor now use one test: anything a vendor is known to sell is bought there when you open that vendor (the vendor's price is the floor; a copper or two is not worth the walk back).
@@ -12,7 +24,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   - What was blocked when pinging a vendor is not yet known: the Ping button is the same secure macro button as Ench Seller Helper's Find (`/cleartarget`, `/targetexact`, `/tm`, `/ping`), and the screenshot's chat shows the ping itself went out ("On my way to: Daniel Bartlett"). The chat line will say.
 - Not tested in game. Saved settings are unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/51889b4b080d5da047c8052616792c9506898c52.zip
 
 ## 0.37.0
 

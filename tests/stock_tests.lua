@@ -413,3 +413,23 @@ do
 	check(mahu and mahu.city == "Thunder Bluff" and mahu.map == Vd.CityMap("Thunder Bluff") and math.abs(mahu.x - 0.434) < 0.001, "Mahu sells Fine Thread, in Thunder Bluff")
 	check(#Vd.Sellers(2324) >= 6, "Bleach: a seller in each capital")
 end
+
+print("== an auction that expires counts as in the mail; one that sold or was cancelled does not")
+do
+	local ch = CB.Char()
+	ch.inMail, ch.ownedSeen = {}, {}
+	ah.owned = { { auctionID = 9301, itemID = BOLT, quantity = 2, unitPrice = 1000, timeLeftSeconds = 30 },
+		{ auctionID = 9302, itemID = BOLT, quantity = 1, unitPrice = 1000, timeLeftSeconds = 7000 },
+		{ auctionID = 9303, itemID = BOLT, quantity = 4, unitPrice = 1000, timeLeftSeconds = 7000 } }
+	ah.ownedView = ah.owned
+	W.fire("OWNED_AUCTIONS_UPDATED")
+	check(not ch.inMail[BOLT], "all still up: nothing in the mail")
+	W.now = W.now + 60
+	-- 9301 ran out; 9302 vanished early (sold); 9303 cancelled in the game's own tab
+	W.press(function() C_AuctionHouse.CancelAuction(9303) end)
+	ah.owned = {}; ah.ownedView = {}
+	W.fire("OWNED_AUCTIONS_UPDATED")
+	check(ch.inMail[BOLT] and ch.inMail[BOLT].n == 6, "expired 2 + cancelled 4 in the mail, the sold one not: " .. tostring(ch.inMail[BOLT] and ch.inMail[BOLT].n))
+	ch.inMail, ch.ownedSeen = {}, {}
+	ah.cancels = {}
+end

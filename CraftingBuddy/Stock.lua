@@ -265,6 +265,7 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	end
 	local t = OnAHTable()
 	local now = time()
+	St.NoteExpired(now)
 	-- (0.16.0) every item of yours, not only the stocked ones: the main window shows how many are up
 	for id in pairs(t) do if not counts[id] and not soldN[id] then t[id] = nil end end
 	for id in pairs(counts) do t[id] = { n = counts[id], sold = soldN[id], t = now } end
@@ -274,6 +275,53 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	CB.Fire("CB_ONAH")
 	St.Run()
 end)
+-- (0.38.1) An auction that has left the list without being sold or cancelled has expired: its items are on their
+-- way back by mail. They count as in the mail at once (as a cancel's do), so Auto does not restock what is coming
+-- back; opening the mailbox puts the true count. ch.ownedSeen[auctionID] = { id, n, ends, sold } is the last list.
+function St.NoteExpired(now)
+	local ch = Ch()
+	local seen = ch.ownedSeen or {}
+	local cur = {}
+	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+	for i = 1, C_AuctionHouse.GetNumOwnedAuctions() or 0 do
+		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+		local id = a and a.itemKey and a.itemKey.itemID
+		if id and a.auctionID and not CB.Secret(id) and not CB.Secret(a.auctionID) then
+			local left = tonumber(a.timeLeftSeconds)
+			local was = seen[a.auctionID]
+			cur[a.auctionID] = { id = id, n = a.quantity or 1, sold = a.status == sold or nil,
+				ends = left and (now + left) or (was and was.ends) }
+		end
+	end
+	for aid, e in pairs(seen) do
+		if not cur[aid] and not e.sold and (not e.ends or now >= e.ends - 120) then
+			ch.inMail = ch.inMail or {}
+			local m = ch.inMail[e.id] or { n = 0 }
+			m.n, m.t = (m.n or 0) + e.n, now
+			ch.inMail[e.id] = m
+			if CB.Log then CB.Log("expired", "%d %s expired: counted as in the mail until you open the mailbox", e.n, CB.ItemLabel(e.id)) end
+		end
+	end
+	ch.ownedSeen = cur
+end
+-- a cancel: never counted again here as expired. Crafting Buddy's own cancel is counted in the mail by Cancel.lua;
+-- one made in the game's Auctions tab is counted here.
+function St.ForgetOwned(auctionID)
+	local ch = CB.db and Ch()
+	local e = ch and ch.ownedSeen and ch.ownedSeen[auctionID]
+	if not e then return end
+	ch.ownedSeen[auctionID] = nil
+	local Cn = CB.Cancel
+	if e.sold or (Cn and Cn.sent and Cn.sent[auctionID]) then return end
+	ch.inMail = ch.inMail or {}
+	local m = ch.inMail[e.id] or { n = 0 }
+	m.n, m.t = (m.n or 0) + e.n, time()
+	ch.inMail[e.id] = m
+end
+if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.CancelAuction then
+	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID) if not CB.paused then St.ForgetOwned(auctionID) end end)
+end
+
 CB.On("AUCTION_HOUSE_SHOW", function() St.wantOwned = true end)
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function() CB.After(1, function() St.wantOwned = true end) end)
 CB.Every(1, function()
