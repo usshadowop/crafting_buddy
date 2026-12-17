@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.33.1
+
+- The settings no longer run off the bottom of the screen. The settings window is never taller than most of the screen, and the options inside it scroll with the mouse wheel or the scroll bar. The Options > AddOns page scrolls the same way.
+- Not tested in game. Saved settings are unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.33.0
 
 - **The vendor finder now knows sellers in the six capital cities** before you visit them: Orgrimmar, Undercity, Thunder Bluff, Stormwind City, Ironforge and Darnassus. The data comes from Wowhead's WoW Forever database. It covers 24 vendors, including Mahu in Thunder Bluff for every thread, dye, bleach and salt, plus the trade and reagent vendors for Coarse Thread, Bleach and Empty Vials.
@@ -16,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   - A "Liquidate" heading now sits above the per-item tick boxes.
 - Not tested in game. Saved data gains the learned city map numbers.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/61754179a8571befcbcea314f2af3b70ef729746.zip
 
 ## 0.32.0
 

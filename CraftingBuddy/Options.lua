@@ -106,10 +106,18 @@ end
 local sw = UI.Window("CraftingBuddySettings", { title = CB.TITLE .. " v" .. CB.Version(), width = 440, height = 200, x = 300 })
 O.window = sw
 sw.pauseExempt = true -- (0.16.0) the one window that opens while the addon is paused: it holds the switch
-local swRefresh, swHeight = O.Build(sw, 16, -36, "CraftingBuddySettingsOption")
-sw:SetHeight(swHeight + 56)
+-- (0.33.1) the options scroll: the window is as tall as they are, but never taller than most of the screen
+local swScroll, swContent = UI.Scroll(sw, "CraftingBuddySettingsScroll", 390)
+swScroll:SetPoint("TOPLEFT", 0, -32)
+swScroll:SetPoint("BOTTOMRIGHT", -28, 10)
+local swRefresh, swHeight = O.Build(swContent, 16, -4, "CraftingBuddySettingsOption")
+swContent:SetHeight(swHeight + 8)
+O.contentHeight, O.windowContent = swHeight, swContent
+local function FitHeight() sw:SetHeight(math.min(swHeight + 56, UI.MaxHeight())) end
+FitHeight()
 UI.OnShow(sw, function(self)
 	self.title:SetText(CB.TITLE .. " v" .. CB.Version())
+	if not self.minimized then FitHeight() end
 	swRefresh()
 end)
 function O.ToggleWindow() if sw:IsShown() then sw:Hide() else sw:Show() end end
@@ -126,7 +134,13 @@ function O.RegisterPage()
 	title:SetText(CB.TITLE)
 	local open = UI.Button(page, "CraftingBuddyOptionsOpen", "Open Crafting Buddy", 160, function() if CB.Window then CB.Window.Show() end end)
 	open:SetPoint("TOPRIGHT", -16, -12)
-	local refresh = O.Build(page, 16, -48, "CraftingBuddyPageOption")
+	-- (0.33.1) the same list scrolls on the page too
+	local ps, pc = UI.Scroll(page, "CraftingBuddyOptionsPageScroll", 560)
+	ps:SetPoint("TOPLEFT", 0, -44)
+	ps:SetPoint("BOTTOMRIGHT", -28, 8)
+	local refresh, ph = O.Build(pc, 16, -4, "CraftingBuddyPageOption")
+	pc:SetHeight(ph + 8)
+	O.pageContent = pc
 	page.OnRefresh = refresh
 	page.OnDefault = function()
 		for _, o in ipairs(CB.OPTIONS) do if o.key then O.Set(o.key, CB.DEFAULTS[o.key]) end end

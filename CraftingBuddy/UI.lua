@@ -242,6 +242,22 @@ function UI.AddMinimizeAll(win)
 	return b
 end
 
+-- (0.33.1, Jon: "options are falling off window") a scrolling area: a long list goes in `content`, the frame
+-- around it never grows past the screen. Returns the scroll frame and its content frame.
+function UI.Scroll(parent, name, width)
+	local sf = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
+	local content = CreateFrame("Frame", name and (name .. "Content") or nil, sf)
+	content:SetSize(width or 400, 10)
+	sf:SetScrollChild(content)
+	sf:EnableMouseWheel(true)
+	return sf, content
+end
+-- the tallest a window may be: most of the screen
+function UI.MaxHeight()
+	local h = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or (GetScreenHeight and GetScreenHeight()) or 768
+	return math.max(300, math.floor(h * 0.85))
+end
+
 -- what a window does when it opens (after it comes to the front): use this, not SetScript("OnShow"), which
 -- would drop the raise
 function UI.OnShow(win, fn) win.onShow = fn end

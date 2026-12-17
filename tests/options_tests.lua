@@ -18,7 +18,7 @@ do
 		for _, k in ipairs({ frame:GetChildren() }) do if k.option then list[#list + 1] = k.option.key end end
 		return table.concat(list, ",")
 	end
-	local a, b = controls(O.window), controls(O.page)
+	local a, b = controls(O.windowContent), controls(O.pageContent)
 	check(a ~= "" and a == b, "the settings window and the page list the same options in the same order: " .. a)
 	-- a change in one shows in the other
 	O.window:Show()
@@ -48,4 +48,12 @@ do
 	local found
 	for _, o in ipairs(CB.OPTIONS) do if o.key == "minimap" then found = o end end
 	check(found and found.help, "the option is listed (both settings places) with its help")
+end
+
+print("== the settings window never runs off the screen: the options scroll")
+do
+	O.window:Show()
+	check(O.window:GetHeight() <= CB.UI.MaxHeight(), "no taller than most of the screen: " .. O.window:GetHeight())
+	check(O.windowContent:GetHeight() >= O.contentHeight, "every option is in the scrolling list")
+	O.window:Hide()
 end

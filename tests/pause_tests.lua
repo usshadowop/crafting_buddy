@@ -9,7 +9,7 @@ do
 	check(CB.OPTIONS[1].header == "Pause" and CB.OPTIONS[2].key == "paused" and CB.OPTIONS[2].kind == "check", "the first section of the settings is Pause, with the Pause Crafting Buddy box")
 	check(CB.paused == false and CB.S().paused == false, "running to start with")
 	local function has(frame) for _, k in ipairs({ frame:GetChildren() }) do if k.option and k.option.key == "paused" then return true end end end
-	check(has(CB.Options.window) and has(CB.Options.page), "the box is on the settings window and on the Options > AddOns page")
+	check(has(CB.Options.windowContent) and has(CB.Options.pageContent), "the box is on the settings window and on the Options > AddOns page")
 end
 
 print("== paused: events, timers, keys, hooks and windows stop; the switch stays within reach")
