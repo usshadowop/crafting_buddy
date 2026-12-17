@@ -111,6 +111,38 @@ do
 	G.lastOther = -100
 end
 
+print("== a read with no answer does not leave the order stuck on \"reading\"")
+do
+	O.prep = nil; O.skip = nil; O.reading = nil; O.unanswered = nil
+	G.lastOther = -100
+	-- something else was searched since: the client no longer holds the cloth's results
+	for k in pairs(ah.hasResults) do ah.hasResults[k] = nil end
+	ah.sendLog = {}
+	W.run(6)
+	local sent
+	for _, x in ipairs(ah.sendLog) do if x.itemID == 4338 or x.id == 4338 then sent = x.name end end
+	check(O.prep and O.prep.id == 4338, "the cloth is read again")
+	check(sent == nil or sent == "SendSearchQuery", "as a fresh search, not a refresh of results the client no longer holds: " .. tostring(sent))
+	-- now the auction house never answers
+	local C = C_AuctionHouse
+	local send, refresh = C.SendSearchQuery, C.RefreshCommoditySearchResults
+	local asked = 0
+	C.SendSearchQuery = function() asked = asked + 1 end
+	C.RefreshCommoditySearchResults = function() asked = asked + 1 end
+	O.prep = nil
+	W.chat = {}
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	check(lastChat("still reading") ~= nil and asked == 1, "a second press while the read is out sends nothing more: " .. asked)
+	W.run(14)
+	check(lastChat("no answer from the auction house") ~= nil, "after two reads with no answer chat says so")
+	check(O.skip and O.skip[4338] and O.reading == nil, "and the order moves on from that item for a minute")
+	C.SendSearchQuery, C.RefreshCommoditySearchResults = send, refresh
+	O.skip = nil; O.unanswered = nil
+	W.run(6)
+	check(O.prep and O.prep.id == 4338, "with answers again, the cloth is read")
+end
+
 print("== a piece of gear is bought with PlaceBid")
 do
 	R.ClearQueue()

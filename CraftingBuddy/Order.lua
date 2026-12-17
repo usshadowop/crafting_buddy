@@ -199,22 +199,40 @@ function O.Read(line)
 	local commodity = IsCommodity(id)
 	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }
 	O.reading = { id = id, commodity = commodity, at = GetTime() }
-	if commodity then
-		local key = CB.Reader and CB.Reader.Key(id) or C_AuctionHouse.MakeItemKey(id)
-		G.Send(function()
-			if O.searched[id] and C_AuctionHouse.RefreshCommoditySearchResults then C_AuctionHouse.RefreshCommoditySearchResults(id)
-			else C_AuctionHouse.SendSearchQuery(key, sorts, false) end
-		end)
-	else
-		local key = C_AuctionHouse.MakeItemKey(id)
-		O.reading.key = key
-		G.Send(function()
-			if O.searched[id] and C_AuctionHouse.RefreshItemSearchResults then C_AuctionHouse.RefreshItemSearchResults(key)
-			else C_AuctionHouse.SendSearchQuery(key, sorts, false) end
-		end)
-	end
+	-- A refresh only works for the item the client holds results for right now. Seen in game (0.12.1): after the
+	-- reader or another addon searched something else, the refresh of Wool Cloth got no answer and the order sat on
+	-- "reading the listings" for good. So, as Item Sniper does: refresh only what HasSearchResults says is held,
+	-- otherwise search; and after a read with no answer, the next one is always a fresh search.
+	local key = commodity and (CB.Reader and CB.Reader.Key(id) or C_AuctionHouse.MakeItemKey(id)) or C_AuctionHouse.MakeItemKey(id)
+	O.reading.key = key
+	local held = O.searched[id] and not (O.unanswered and O.unanswered[id])
+		and C_AuctionHouse.HasSearchResults and C_AuctionHouse.HasSearchResults(key)
+	O.reading.refresh = held and true or false
+	G.Send(function()
+		if held and commodity and C_AuctionHouse.RefreshCommoditySearchResults then C_AuctionHouse.RefreshCommoditySearchResults(id)
+		elseif held and not commodity and C_AuctionHouse.RefreshItemSearchResults then C_AuctionHouse.RefreshItemSearchResults(key)
+		else C_AuctionHouse.SendSearchQuery(key, sorts, false) end
+	end)
 	O.searched[id] = true
 	return true
+end
+
+-- a read with no answer in O.READ_WAIT seconds: the next is a fresh search; two in a row and the line is passed
+-- over for a minute (said in chat once), so the order moves on to the next item instead of waiting for good
+O.READ_WAIT = 5
+function O.ReadTimedOut()
+	local rd = O.reading
+	O.reading = nil
+	if not rd then return end
+	O.unanswered = O.unanswered or {}
+	local n = (O.unanswered[rd.id] or 0) + 1
+	O.unanswered[rd.id] = n
+	if n >= 2 then
+		O.unanswered[rd.id] = nil
+		O.skip = O.skip or {}; O.skip[rd.id] = GetTime()
+		Print("no answer from the auction house for %s twice; trying the next item, and this one again in a minute.", CB.ItemLabel(rd.id))
+	end
+	O.Redraw()
 end
 
 -- what a press would buy, from the rows just read: { id, qty, maxTotal, cap, commodity, auctionID, buyout }
@@ -279,6 +297,7 @@ local function OnRows(itemID, isItemKey)
 		for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) or 0 do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(key, i) end
 	end
 	O.reading = nil
+	if O.unanswered then O.unanswered[rd.id] = nil end
 	-- the lowest of what was read is a reading for the reader and the history too
 	local low, qty = nil, 0
 	for _, r in ipairs(rows) do
@@ -301,6 +320,7 @@ local function OnRows(itemID, isItemKey)
 end
 CB.On("COMMODITY_SEARCH_RESULTS_RECEIVED", function() OnRows(nil) end)
 CB.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) OnRows(itemID) end)
+CB.On("COMMODITY_SEARCH_RESULTS_ADDED", function(itemID) OnRows(itemID) end)
 CB.On("ITEM_SEARCH_RESULTS_UPDATED", function(key) OnRows(key, true) end)
 CB.On("ITEM_SEARCH_RESULTS_ADDED", function(key) OnRows(key, true) end)
 
@@ -315,7 +335,7 @@ end
 -- keep a decision ready while the window is open at the auction house
 function O.Step()
 	if not (O.frame and O.frame:IsShown() and G.open) or O.inflight then O.want = nil return end
-	if O.reading and GetTime() - O.reading.at > 5 then O.reading = nil end
+	if O.reading and GetTime() - O.reading.at > O.READ_WAIT then O.ReadTimedOut() end
 	if O.reading then return end
 	local p = O.prep
 	if p and GetTime() - p.at < O.PREP_FRESH then O.want = nil return end
@@ -331,6 +351,11 @@ function O.Press()
 	if not G.open then Print("open the auction house to buy (the order window lists what to buy).") return false end
 	if O.inflight then Print("a purchase is still on its way.") return false end
 	local p = O.prep
+	if O.reading and GetTime() - O.reading.at <= O.READ_WAIT and not (p and GetTime() - p.at < O.PREP_FRESH) then
+		-- (a press while a read is out does not send another: that only restarted the wait)
+		Print("still reading the listings of %s; press again in a moment.", CB.ItemLabel(O.reading.id))
+		return false
+	end
 	if not p or GetTime() - p.at >= O.PREP_FRESH then
 		O.Build()
 		local line = O.NextToRead()

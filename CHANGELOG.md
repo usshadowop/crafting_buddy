@@ -4,9 +4,28 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.1
+## 0.12.2
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Buying no longer sticks on "Reading the listings of ...".
+
+- The order re-read an item with a "refresh", which only works while the game still holds that item's last
+  search. Once the price reader or another addon had searched something else, the refresh got no answer and the
+  order waited for good (seen with Wool Cloth). Now it refreshes only when the game says it holds the results,
+  as Item Sniper does, and otherwise sends a fresh search.
+- A read with no answer in 5 seconds is sent again as a fresh search. After two with no answer, chat says so and
+  the order moves on to the next item, coming back to that one a minute later.
+- Pressing again while a read is out no longer sends another read (that only restarted the wait). Chat says
+  "still reading" instead.
+
+Watch for: the Buy button moving past "Reading the listings" within a few seconds. If an item still gets "no
+answer from the auction house twice", tell me which one.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/0af865e65db21fd4eaff1f560b8d04a8685e7c2c.zip
 
 Ticked recipes outside your filters are marked, and saved settings are checked when the addon loads.
 
