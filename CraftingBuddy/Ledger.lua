@@ -3,7 +3,7 @@
 	first out, 2026-12-16).
 
 	Lots in, per item: CraftingBuddyDB.ledger.lots[itemID] = { { q, c, s, t, ch }, ... } oldest first: q units at c
-	copper each (nil: unknown), s the source ("ah" bought at the auction house, "vendor", "crafted", "typed"), t when,
+	copper each (nil: unknown), s the source ("ah" bought at the auction house, "vendor", "craft" made for the queue (for sale), "made" any other craft, "typed"; a "?" after craft or made: partly guessed), t when,
 	ch the character. In: every purchase at the Buy button (Order.lua), every purchase at a vendor (the game's
 	BuyMerchantItem, hooked), every craft (Crafter.lua: a lot of the output at what its reagents cost). Out, first in
 	first out: a craft takes its reagents' lots (this character's first), a sale takes the sold item's lots (Sales.lua).
@@ -93,8 +93,29 @@ function CB.GetCost(itemID) return (L.GetCost(itemID)) end
 function CB.IsCraftedGood(itemID) return CB.Recipes.IsCraftedGood(itemID) end
 CB.VERSION = CB.Version()
 
--- units in hand of an item according to the lots (every character)
--- units of an item this character crafted with Crafting Buddy and still holds (its "craft" lots)
+-- (settings 2) older "craft" lots of what is not a queue output or a stock target become "made"
+function L.MigrateCraftLots()
+	if not CB.db then return 0 end
+	local sell = {}
+	if CB.Recipes and CB.Recipes.Each then
+		CB.Recipes.Each(function(rid, rec) if rec.out and CB.Recipes.Queued(rid) then sell[rec.out] = true end end)
+	end
+	for _, ch in pairs(CB.db.chars or {}) do
+		for id in pairs(type(ch.stock) == "table" and ch.stock or {}) do sell[id] = true end
+	end
+	local n = 0
+	for id, list in pairs(DB().lots) do
+		if not sell[id] then
+			for _, lot in ipairs(list) do
+				if lot.s == "craft" then lot.s = "made"; n = n + 1 elseif lot.s == "craft?" then lot.s = "made?"; n = n + 1 end
+			end
+		end
+	end
+	return n
+end
+CB.On("CB_LOADED", function() if CB.migrateLots then CB.migrateLots = nil; L.MigrateCraftLots() end end)
+
+-- units of an item this character crafted with Crafting Buddy for the queue and still holds (its "craft" lots)
 function L.Crafted(id, charKey)
 	if not CB.db then return 0 end
 	local me, n = charKey or CB.CharKey(), 0
@@ -104,6 +125,7 @@ function L.Crafted(id, charKey)
 	return n
 end
 
+-- units in hand of an item according to the lots (every character)
 function L.Units(id)
 	local n = 0
 	for _, lot in ipairs(CB.db and DB().lots[id] or {}) do n = n + lot.q end

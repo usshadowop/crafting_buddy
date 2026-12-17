@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.15.1
+## 0.15.2
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Selling offers only what you crafted for the queue.
+
+- Every craft is still recorded with its cost, but now as one of two kinds: made for a ticked recipe of the queue
+  (offered in the Selling window), or anything else (a make-first bolt, a bandage or fish cooked by hand: not
+  offered).
+- Your older records are sorted once when you log in: what you crafted before is kept for sale only if its recipe
+  is ticked now or it has a stock target. Bolts and the like you made earlier are no longer offered.
+- Nothing for you to do: it works from what Crafting Buddy records.
+
+Watch for: something you crafted for the queue that does not show in Selling; tell me which.
+Not tested in game. Saved settings: the record of crafts is sorted once (settings version 2).
+
+## 0.15.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/e84dbdcbf47c84c23a1cea82a5a0db4a40c83bc5.zip
 
 Selling offers only what Crafting Buddy crafted.
 

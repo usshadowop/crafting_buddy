@@ -200,3 +200,25 @@ do
 	CB.Recipes.ClearQueue()
 	CB.db.ledger.lots[BOLT] = nil
 end
+
+print("== a craft for the queue is for sale; a make-first part or a craft by hand is not")
+do
+	local L = CB.Ledger
+	CB.db.ledger.lots[BOLT] = nil
+	CB.Recipes.ClearQueue()
+	CB.Crafter.Crafted(3865, CB.Recipes.Get(3865)) -- (bolts, not ticked: a part, or by hand)
+	check(CB.db.ledger.lots[BOLT][1].s:find("^made") and L.Crafted(BOLT) == 0, "not ticked: filed as made, not offered")
+	CB.Recipes.Pick(3865, true)
+	CB.Crafter.Crafted(3865, CB.Recipes.Get(3865))
+	check(L.Crafted(BOLT) == 1, "ticked: filed as craft, offered")
+	CB.Recipes.ClearQueue()
+	-- older lots: all "craft"; only a queue output or a stock target keeps it
+	CB.db.ledger.lots[BOLT] = { { q = 5, c = 100, s = "craft", t = time(), ch = CB.CharKey() } }
+	CB.db.ledger.lots[GLOVESX or 99999] = { { q = 2, c = 100, s = "craft", t = time(), ch = CB.CharKey() } }
+	CB.Char().stock = CB.Char().stock or {}
+	CB.Char().stock[99999] = 3
+	L.MigrateCraftLots()
+	check(CB.db.ledger.lots[BOLT][1].s == "made", "bolts, neither ticked nor stocked: made")
+	check(CB.db.ledger.lots[99999][1].s == "craft", "a stock target keeps its crafts for sale")
+	CB.Char().stock[99999] = nil; CB.db.ledger.lots[99999] = nil; CB.db.ledger.lots[BOLT] = nil
+end

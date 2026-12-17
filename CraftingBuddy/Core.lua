@@ -56,6 +56,11 @@ function CB.InitDB()
 	Table(db, "vendorBuy")  -- [itemID] = { unit, t, limited }: what a vendor charged, as seen
 	db.settingsVersion = db.settingsVersion or 1
 	CB.CheckSettings(s)
+	-- (2, 0.15.2) crafts were all filed as "craft"; now only the queue's outputs are. Older lots of anything that
+	-- is not the output of a ticked recipe or a stock target become "made" (still costed, not offered for sale);
+	-- this runs at CB_LOADED, once the recipes and the queue can be read
+	if db.settingsVersion < 2 then CB.migrateLots = true end
+	db.settingsVersion = math.max(db.settingsVersion, 2)
 	CB.db = db
 	CB.prices = CraftingBuddyPricesDB
 	return db

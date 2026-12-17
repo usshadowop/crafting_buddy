@@ -154,7 +154,10 @@ function C.Crafted(id, rec)
 	end
 	local make = math.max(1, rec.make or 1)
 	local unit = total / make
-	if rec.out then L.Add(rec.out, make, unit, guessed > 0 and "craft?" or "craft") end
+	-- (0.15.2) "craft": made for a ticked recipe of the queue, the items you sell (the Selling window offers only
+	-- these); "made": anything else crafted (a make-first part, a bandage by hand), costed the same but not offered
+	local queued = R.Queued(id) and true or false
+	if rec.out then L.Add(rec.out, make, unit, queued and (guessed > 0 and "craft?" or "craft") or (guessed > 0 and "made?" or "made")) end
 	R.Made(id, 1)
 	CB.Fire("CB_LEDGER")
 	CB.Fire("CB_CRAFTED", id, rec, unit, make)
