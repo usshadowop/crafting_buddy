@@ -171,3 +171,21 @@ do
 	R.ClearQueue()
 	W.merchant = {}
 end
+
+print("== a craft going on does not hold up posting (buying and posting do not stop a craft)")
+do
+	local C, Po = CB.Crafter, CB.Post
+	local on, nxt, press = Po.On, Po.Next, Po.Press
+	local posted = 0
+	Po.On = function() return true end
+	Po.Next = function() return { id = BOLT } end
+	Po.Press = function() posted = posted + 1 return true end
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(1)
+	C.last = { id = 3865, n = 5, at = GetTime(), done = 1, lastCast = GetTime() }
+	local crafted = #W.crafted
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	check(posted == 1 and #W.crafted == crafted, "a batch going on: the step posts, and starts no craft")
+	Po.On, Po.Next, Po.Press = on, nxt, press
+	C.last = nil
+	W.fire("AUCTION_HOUSE_CLOSED"); W.run(1)
+end

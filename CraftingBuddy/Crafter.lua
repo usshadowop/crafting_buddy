@@ -97,15 +97,20 @@ function C.Next()
 	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
 end
 
+-- casting now, or a batch of ours still going: no new craft (one at a time: the wheel ticks fast)
+function C.Busy()
+	if UnitCastingInfo and UnitCastingInfo("player") then return true end
+	local b = C.last
+	return (b and b.done < b.n and GetTime() - (b.lastCast or b.at) < C.BATCH_IDLE) and true or false
+end
+
 -- a press: make the next craft (from a key, the button or the wheel)
 function C.Press()
 	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return false end
-	if UnitCastingInfo and UnitCastingInfo("player") then return false end -- (one at a time: the wheel ticks fast)
+	if C.Busy() then return false end
 	-- (0.12.8) a batch of ours still going: no new CraftRecipe between its casts. Seen in game: scrolling on made
 	-- one Bolt of Woolen Cloth per tick, most likely because a call in the gap between two casts of a batch stopped
 	-- the game's repeat. The batch is over when all its casts are counted, or nothing was cast for a while.
-	local b = C.last
-	if b and b.done < b.n and GetTime() - (b.lastCast or b.at) < C.BATCH_IDLE then return false end
 	local t, n, closed = C.Next()
 	if not t and closed and C.OpenProfession(closed.prof) then return true end
 	if not t then Print("nothing to craft now: %s.", n) return false end

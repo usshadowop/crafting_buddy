@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.14.0
+## 0.14.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Buying, crafting and posting run side by side.
+
+- You confirmed in game that buying and posting at the auction house do not stop a craft. So while a batch is
+  crafting, a scroll still buys or posts; it only never starts a new craft until the batch is done. Before, a
+  scroll during a craft did nothing at all.
+- With a craft going and nothing to buy or post, scrolling stays quiet (no "nothing to buy" lines).
+
+Not tested in game. Saved settings: unchanged.
+
+## 0.14.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/57128af9ca2fbb7d8d6172b6d8417e5c7b4bd57c.zip
 
 A ding when the next craft is ready.
 
