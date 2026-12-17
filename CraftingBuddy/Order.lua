@@ -43,6 +43,8 @@ CB.AddOption({ key = "vendorOver", kind = "check", label = "Buy vendor mats here
 	help = "Unticked: a reagent a vendor sells (thread, vials, dye) is never bought at the auction house at or over the vendor's price; the order says to buy it from the vendor. Ticked: the auction house may have it up to the % below over the vendor's price, so everything can be bought without leaving the auction house." })
 CB.AddOption({ key = "vendorOverPct", kind = "number", label = "Up to % over the vendor price", default = 25, min = 0, max = 1000, width = 50,
 	help = "With the box above ticked: the most over the vendor's price a vendor-sold reagent may cost at the auction house, in percent. 25: up to a quarter over it." })
+CB.AddOption({ key = "vendorAuto", kind = "check", label = "Buy vendor mats when a vendor opens", default = true,
+	help = "When you open a vendor, buys the reagents the shopping order says to buy from a vendor (thread, vials, dye) that this vendor sells, only as many as the queue still needs, and says in chat what it bought." })
 CB.AddOption({ key = "buySound", kind = "check", label = "Coin sound after each purchase", default = true,
 	help = "Plays the loot-coin sound when a purchase goes through." })
 
@@ -469,7 +471,7 @@ CB.On("MAIL_INBOX_UPDATE", function() O.ReadInbox() end)
 -- Buying the vendor lines at an open vendor (a click of yours)
 -------------------------------------------------------------------------------
 
-function O.BuyVendorLines()
+function O.BuyVendorLines(quiet)
 	if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return 0 end
 	O.Build()
 	local bought = 0
@@ -494,9 +496,17 @@ function O.BuyVendorLines()
 			end
 		end
 	end
-	if bought == 0 then Print("this vendor sells none of the reagents the order says to buy from a vendor.") end
+	if bought == 0 and not quiet then Print("this vendor sells none of the reagents the order says to buy from a vendor.") end
 	return bought
 end
+-- a vendor opened: buy what the order says to buy from a vendor (an option; quiet when there is nothing)
+CB.On("MERCHANT_SHOW", function()
+	if not (CB.db and CB.S().vendorAuto) then return end
+	CB.After(0.5, function()
+		if MerchantFrame and MerchantFrame.IsShown and not MerchantFrame:IsShown() then return end
+		O.BuyVendorLines(true)
+	end)
+end)
 
 -------------------------------------------------------------------------------
 -- The order window

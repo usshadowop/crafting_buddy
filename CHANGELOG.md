@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.11.1
+## 0.12.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Vendor mats are bought by themselves when you open a vendor.
+
+- When a vendor opens, Crafting Buddy buys the reagents the shopping order says to buy from a vendor (thread,
+  vials, dye) that this vendor sells, only as many as the queue still needs, and says in chat what it bought.
+- Settings > Buying > "Buy vendor mats when a vendor opens" (on to start with) turns it off.
+
+Watch for: that it buys the right number (the order's "To buy" column), and nothing when the queue needs nothing.
+Not tested in game. Saved settings: one new option.
+
+## 0.11.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/1f92ed14e0de9c9681e955eb83faf540646c1119.zip
 
 Windows stack properly: the one you open or click is in front, and nothing shows through it.
 

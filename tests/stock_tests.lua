@@ -128,3 +128,30 @@ do
 	check(cap == 125 and v, "ticked: up to 25% over the vendor's 1s")
 	O.Set("vendorOver", false)
 end
+
+print("== a vendor opens: the vendor mats the queue needs are bought there, only what is short")
+do
+	R.ClearQueue()
+	W.setBag(2321, 0); W.setBag(4339, 4)
+	CB.Char().inMail = {}
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	CB.prices.faction.now[2321] = { low = 300, qty = 50, t = time() }
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	W.merchant = { { itemID = 2321, price = 100, stack = 1 } }
+	W.merchantBuys = {}
+	W.chat = {}
+	W.fire("MERCHANT_SHOW")
+	W.run(1)
+	local n = 0
+	for _, b in ipairs(W.merchantBuys or {}) do n = n + (b.qty or b.n or 0) end
+	check(#W.merchantBuys >= 1 and n == 4, "4 Fine Thread bought (2 gloves x 2): " .. n)
+	check(lastChat("bought 4 Fine Thread from the vendor") ~= nil, "chat says what it bought")
+	O.Set("vendorAuto", false)
+	W.merchantBuys = {}
+	W.fire("MERCHANT_SHOW")
+	W.run(1)
+	check(#W.merchantBuys == 0, "the option off: nothing bought")
+	O.Set("vendorAuto", true)
+	R.ClearQueue()
+	W.merchant = {}
+end
