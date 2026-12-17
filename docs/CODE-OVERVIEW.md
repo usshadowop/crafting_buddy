@@ -17,6 +17,9 @@ a comment that says what it does in more detail.
 | `History.lua` | Three weeks of hourly history per house and item (`H.Add`, `H.Prune`, `H.Cells`, `H.Usual`, `H.BestHours`) and the heat map window (`H.Show`, `/cb heat`). |
 | `Reader.lua` | The price reader: batches of 100 keys with `SearchForItemKeys`, one request at most every 1.5 s when the gate is free, a pass every Read every minutes; readings into `CraftingBuddyPricesDB` and the history; reads anyone's browse answers for the items it follows. |
 | `Window.lua` | The main window: the recipe list, columns, sorting, filters, the materials line. Other windows add buttons at its bottom with `W.AddButton`. |
+| `Ledger.lua` | The reagent ledger: lots of units at a price (`L.Add`), used first in, first out (`L.Take`), `L.GetCost`, `CraftingBuddy.GetCost` and `CraftingBuddy.IsCraftedGood` for Item Sniper, vendor purchases of reagents via a hook on `BuyMerchantItem`, `/cb cost`. |
+| `Order.lua` | The shopping order: lines from `P.Need` with a cap from the Buy up to equation (`O.Compile`, `O.Cap`; a vendor reagent is capped under the vendor), reading the next line's listings ahead (`O.Read`, `O.Decide`), one purchase per press (`O.Press` from the Buy button or the `CRAFTINGBUDDY_BUY` binding), the quote check, the ledger and in-the-mail counts after a purchase, Auction won mails, buying vendor lines at a merchant, the order window. |
+| `Bindings.xml` | Key bindings (Key Bindings > AddOns > Crafting Buddy). The game loads it by its name; it is not listed in the `.toc`. |
 | `Options.lua` | Loaded last: builds the settings window (the cog) and the Options > AddOns canvas page from `CB.OPTIONS`, so both match. |
 
 ## Saved data
@@ -31,6 +34,7 @@ a comment that says what it does in more detail.
 | `vendorBuy[itemID]` | `{ unit, t, limited }` as seen at a vendor |
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
+| `ledger` | `lots[itemID] = { { q, c, s, t, ch } }` (units, unit cost, source, time, character), oldest first; `unknown[itemID]` = units used with no lot |
 
 `CraftingBuddyPricesDB` (account): `[house]` (`faction` / `neutral`) = `{ now = { [itemID] = { low, qty, t } }, hist = { [itemID] = { [localDay] = "h,min,sum,n,qty;..." } } }`; `keyLevel[itemID]` = the item level the house files it under (learned from answers).
 
@@ -40,3 +44,4 @@ a comment that says what it does in more detail.
 - **A price:** `P.UnitPrice(id)` = min(`P.AhPrice` (the fresher of own reading and Item Sniper's `Lowest` under 30 min, TSM, own reading < 3 days), `P.VendorPrice`).
 - **Reading prices:** `AUCTION_HOUSE_SHOW` -> `Reader.Start` -> `Reader.Step` every 0.25 s sends a batch when `Gate.Busy()` is nil -> `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` -> `Reader.OnBrowse` -> `Reader.Record` (reading + `History.Add`) -> `CB_PRICES`.
 - **The queue:** tick -> `chars[c].queue[id]`; `P.Need` turns the crafts left into reagents to buy and intermediates to make first.
+- **Buying:** `O.Build` (lines, caps) -> `O.Step` every 0.25 s reads the next line's listings when `Gate.Busy()` is nil -> `O.Decide` keeps `O.prep` (units, expected cost, most it may cost) -> a press: `O.Press` -> `StartCommoditiesPurchase` (or `PlaceBid` for gear) -> `COMMODITY_PRICE_UPDATED`: confirm when the total is within the most, else cancel -> `COMMODITY_PURCHASE_SUCCEEDED` -> `O.Bought` (ledger lot, in the mail, sound).

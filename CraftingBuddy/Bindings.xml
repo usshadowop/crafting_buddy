@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="CRAFTINGBUDDY_BUY" header="CRAFTINGBUDDY" category="ADDONS">
+		CraftingBuddy_BuyPressed(keystate)
+	</Binding>
+</Bindings>

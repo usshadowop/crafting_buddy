@@ -69,7 +69,7 @@ do
 	check(#bad == 0, "no addon file names SOUNDKIT.TELL_MESSAGE: " .. table.concat(bad, ", "))
 end
 
-for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "options_tests.lua" }) do
+for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "options_tests.lua" }) do
 	local f = io.open(HARNESS .. "/" .. name)
 	if f then
 		f:close()

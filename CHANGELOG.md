@@ -4,9 +4,38 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.2.0
+## 0.3.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting Buddy buys the reagents your queue needs, one purchase per press, and remembers what each one cost.
+
+- The "Shopping" button on the main window opens the order: every reagent the queue still needs, after what you
+  hold in bags, bank and the mail, with intermediates made from cheaper parts listed under "Make first". It opens by
+  itself when you open the auction house and the queue needs something.
+- Each line has a cap: the most it pays a unit. The cap comes from an equation you set in the options (Buying, Buy
+  up to; `Usual*1.25` by default, where Usual is the item's usual lowest price over the last three days, or TSM's
+  value until there are readings). A reagent a vendor sells is capped one copper under the vendor's price, and is
+  never bought at the auction house at or over it: those lines say "vendor", and the order window's "Buy vendor
+  items here" button buys them at an open merchant.
+- The Buy button (or a key: Key Bindings > AddOns > Crafting Buddy, or `/cb bind <key>`) makes one purchase per
+  press, of the next line: the units listed at or under its cap, all at once. It reads the listings beforehand, so a
+  press only buys. If the game's quote comes back over the cap times the units (someone bought the cheap ones), it
+  cancels and says so. Gear and other non-stacking items are bought one at a time, the cheapest under the cap.
+- It never buys in the background and stands back the same way the price reader does (Item Sniper scanning,
+  another addon's search in the last 3 seconds, your hand in the auction house window): the press then says why.
+- Reagent ledger: every reagent bought at the auction house or from a vendor is recorded as a lot (units and price),
+  and used first in, first out. `/cb cost <item> <price>` sets a price for reagents you already held. Crafting
+  will use it from 0.4.0.
+- A coin sound plays after a purchase (an option; never the whisper sound).
+
+Watch for: the cap the order shows before you press; whether the quote check cancels when it should. Not tested in
+game: all of this, the key binding included. Saved settings: new options (Buy up to, Purchase sound), a new ledger
+table, and the units in the mail are now counted per character.
+
+## 0.2.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/32b7dbfcbd078e1d65475d5661b040bf07d10205.zip
 
 Crafting Buddy reads auction house prices itself, keeps three weeks of them by the hour, and draws a heat map.
 

@@ -1,0 +1,167 @@
+-- Order.lua and Ledger.lua: the shopping order, the cap, one purchase per press, the ledger.
+local T = ...
+local W, check, lastChat = T.W, T.check, T.lastChat
+local CB = CraftingBuddy
+local O, L, R, P, G = CB.Order, CB.Ledger, CB.Recipes, CB.Prices, CB.Gate
+local ah = W.ah
+
+print("== the buy equation")
+do
+	local fn = O.Compile("Usual*1.25")
+	check(fn ~= nil, "Usual*1.25 is an equation")
+	check(O.Compile("min(DBMarket, 2g50s) + 5c") ~= nil, "min(), money words")
+	check(O.Compile("Usual*1.25; os.exit()") == nil and O.Compile("foo*2") == nil, "anything else is refused")
+	W.tsm.DBMarket = W.tsm.DBMarket or {}
+	W.tsm.DBMarket[4338] = 1000
+	check(O.Compile("min(DBMarket, 2g50s) + 5c")(4338) == 1005, "evaluated: min(10s, 2g50s) + 5c = 1005")
+	check(O.Compile("DBMarket*2")(99999) == nil, "an item with no value has no cap")
+end
+
+print("== the order lists what the queue needs, with caps; a vendor reagent is capped under the vendor")
+do
+	R.ClearQueue()
+	-- Black Mageweave Gloves: 2 Bolt of Mageweave, 2 Fine Thread; the bolt from 5 Mageweave Cloth
+	W.profs = { { name = "Tailoring", rank = 200, max = 225, line = 197 } }
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", 4339, 1, { { 4338, 5 } }),
+		[12053] = W.recipe(12053, "Black Mageweave Gloves", 10024, 1, { { 4339, 2 }, { 2321, 2 } }),
+	} })
+	W.closeTrade()
+	CB.prices.faction.now = {}
+	CB.prices.faction.hist[4338] = nil
+	W.tsm.DBMarket[4339] = 9000; W.tsm.DBMinBuyout = {}
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	R.Pick(12053, true); R.SetCrafts(12053, "3")
+	O.Build()
+	local by = {}
+	for _, l in ipairs(O.lines) do by[l.id] = l end
+	check(by[4338] and by[4338].need == 30 and by[2321] and by[2321].need == 6 and not by[4339], "3 gloves: 30 Mageweave Cloth (6 bolts made first), 6 Fine Thread")
+	check(by[4338].cap == 1250, "the cloth's cap: Usual (TSM's DBMarket, 10s, until there are readings) x 1.25")
+	check(by[2321].cap == 99 and by[2321].vendorCapped and by[2321].status == "vendor", "Fine Thread: capped one copper under the vendor's 1s; buy from the vendor")
+	check(P.PlanText(O.plan) == "6 Bolt of Mageweave", "make first: 6 bolts")
+end
+
+print("== at the auction house the next line's listings are read, and a press buys")
+do
+	ah.listings[4338] = { { unitPrice = 900, quantity = 12 }, { unitPrice = 1100, quantity = 40 }, { unitPrice = 2000, quantity = 100 } }
+	ah.listings[2321] = { { unitPrice = 150, quantity = 20 } }
+	ah.real = nil
+	W.chat = {}
+	W.fire("AUCTION_HOUSE_SHOW")
+	check(O.frame:IsShown(), "the order window opens by itself at the auction house when the queue needs something")
+	W.run(6)
+	check(O.prep and O.prep.id == 4338 and O.prep.qty == 30, "the cloth's listings read: 30 to buy at or under 12s50c")
+	check(O.prep.expect == 12 * 900 + 18 * 1100, "expected cost from the cheapest rows")
+	local before = #(ah.bought or {})
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(#(ah.bought or {}) == before + 1 and ah.bought[#ah.bought].qty == 30, "one press: one purchase of 30")
+	check(lastChat("bought 30 Mageweave Cloth") ~= nil, "chat says what it paid")
+	local cost, units = L.GetCost(4338)
+	check(units == 30 and math.abs(cost - (12 * 900 + 18 * 1100) / 30) < 0.01, "the ledger has a lot of 30 at the price paid")
+	check(CB.Char().inMail[4338] and CB.Char().inMail[4338].n == 30, "30 in the mail")
+	O.Build()
+	local left = 0
+	for _, l in ipairs(O.lines) do if l.id == 4338 then left = l.left end end
+	check(left == 0, "the cloth line has all it needs (in the mail counts)")
+	W.run(6)
+	check(O.prep == nil or O.prep.id ~= 2321, "Fine Thread is not bought at the auction house: 1s50c is over the vendor's 1s")
+	check(#W.violations == 0, "the purchase ran only inside the press")
+end
+
+print("== a quote over the cap is cancelled; a press with nothing read reads first")
+do
+	R.SetCrafts(12053, "5")
+	CB.Char().inMail[4338] = { n = 30, t = time() }
+	ah.listings[4338] = { { unitPrice = 1000, quantity = 30 } }
+	O.prep = nil
+	W.run(6)
+	check(O.prep and O.prep.qty == 20, "20 more cloth to buy")
+	-- someone buys the cheap ones; dearer units stand behind
+	ah.listings[4338] = { { unitPrice = 1240, quantity = 5 }, { unitPrice = 5000, quantity = 100 } }
+	W.chat = {}
+	ah.quoteAverage = true
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(lastChat("not bought") ~= nil, "the quote was over 20 x 12s50c: cancelled, and chat says so")
+	check(CB.Char().inMail[4338].n == 30, "nothing recorded")
+	ah.quoteAverage = nil
+	O.prep = nil
+	W.chat = {}
+	ah.listings[4338] = { { unitPrice = 1000, quantity = 30 } }
+	G.lastOther = -100
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	check(lastChat("reading the listings") ~= nil or lastChat("waiting") ~= nil, "a press with nothing read reads (and says press again)")
+	W.run(3)
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(CB.Char().inMail[4338].n == 50, "then the next press buys the 20")
+end
+
+print("== the press stands back when the gate is busy, and never queues")
+do
+	R.SetCrafts(12053, "6")
+	W.run(6)
+	G.lastOther = GetTime()
+	W.chat = {}
+	local n = #(ah.bought or {})
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(#ah.bought == n and lastChat("not now: another addon") ~= nil, "another addon just sent: not now, and why")
+	G.lastOther = -100
+end
+
+print("== a piece of gear is bought with PlaceBid")
+do
+	R.ClearQueue()
+	W.items[2840] = W.items[2840] or { name = "Copper Bar", commodity = true, ilvl = 5 }
+	-- a recipe that takes a non-stackable reagent (made up for the test)
+	CB.Char().profs.Tailoring.recipes[90001] = { name = "Shirt Box", out = 2589, make = 1, reagents = { { id = 4344, n = 1 } } }
+	R.Pick(90001, true)
+	W.tsm.DBMarket[4344] = 3000
+	ah.listings[4344] = { { auctionID = 501, buyout = 2800, quantity = 1 }, { auctionID = 502, buyout = 4000, quantity = 1 } }
+	O.prep = nil
+	W.run(6)
+	check(O.prep and not O.prep.commodity and O.prep.auctionID == 501, "the cheapest piece under the cap is picked")
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(2)
+	check(ah.bids and ah.bids[#ah.bids].auctionID == 501, "bought with PlaceBid")
+	check(L.GetCost(4344) == 2800, "into the ledger at 28s")
+	CB.Char().profs.Tailoring.recipes[90001] = nil
+	R.ClearQueue()
+	W.fire("AUCTION_HOUSE_CLOSED")
+	O.frame:Hide()
+end
+
+print("== in the mail: the Auction won mails, counted when the mailbox opens")
+do
+	CB.Char().inMail[4338] = { n = 50, t = time() }
+	W.inbox = { { sender = "Auction House", subject = "Auction won: Mageweave Cloth", invoice = { kind = "buyer", itemName = "Mageweave Cloth", count = 20 },
+		items = { { name = "Mageweave Cloth", itemID = 4338, count = 20 } } } }
+	W.fire("MAIL_INBOX_UPDATE")
+	check(CB.Char().inMail[4338].n == 20, "the inbox shows 20 still in the mail (30 were taken)")
+	W.inbox = {}
+	W.fire("MAIL_INBOX_UPDATE")
+	check(CB.Char().inMail[4338] == nil, "all taken")
+end
+
+print("== the ledger: first in, first out")
+do
+	CB.db.ledger.lots[2592] = nil
+	L.Add(2592, 10, 100, "ah")
+	L.Add(2592, 10, 200, "ah")
+	check(L.GetCost(2592) == 150, "20 in hand at 150 on average")
+	local cost, known, unknown = L.Take(2592, 15)
+	check(cost == 10 * 100 + 5 * 200 and known == 15 and unknown == 0, "15 taken: the 10 oldest at 1s, then 5 at 2s")
+	check(L.GetCost(2592) == 200, "the 5 left cost 2s")
+	cost, known, unknown = L.Take(2592, 8)
+	check(known == 5 and unknown == 3, "8 more: 5 known, 3 with no lot")
+	check(CB.db.ledger.unknown[2592] == 3, "the 3 are counted as unknown")
+	W.slash("cost 2592 1s50c")
+	check(CB.db.ledger.unknown[2592] == nil, "/cb cost prices them")
+	W.merchant = { { itemID = 2321, price = 100, stack = 1 } }
+	BuyMerchantItem(1, 5)
+	local c, n = L.GetCost(2321)
+	check(c == 100 and n >= 5, "a vendor purchase of a reagent goes into the ledger")
+	check(CraftingBuddy.GetCost(2321) == 100, "CraftingBuddy.GetCost, the interface for Item Sniper")
+end
