@@ -19,7 +19,7 @@ local Print, Money = CB.Print, CB.Money
 local W = {}
 CB.Window = W
 
-local CW, ROWS, ROW_H, ROWS_Y = 1000, 18, 18, -136
+local CW, ROWS, ROW_H, ROWS_Y = 1050, 18, 18, -136
 local win = UI.Window("CraftingBuddyFrame", { title = "Crafting Buddy", width = CW, height = -ROWS_Y + ROWS * ROW_H + 70, cog = true })
 win:EnableMouseWheel(true)
 W.frame = win
@@ -37,9 +37,13 @@ W.COLS = {
 	{ key = "margin", text = "Margin", x = 812, w = 46, j = "RIGHT" },
 	{ key = "rate", text = "TSM rate", x = 860, w = 50, j = "RIGHT" },
 	{ key = "myRate", text = "My rate", x = 912, w = 50, j = "RIGHT" },
+	{ key = "onAH", text = "On AH", x = 966, w = 44, j = "RIGHT" },
 }
 W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craft", profit = "profit a craft",
-	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate" }
+	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate", onAH = "how many of yours are up at the auction house" }
+
+-- how many of yours are up at the auction house (Stock.lua: the last list of your auctions, with posts and sales since)
+local function OnAH(id) return id and CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(id) or nil end
 
 -- your own sale rate of an item (Stats.lua), or nil
 local function MyRate(id) return CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id) or nil end
@@ -448,6 +452,7 @@ local function SortValue(d, key)
 	if key == "margin" then return d.p and d.p.margin end
 	if key == "rate" then return P.SaleRate(d.rec.out) end
 	if key == "myRate" then return MyRate(d.rec.out) end
+	if key == "onAH" then return OnAH(d.rec.out) end
 end
 
 local function Sorter(key, desc)
@@ -578,6 +583,8 @@ local function DrawRecipe(row, d)
 	local rate, mine = P.SaleRate(rec.out), MyRate(rec.out)
 	c.rate:SetText(rate and ("%.2f"):format(rate) or "|cff888888-|r")
 	c.myRate:SetText(mine and ("%.2f"):format(mine) or "|cff888888-|r")
+	local up = OnAH(rec.out)
+	c.onAH:SetText(up and up > 0 and tostring(up) or "|cff888888-|r")
 end
 
 local function DrawHead(row, d)
@@ -717,6 +724,8 @@ end
 W.Refresh = UI.Throttled(function() W.Draw() end, 0.15)
 CB.On("CB_RECIPES", function() W.Refresh() end)
 CB.On("CB_PRICES", function() W.Refresh() end)
+CB.On("CB_ONAH", function() W.Refresh() end)
+CB.On("CB_SALES", function() W.Refresh() end)
 CB.On("BAG_UPDATE_DELAYED", function() W.Refresh() end)
 
 CB.Every(5, function() if win:IsShown() then W.DrawCost() end end)
@@ -735,7 +744,7 @@ function W.IsShown() return win:IsShown() and true or false end
 
 CB.Command("sort", function(rest)
 	local a = CB.Trim(rest)
-	if not W.SORT_TEXT[a] then Print("sort by: name, station, cost, profit, margin, rate, myRate (now %s%s).", S().sort, S().sortDesc and ", highest first" or "") return end
+	if not W.SORT_TEXT[a] then Print("sort by: name, station, cost, profit, margin, rate, myRate, onAH (now %s%s).", S().sort, S().sortDesc and ", highest first" or "") return end
 	W.SetSort(a)
 	Print("sorted by %s, %s first.", W.SORT_TEXT[a], S().sortDesc and "highest" or "lowest")
-end, "sort name|station|cost|profit|margin|rate|myRate - the list's order (again: turned round)")
+end, "sort name|station|cost|profit|margin|rate|myRate|onAH - the list's order (again: turned round)")

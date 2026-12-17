@@ -49,7 +49,7 @@ end
 -- units of the item up on the auction house now (the last read, with posts, sales and returns since)
 function St.OnAH(id)
 	local r = OnAHTable()[id]
-	local n, t = r and r.n or 0, r and r.t or 0
+	local n, t = r and r.n or 0, r and r.t or (Ch().onAHAt or 0) -- (not in the last list: none were up then)
 	local me = CB.CharKey()
 	if CB.Sales then
 		local db = CB.Sales.DB()
@@ -223,7 +223,13 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	end
 	local t = OnAHTable()
 	local now = time()
-	for id in pairs(Targets()) do t[id] = { n = counts[id] or 0, sold = soldN[id], t = now } end
+	-- (0.16.0) every item of yours, not only the stocked ones: the main window shows how many are up
+	for id in pairs(t) do if not counts[id] and not soldN[id] then t[id] = nil end end
+	for id in pairs(counts) do t[id] = { n = counts[id], sold = soldN[id], t = now } end
+	for id in pairs(soldN) do t[id] = { n = counts[id] or 0, sold = soldN[id], t = now } end
+	for id in pairs(Targets()) do if not t[id] then t[id] = { n = 0, t = now } end end
+	Ch().onAHAt = now
+	CB.Fire("CB_ONAH")
 	St.Run()
 end)
 CB.On("AUCTION_HOUSE_SHOW", function() St.wantOwned = true end)

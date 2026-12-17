@@ -116,3 +116,17 @@ do
 	for k in pairs(s) do s[k] = nil end
 	for k, v in pairs(keep) do s[k] = v end
 end
+
+print("== the main window shows how many of yours are up at the auction house")
+do
+	W.slash(""); W.run(1)
+	local out = 4344 -- (Brown Linen Shirt)
+	CB.Char().onAH = CB.Char().onAH or {}
+	CB.Char().onAH[out] = { n = 3, t = time() }
+	Win.Refresh(); W.run(1)
+	local cell
+	for _, row in ipairs(ui.rows) do if row:IsShown() and row.cells and row.cells.name:GetText():find("Brown Linen Shirt", 1, true) then cell = row.cells.onAH end end
+	check(cell and cell:GetText() == "3", "On AH: 3 (" .. tostring(cell and cell:GetText()) .. ")")
+	CB.Char().onAH[out] = nil
+	W.escape()
+end

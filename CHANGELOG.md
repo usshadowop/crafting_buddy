@@ -4,9 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.16.0
+## 0.17.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+The main window shows how many of yours are up at the auction house.
+
+- A new "On AH" column at the right of the main window: your auctions of each recipe's item still up. It comes from
+  the list of your auctions read when you open the auction house, plus your posts, sales and returns since. It can
+  be sorted (/cb sort onAH).
+- That list is now kept for every item you have up, not only the ones with a stock target.
+- The main window is 50 pixels wider for the column.
+
+Watch for: the count matching the game's Auctions tab after you visit the auction house.
+Not tested in game. Saved settings: the per-character list of your auctions holds every item now.
+
+## 0.16.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/f2377a8588070d4b99044e2a523d2ebe608c73d9.zip
 
 A Pause switch: the whole addon off without the AddOns list and without a /reload.
 
