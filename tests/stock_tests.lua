@@ -403,3 +403,13 @@ do
 	check(#S.DB().returned == 1, "the cancel's mail is not counted again")
 	W.fire("AUCTION_HOUSE_CLOSED"); ah.owned = {}
 end
+
+print("== the capital sellers shipped: found by city, nearest first; a visit's own record wins")
+do
+	local Vd = CB.Vendors
+	local list = Vd.Sellers(2321)
+	local mahu
+	for _, s in ipairs(list) do if s.id == 3005 then mahu = s end end
+	check(mahu and mahu.city == "Thunder Bluff" and mahu.map == Vd.CityMap("Thunder Bluff") and math.abs(mahu.x - 0.434) < 0.001, "Mahu sells Fine Thread, in Thunder Bluff")
+	check(#Vd.Sellers(2324) >= 6, "Bleach: a seller in each capital")
+end

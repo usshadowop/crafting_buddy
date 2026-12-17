@@ -23,6 +23,60 @@ local Print, Money = CB.Print, CB.Money
 local Vd = { KNOWN = {}, pick = 1 }
 CB.Vendors = Vd
 
+-- (0.33.0, Jon: capital cities only) sellers in the six capitals, from Wowhead's WoW Forever database (17 Dec 2026),
+-- for vendors not visited yet. Partial: threads, dyes, bleach and salt at the tailoring supplier, and the trade and
+-- reagent vendors that sell Coarse Thread, Bleach and Empty Vials; other vendor goods are not looked up yet, and a
+-- vendor may sell more than listed. A vendor once visited is learned in game and its own record wins. The map comes
+-- from the city's name (Vd.CityMap): learned when you stand in that city, else the usual map ID [unverified for Forever].
+Vd.KNOWN = {
+	[3005] = { name = "Mahu", city = "Thunder Bluff", x = 0.434, y = 0.438, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 8343, 10290, 14341 } },
+	[8363] = { name = "Shadi Mistrunner", city = "Thunder Bluff", x = 0.404, y = 0.634, items = { 2324, 3371 } },
+	[3014] = { name = "Nida Winterhoof", city = "Thunder Bluff", x = 0.492, y = 0.394, items = { 3371 } },
+	[5817] = { name = "Shimra", city = "Orgrimmar", x = 0.478, y = 0.806, items = { 2320, 2324, 3371 } },
+	[3367] = { name = "Felika", city = "Orgrimmar", x = 0.534, y = 0.570, items = { 2320, 2324, 3371 } },
+	[3364] = { name = "Borya", city = "Orgrimmar", x = 0.630, y = 0.512, items = { 2320, 2324 } },
+	[3366] = { name = "Tamar", city = "Orgrimmar", x = 0.624, y = 0.454, items = { 2320 } },
+	[3348] = { name = "Kor'geld", city = "Orgrimmar", x = 0.560, y = 0.334, items = { 3371 } },
+	[4561] = { name = "Daniel Bartlett", city = "Undercity", x = 0.640, y = 0.388, items = { 2320, 2324, 3371 } },
+	[4577] = { name = "Millie Gregorian", city = "Undercity", x = 0.704, y = 0.294, items = { 2320, 2324 } },
+	[4775] = { name = "Felicia Doan", city = "Undercity", x = 0.638, y = 0.492, items = { 2320, 2324, 3371 } },
+	[4589] = { name = "Joseph Moore", city = "Undercity", x = 0.702, y = 0.580, items = { 2320 } },
+	[4610] = { name = "Algernon", city = "Undercity", x = 0.514, y = 0.744, items = { 3371 } },
+	[4585] = { name = "Ezekiel Graves", city = "Undercity", x = 0.754, y = 0.514, items = { 3371 } },
+	[1286] = { name = "Edna Mullby", city = "Stormwind City", x = 0.644, y = 0.714, items = { 2324, 3371 } },
+	[1347] = { name = "Alexandra Bolero", city = "Stormwind City", x = 0.532, y = 0.814, items = { 2324 } },
+	[1257] = { name = "Keldric Boucher", city = "Stormwind City", x = 0.630, y = 0.748, items = { 3371 } },
+	[5100] = { name = "Fillius Fizzlespinner", city = "Ironforge", x = 0.384, y = 0.734, items = { 2320, 2324, 3371 } },
+	[8681] = { name = "Outfitter Eric", city = "Ironforge", x = 0.432, y = 0.292, items = { 2320, 2324 } },
+	[5178] = { name = "Soolie Berryfizz", city = "Ironforge", x = 0.664, y = 0.544, items = { 3371 } },
+	[4229] = { name = "Mythrin'dir", city = "Darnassus", x = 0.610, y = 0.174, items = { 2320, 2324, 3371 } },
+	[4168] = { name = "Elynna", city = "Darnassus", x = 0.642, y = 0.214, items = { 2324 } },
+	[4226] = { name = "Ulthir", city = "Darnassus", x = 0.554, y = 0.232, items = { 3371 } },
+	[3561] = { name = "Kyrai", city = "Darnassus", x = 0.324, y = 0.200, items = { 3371 } },
+}
+for _, v in pairs(Vd.KNOWN) do
+	local set = {}
+	for _, id in ipairs(v.items) do set[id] = true end
+	v.items, v.seed = set, true
+end
+Vd.CITY_MAPS = { ["Orgrimmar"] = 1454, ["Thunder Bluff"] = 1456, ["Undercity"] = 1458, ["Stormwind City"] = 1453,
+	["Ironforge"] = 1455, ["Darnassus"] = 1457 }
+function Vd.CityMap(city)
+	if not city then return nil end
+	local learned = CB.db and CB.db.cityMaps and CB.db.cityMaps[city]
+	return learned or Vd.CITY_MAPS[city]
+end
+-- standing in a capital: its map ID as this client numbers it, kept for the shipped sellers
+function Vd.LearnCity()
+	if not (CB.db and C_Map and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then return end
+	local map = C_Map.GetBestMapForUnit("player")
+	local info = map and C_Map.GetMapInfo(map)
+	if info and info.name and Vd.CITY_MAPS[info.name] then
+		CB.db.cityMaps = type(CB.db.cityMaps) == "table" and CB.db.cityMaps or {}
+		CB.db.cityMaps[info.name] = map
+	end
+end
+
 CB.AddOption({ key = "vendorFind", kind = "check", label = "Vendor finder", default = true,
 	help = "When you leave the auction house and the queue still needs goods a vendor sells (thread, dye, vials), a box pops up: what you need, how many, who sells it, a map pin to the nearest seller (set by itself) and a Ping button that targets and pings that vendor once you are near. Crafting Buddy learns who sells what each time you open a vendor." })
 
@@ -66,7 +120,9 @@ function Vd.Learn()
 	DB()[id] = v
 	if Vd.frame and Vd.frame:IsShown() then Vd.Draw() end
 end
-CB.On("MERCHANT_SHOW", function() if CB.paused then return end Vd.Learn() end)
+CB.On("MERCHANT_SHOW", function() if CB.paused then return end Vd.LearnCity(); Vd.Learn() end)
+CB.On("ZONE_CHANGED_NEW_AREA", function() if CB.paused then return end Vd.LearnCity() end)
+CB.On("AUCTION_HOUSE_SHOW", function() if CB.paused then return end Vd.LearnCity() end)
 
 -- every vendor known to sell an item: { id, name, map, x, y, dist } nearest first (same map), then the rest
 function Vd.Sellers(item)
@@ -75,8 +131,9 @@ function Vd.Sellers(item)
 	local function add(id, v)
 		if v.items and v.items[item] then
 			local d
-			if map and v.map == map and v.x and px then d = math.sqrt((v.x - px) ^ 2 + (v.y - py) ^ 2) end
-			out[#out + 1] = { id = id, name = v.name, map = v.map, x = v.x, y = v.y, dist = d }
+			local vmap = v.map or Vd.CityMap(v.city)
+			if map and vmap == map and v.x and px then d = math.sqrt((v.x - px) ^ 2 + (v.y - py) ^ 2) end
+			out[#out + 1] = { id = id, name = v.name, map = vmap, x = v.x, y = v.y, dist = d, city = v.city, seed = v.seed }
 		end
 	end
 	local seen = {}

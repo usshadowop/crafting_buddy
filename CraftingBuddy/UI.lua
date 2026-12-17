@@ -146,6 +146,7 @@ UI.TITLE_H = 30
 local function Keep(win)
 	local keep = { [win.title] = true, [win.CloseButton] = true, [win.MinimizeButton] = true, [win.fill] = true }
 	if win.cog then keep[win.cog] = true end
+	if win.MinimizeAllButton then keep[win.MinimizeAllButton] = true end
 	return keep
 end
 local function NOSHOW() end
@@ -199,6 +200,46 @@ function UI.Minimize(win, on)
 		if win:IsShown() and win.onShow then win.onShow(win) end -- (redraws: rows it does not need are hidden again)
 	end
 	UI.SaveWindow(win)
+	if UI.RefreshMinimizeAll then UI.RefreshMinimizeAll() end
+end
+
+-- (0.33.0, S16) Minimize all: every shown window folds to its title bar (they stay open and keep working); when all
+-- shown ones are folded, the same button unfolds them all. Closed windows are left alone.
+function UI.AllFolded()
+	local any = false
+	for _, w in ipairs(UI.windows or {}) do
+		if w:IsShown() and w.MinimizeButton then
+			any = true
+			if not w.minimized then return false end
+		end
+	end
+	return any
+end
+function UI.MinimizeAll(on)
+	if on == nil then on = not UI.AllFolded() end
+	for _, w in ipairs(UI.windows or {}) do
+		if w:IsShown() and w.MinimizeButton then UI.Minimize(w, on) end
+	end
+	UI.RefreshMinimizeAll()
+end
+function UI.RefreshMinimizeAll()
+	local b = UI.minimizeAllButton
+	if b then b:SetText(UI.AllFolded() and "|cffffd100+|r" or "|cffffd100=|r") end
+end
+-- the button, on a window's title bar left of its own "-"
+function UI.AddMinimizeAll(win)
+	local b = CreateFrame("Button", win:GetName() .. "MinimizeAll", win)
+	b:SetSize(16, 16)
+	b:SetPoint("RIGHT", win.MinimizeButton, "LEFT", -4, 0)
+	b:SetNormalFontObject("GameFontNormalLarge")
+	b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	UI.Tip(b, function() return UI.AllFolded() and "Expand all: every open Crafting Buddy window comes back."
+		or "Minimize all: every open Crafting Buddy window folds to its title bar. They stay open and keep working." end)
+	b:SetScript("OnClick", function() UI.MinimizeAll() end)
+	win.MinimizeAllButton = b
+	UI.minimizeAllButton = b
+	UI.RefreshMinimizeAll()
+	return b
 end
 
 -- what a window does when it opens (after it comes to the front): use this, not SetScript("OnShow"), which

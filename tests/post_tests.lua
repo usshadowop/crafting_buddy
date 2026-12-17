@@ -296,3 +296,21 @@ do
 	Log.HideDB().message = nil
 	Log.frame:Hide()
 end
+
+print("== Minimize all (S16): every open window folds; once all are folded the same button brings them back")
+do
+	local UI = CB.UI
+	local main, post = _G.CraftingBuddyFrame, CB.Post.frame
+	main:Show(); post:Show()
+	check(_G.CraftingBuddyFrameMinimizeAll ~= nil, "the button beside the main window's own minimize")
+	W.click(_G.CraftingBuddyFrameMinimizeAll)
+	check(main.minimized and post.minimized and main:IsShown() and post:IsShown(), "both folded, both still open")
+	check(UI.AllFolded(), "all folded: the button now expands")
+	W.click(_G.CraftingBuddyFrameMinimizeAll)
+	check(not main.minimized and not post.minimized, "expanded again")
+	W.slash("windows minimize")
+	check(main.minimized and post.minimized, "/cb windows minimize")
+	W.slash("windows expand")
+	check(not main.minimized and not post.minimized, "/cb windows expand")
+	main:Hide(); post:Hide()
+end

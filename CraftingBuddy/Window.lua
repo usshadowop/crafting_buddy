@@ -21,6 +21,7 @@ CB.Window = W
 
 local CW, ROWS, ROW_H, ROWS_Y = 1050, 18, 18, -136
 local win = UI.Window("CraftingBuddyFrame", { title = "Crafting Buddy", width = CW, height = -ROWS_Y + ROWS * ROW_H + 70, cog = true })
+UI.AddMinimizeAll(win) -- (0.33.0, S16)
 win:EnableMouseWheel(true)
 W.frame = win
 local ui = { rows = {}, offset = 0, list = {}, filter = "" }
@@ -764,3 +765,12 @@ CB.Command("sort", function(rest)
 	W.SetSort(a)
 	Print("sorted by %s, %s first.", W.SORT_TEXT[a], S().sortDesc and "highest" or "lowest")
 end, "sort name|station|cost|profit|margin|rate|myRate|onAH - the list's order (again: turned round)")
+
+-- (0.33.0, S16) Minimize all: its look follows windows opening and closing by themselves; /cb windows minimize | expand
+CB.Every(1, function() if not CB.paused then UI.RefreshMinimizeAll() end end)
+CB.Command("windows", function(rest)
+	rest = (rest or ""):lower()
+	if rest:find("^min") then UI.MinimizeAll(true)
+	elseif rest:find("^exp") or rest:find("^max") or rest:find("^res") then UI.MinimizeAll(false)
+	else CB.Print("/cb windows minimize | expand: every open window folds to its title bar, or comes back.") end
+end, "windows minimize|expand - fold every open window to its title bar, or bring them all back")

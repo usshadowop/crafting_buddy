@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.33.0
+
+- **The vendor finder now knows sellers in the six capital cities** before you visit them: Orgrimmar, Undercity, Thunder Bluff, Stormwind City, Ironforge and Darnassus. The data comes from Wowhead's WoW Forever database. It covers 24 vendors, including Mahu in Thunder Bluff for every thread, dye, bleach and salt, plus the trade and reagent vendors for Coarse Thread, Bleach and Empty Vials.
+  - The list is partial: other vendor goods aren't looked up yet, and a vendor may sell more than shown.
+  - Once you open a vendor, what you see in game replaces the shipped data.
+  - The city map numbers are standard ones not yet checked on Forever. The addon learns the real ones when you stand in each capital.
+- **Minimize all** (shared standard S16): a gold "=" button left of the main window's "-" folds every open Crafting Buddy window to its title bar. The windows stay open and keep working. When everything is folded the button shows "+" and brings them all back. `/cb windows minimize` and `/cb windows expand` do the same.
+- **Selling window:**
+  - A total line under the rows shows units, revenue and profit for everything in your bags. A loss shows in red brackets, and it says how many items have no known cost.
+  - A "Liquidate" heading now sits above the per-item tick boxes.
+- Not tested in game. Saved data gains the learned city map numbers.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.32.0
 
 - **Selling window: Revenue and Profit columns.** Revenue is what the units in your bags bring at today's price, after the auction house's cut. Profit is revenue minus their cost. A loss shows in red brackets, like (50s). Hover a line for the breakdown. The window is wider to fit them.
@@ -18,7 +32,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   - Chat lines are hidden to start with, because most repeat other entries. Orange or red warnings show under "Errors".
 - Not tested in game. Whether the game refunds the deposit when an auction sells is general knowledge, not checked for Forever. The posting cost assumes it does, so only unsold listings are counted. The saved data gains the log's tick box choices.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/57357d884f76250fdb3838ee319f680d64661974.zip
 
 ## 0.31.0
 

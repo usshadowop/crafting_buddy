@@ -330,7 +330,7 @@ end)
 -------------------------------------------------------------------------------
 
 local PW, ROWS, ROW_H, ROWS_Y = 880, 14, 18, -92
-local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 72, x = 200, y = -60 })
+local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 92, x = 200, y = -60 })
 win:EnableMouseWheel(true)
 Po.frame = win
 local pui = { rows = {}, offset = 0 }
@@ -398,6 +398,16 @@ do
 	for _, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+	end
+	-- (0.33.0, Jon) a heading over each row's liquidate box
+	local lh = UI.Text(win, "GameFontNormalSmall", "TOPRIGHT", 0, 0, "Liquidate")
+	lh:ClearAllPoints(); lh:SetPoint("TOPRIGHT", win, "TOPRIGHT", -8, ROWS_Y + 14)
+	-- (0.33.0, Jon) the total of every line: units, revenue, profit (a loss in brackets)
+	pui.total = {}
+	for k, h in ipairs(heads) do
+		local fs = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y - ROWS * ROW_H - 4, "")
+		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+		pui.total[k] = fs
 	end
 end
 
@@ -493,6 +503,22 @@ function Po.Draw()
 			row.line = nil
 			row:Hide()
 		end
+	end
+	-- the total line: everything in the bags, revenue at today's prices after the cut, and profit over its cost
+	local units, rev, prof, unknown = 0, 0, 0, 0
+	for _, l in ipairs(lines) do
+		units = units + (l.n or 0)
+		local r, p = Po.Potential(l)
+		rev = rev + (r or 0)
+		if p then prof = prof + p elseif r then unknown = unknown + 1 end
+	end
+	local tt = pui.total
+	if tt then
+		tt[1]:SetText(#lines > 0 and ("Total (%d item%s)"):format(#lines, #lines == 1 and "" or "s") or "")
+		tt[2]:SetText(#lines > 0 and tostring(units) or "")
+		tt[7]:SetText(#lines > 0 and Money(rev) or "")
+		tt[8]:SetText(#lines == 0 and "" or (prof >= 0 and ("|cff00ff00%s|r"):format(Money(prof)) or ("|cffff6060(%s)|r"):format(Money(-prof))))
+		tt[9]:SetText(unknown > 0 and ("|cff888888%d without a cost|r"):format(unknown) or "")
 	end
 	local nx = Po.Next()
 	if #lines == 0 then pui.next:SetText("Nothing crafted in the bags.")
