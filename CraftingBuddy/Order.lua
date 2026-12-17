@@ -192,7 +192,7 @@ end
 -- ask for the listings of a line's item (a request: only when the gate is free)
 function O.Read(line)
 	if not line then return false end
-	local why = G.Busy({ press = O.pressing })
+	local why = G.Busy({ press = O.pressing, buy = true })
 	if why then O.waiting = why; return false end
 	O.waiting = nil
 	local id = line.id
@@ -363,11 +363,11 @@ function O.Press()
 		O.pressing = true
 		local sent = O.Read(line)
 		O.pressing = false
-		Print(sent and ("reading the listings of %s; press again in a moment."):format(CB.ItemLabel(line.id)) or ("waiting: %s."):format(G.REASON[O.waiting] or "busy"))
+		Print(sent and ("reading the listings of %s; press again in a moment."):format(CB.ItemLabel(line.id)) or ("waiting: %s."):format(G.Why(O.waiting)))
 		return false
 	end
 	local why = G.Busy({ press = true })
-	if why then Print("not now: %s. Press again in a moment.", G.REASON[why] or why) return false end
+	if why then Print("not now: %s. Press again in a moment.", G.Why(why)) return false end
 	O.prep = nil
 	if p.commodity then
 		O.inflight = { id = p.id, qty = p.qty, maxTotal = p.maxTotal, cap = p.cap, at = GetTime(), commodity = true }
@@ -658,7 +658,7 @@ function O.Draw()
 	elseif O.reading then
 		nextText = ("Reading the listings of %s..."):format(CB.ItemLabel(O.reading.id))
 	elseif O.NextToRead() then
-		nextText = ("Next: %s (waiting: %s)"):format(CB.ItemLabel(O.NextToRead().id), G.REASON[O.waiting] or "the gate")
+		nextText = ("Next: %s (waiting: %s)"):format(CB.ItemLabel(O.NextToRead().id), G.Why(O.waiting))
 	else
 		nextText = O.prepWhy and ("Nothing to buy now: " .. O.prepWhy .. ".") or "Nothing left to buy at the auction house."
 	end

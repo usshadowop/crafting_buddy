@@ -37,13 +37,31 @@ do
 		for _, name in ipairs(G.SENDERS) do
 			if type(C_AuctionHouse[name]) == "function" then
 				hooksecurefunc(C_AuctionHouse, name, function()
-					if G.mine then G.lastMine = GetTime() else G.lastOther = GetTime() end
+					if G.mine then G.lastMine = GetTime()
+					else
+						G.lastOther = GetTime()
+						G.lastOtherWho, G.lastOtherCall = G.Who(), name
+					end
 				end)
 			end
 		end
 	end
 end
 G.Hook()
+
+-- who sent it: the first addon folder on the call stack that is not ours, or the game's own window
+function G.Who()
+	if type(debugstack) ~= "function" then return nil end
+	local ok, st = pcall(debugstack, 3, 12, 0)
+	if not ok or type(st) ~= "string" then return nil end
+	for folder in st:gmatch("[Aa]dd[Oo]ns[/\\]([^/\\]+)[/\\]") do
+		if folder ~= "CraftingBuddy" then
+			if folder:find("^Blizzard_") then return "the game's auction house window" end
+			return folder
+		end
+	end
+	return nil
+end
 
 -- (Item Sniper's Core.ByHand, ported) the game's own window: hook what its buttons call, once it has loaded
 do
@@ -103,13 +121,23 @@ function G.Busy(opts)
 	if G.hold and GetTime() < G.hold then return "ours" end
 	if C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then return "gate" end
 	if G.ItemSniperScanning() then return "itemsniper" end
-	if GetTime() - G.lastOther < G.OTHERS_QUIET then return "others" end
+	-- (a press, and the shopping order's reads, only wait for the gate and Item Sniper's scan: seen in game, Item
+	-- Sniper's background reads, with its windows closed, kept the order on "another addon" for good)
+	if not (opts and (opts.press or opts.buy)) and GetTime() - G.lastOther < G.OTHERS_QUIET then return "others" end
 	if not (opts and opts.press) and G.Hand() then return "hand" end
 	return nil
 end
 
 G.REASON = { closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
 	others = "another addon is using the auction house", hand = "you are using the auction house window", ours = "a purchase is on its way" }
+
+-- the reason in words, naming the other addon when it is known
+function G.Why(why)
+	if why == "others" and G.lastOtherWho then
+		return ("%s is using the auction house (%s)"):format(G.lastOtherWho, G.lastOtherCall or "a request")
+	end
+	return G.REASON[why] or tostring(why)
+end
 
 -- send one of ours: fn makes the call; it is marked as ours so that it does not count as someone else's
 function G.Send(fn)

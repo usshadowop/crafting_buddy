@@ -102,12 +102,23 @@ print("== the press stands back when the gate is busy, and never queues")
 do
 	R.SetCrafts(12053, "6")
 	W.run(6)
-	G.lastOther = GetTime()
+	-- Item Sniper scanning: the press stands back, and says so
+	local was = _G.ItemSniper
+	_G.ItemSniper = { IsScanning = function() return true end }
 	W.chat = {}
 	local n = #(ah.bought or {})
 	W.press(function() CraftingBuddy_BuyPressed("down") end)
 	W.run(3)
-	check(#ah.bought == n and lastChat("not now: another addon") ~= nil, "another addon just sent: not now, and why")
+	check(#ah.bought == n and lastChat("not now: Item Sniper is scanning") ~= nil, "Item Sniper scanning: not now, and why")
+	_G.ItemSniper = was
+	-- another addon's background request (not a scan): the press does not wait for it
+	G.lastOther = GetTime(); G.lastOtherWho, G.lastOtherCall = "ItemSniper", "SearchForItemKeys"
+	check(G.Why("others") == "ItemSniper is using the auction house (SearchForItemKeys)", "the wait names the addon: " .. G.Why("others"))
+	check(G.Busy() == "others", "background reads still stand back")
+	check(G.Busy({ press = true }) == nil and G.Busy({ buy = true }) == nil, "a press and the order's reads do not")
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(#ah.bought == n + 1, "so the press buys")
 	G.lastOther = -100
 end
 

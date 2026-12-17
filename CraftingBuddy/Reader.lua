@@ -198,7 +198,7 @@ function Rd.StatusText()
 	local p = Rd.pass
 	if p then
 		local t = ("|cffffd100Reading prices:|r %d of %d items"):format(p.read, p.items)
-		if Rd.waiting and not Rd.pending then t = t .. (" |cff888888(waiting: %s)|r"):format(G.REASON[Rd.waiting] or Rd.waiting) end
+		if Rd.waiting and not Rd.pending then t = t .. (" |cff888888(waiting: %s)|r"):format(G.Why(Rd.waiting)) end
 		return t
 	end
 	if Rd.lastPass then

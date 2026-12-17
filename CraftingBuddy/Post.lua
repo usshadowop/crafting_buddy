@@ -166,14 +166,14 @@ function Po.Press()
 		local r = Po.NextToRead()
 		if r then
 			local sent = Po.Read(r, true)
-			Print(sent and ("reading the price of %s; press again in a moment."):format(CB.ItemLabel(r.id)) or ("waiting: %s."):format(G.REASON[Po.waiting] or "busy"))
+			Print(sent and ("reading the price of %s; press again in a moment."):format(CB.ItemLabel(r.id)) or ("waiting: %s."):format(G.Why(Po.waiting)))
 		else
 			Print("nothing to post now (see the Selling window).")
 		end
 		return false
 	end
 	local why = G.Busy({ press = true })
-	if why then Print("not now: %s. Press again in a moment.", G.REASON[why] or why) return false end
+	if why then Print("not now: %s. Press again in a moment.", G.Why(why)) return false end
 	local loc = Where(l.id)
 	if not loc then Print("%s is not in the bags.", CB.ItemLabel(l.id)) return false end
 	local dur = Po.Duration()

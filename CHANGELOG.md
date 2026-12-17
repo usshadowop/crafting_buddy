@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.3
+## 0.12.4
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Buying no longer waits on "another addon is using the auction house".
+
+- The "another addon" was not Crafting Buddy's own price reader (its requests are marked as ours). It is most
+  likely Item Sniper's background reads, which keep running while the auction house is open even with its windows
+  closed (its enchanting materials are read every 15 seconds, for one). Each one made Crafting Buddy wait 3 seconds.
+- Now the Buy press and the shopping order's own reads wait only for the auction house's throttle and for Item
+  Sniper's actual sniping scan, not for other background requests. The price reader still stands back for them.
+- When Crafting Buddy does wait on another addon, chat names it and the request, e.g. "ItemSniper is using the
+  auction house (SearchForItemKeys)", so we can see who it is.
+
+Watch for: the name in a "waiting" message, if one still shows; tell me what it says.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.3
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/cfebe4a56c1a9cb03ec74f31bab373d0047f75aa.zip
 
 Bags in your bag slots are not counted as stock.
 
