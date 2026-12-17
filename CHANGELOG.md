@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.6.0
+## 0.7.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Read every is in seconds now, and a new Auto read tick box reads prices constantly.
+
+- "Read every (seconds)", under Prices in the settings: 5 seconds at least, 600 (10 minutes) to start with. A
+  value you had set in minutes is turned into seconds (3 minutes becomes 180).
+- "Auto read (constantly, as fast as it can)": off to start with. While the auction house is open, the next read
+  starts as soon as one ends. It still sends one request every 1.5 seconds at most, and still waits while Item
+  Sniper scans, another addon uses the auction house, or you use the game's auction house window. A read of 500
+  items is five requests, about 6 to 8 seconds.
+
+Watch for: with Auto read on, Item Sniper's own searches and posting by hand get fewer free moments at the gate
+(the reader stands back, but it takes every free slot). Not tested in game. Saved settings: Read every moved to a
+new setting in seconds (the old one in minutes is converted and removed); a new Auto read setting.
+
+## 0.6.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/b098e66a10b20a84c1c2365fd97593af436f4558.zip
 
 A minimap button, with an option to show or hide it.
 

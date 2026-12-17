@@ -40,6 +40,35 @@ do
 	check(searches() == 1, "/cb read prices reads at once")
 end
 
+print("== Read every is in seconds (5 at least); Auto read reads constantly")
+do
+	check(CB.S().readSecs == 600 and CB.S().readEvery == nil, "Read every: 600 seconds to start with")
+	CB.Options.Set("readSecs", 20)
+	W.slash("read prices")
+	W.run(3)
+	ah.sendLog = {}
+	W.run(12)
+	check(searches() == 0, "nothing within 20 s of the last read")
+	W.run(10)
+	check(searches() == 1, "read again after 20 s")
+	CB.Options.Set("readSecs", 600)
+	CB.Options.Set("readAuto", true)
+	ah.sendLog = {}
+	W.run(10)
+	check(searches() >= 5, "auto read: a read every 1.5 to 2 s while the house is free (" .. searches() .. " in 10 s)")
+	check(Rd.StatusText() ~= nil, "the status line says something")
+	CB.Options.Set("readAuto", false)
+	W.run(3)
+	ah.sendLog = {}
+	W.run(10)
+	check(searches() == 0, "auto read off: back to Read every")
+	-- an old saved value in minutes becomes seconds
+	CB.db.settings.readEvery = 3
+	CB.Fire("CB_LOADED")
+	check(CB.S().readSecs == 180 and CB.S().readEvery == nil, "an old Read every of 3 minutes becomes 180 seconds")
+	CB.db.settings.readSecs = 600
+end
+
 print("== it stands back: Item Sniper scanning, another addon sending, your hand on the window")
 do
 	ah.sendLog = {}

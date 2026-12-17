@@ -7,7 +7,7 @@
 	So a full read of 500 items is five requests.
 
 	* While the auction house is open and "Read prices" is on, a pass starts when it opens and every "Read every"
-	  minutes after: all the items this character's recipes name, plus the shopping order's, less those Item Sniper
+	  seconds after (or constantly, with Auto read): all the items this character's recipes name, plus the shopping order's, less those Item Sniper
 	  read in the last interval (ItemSniper.Lowest, when its build has it). One request at a time, at most one every
 	  1.5 s, and only when the gate is free (Gate.lua: never while Item Sniper scans, another addon sends, your hand is
 	  on the game's window, or a purchase of ours is on its way).
@@ -33,8 +33,26 @@ Rd.TIMEOUT = 6
 CB.AddOption({ header = "Prices" })
 CB.AddOption({ key = "readOn", kind = "check", label = "Read prices at the auction house", default = true,
 	help = "While the auction house is open, Crafting Buddy reads the lowest price and the units listed of every reagent and every output of your recipes, 100 items a request, and keeps three weeks of it by the hour. It stands back whenever Item Sniper is scanning, another addon is using the auction house, or you are using the game's auction house window. Note: like any addon search, a reading replaces what the game's Browse tab lists." })
-CB.AddOption({ key = "readEvery", kind = "number", label = "Read every (minutes)", default = 10, min = 2, max = 120, width = 40,
-	help = "How often the prices are read again while the auction house stays open. A full read of 500 items is five requests." })
+CB.AddOption({ key = "readSecs", kind = "number", label = "Read every (seconds)", default = 600, min = 5, max = 3600, width = 50,
+	help = "How often the prices are read again while the auction house stays open, in seconds (5 at least). A full read of 500 items is five requests, 1.5 s apart: about 6 to 8 seconds." })
+CB.AddOption({ key = "readAuto", kind = "check", label = "Auto read (constantly, as fast as it can)", default = false,
+	help = "Reads the prices over and over while the auction house is open: the next read starts as soon as one ends, still one request every 1.5 s at most and only when the auction house is free (it still stands back for Item Sniper, other addons and your own use of the auction house window). Read every is not used while this is on." })
+
+-- (0.7.0) Read every was in minutes (readEvery); it is in seconds now (readSecs)
+CB.On("CB_LOADED", function()
+	local s = CB.db.settings
+	if s.readEvery ~= nil then
+		local m = tonumber(s.readEvery)
+		if m then s.readSecs = math.max(5, math.floor(m * 60)) end
+		s.readEvery = nil
+	end
+end)
+
+-- seconds between passes (0: Auto read)
+function Rd.Every()
+	if CB.S().readAuto then return 0 end
+	return math.max(5, tonumber(CB.S().readSecs) or 600)
+end
 
 local function Pdb()
 	local pdb = CB.prices
@@ -75,12 +93,13 @@ end
 -- start a pass now (force: even if one ran lately)
 function Rd.Start(force)
 	if not (CB.db and CB.S().readOn and G.open) then return false end
-	local every = (tonumber(CB.S().readEvery) or 10) * 60
+	local every = Rd.Every()
 	if not force and Rd.lastPass and time() - Rd.lastPass < every then return false end
+	if not force and Rd.emptyAt and time() - Rd.emptyAt < 5 then return false end -- (nothing to read last time)
 	local items = Rd.Items()
 	local todo = {}
 	for _, id in ipairs(items) do
-		if not ItemSniperFresh(id, every) then todo[#todo + 1] = id end
+		if not ItemSniperFresh(id, math.max(every, 30)) then todo[#todo + 1] = id end
 	end
 	local batches = {}
 	for i = 1, #todo, Rd.BATCH do
@@ -88,6 +107,8 @@ function Rd.Start(force)
 		for j = i, math.min(i + Rd.BATCH - 1, #todo) do b[#b + 1] = todo[j] end
 		batches[#batches + 1] = b
 	end
+	if #batches == 0 then Rd.lastPass, Rd.emptyAt = time(), time(); return false end
+	Rd.emptyAt = nil
 	Rd.pass = { batches = batches, next = 1, items = #todo, read = 0, started = time() }
 	Rd.lastPass = time()
 	return true
@@ -180,7 +201,10 @@ function Rd.StatusText()
 		if Rd.waiting and not Rd.pending then t = t .. (" |cff888888(waiting: %s)|r"):format(G.REASON[Rd.waiting] or Rd.waiting) end
 		return t
 	end
-	if Rd.lastPass then return ("|cff888888Prices read; next read in %s.|r"):format(CB.Ago(math.max(0, (tonumber(CB.S().readEvery) or 10) * 60 - (time() - Rd.lastPass)))) end
+	if Rd.lastPass then
+		if Rd.Every() == 0 then return "|cff888888Prices read; auto read starts the next read.|r" end
+		return ("|cff888888Prices read; next read in %s.|r"):format(CB.Ago(math.max(0, Rd.Every() - (time() - Rd.lastPass))))
+	end
 	return nil
 end
 
