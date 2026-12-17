@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.6
+## 0.12.7
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+A window opened again after minimizing no longer shows as a tiny strip.
+
+- Minimized, a window used to clip what it draws to its title bar (the game's SetClipsChildren) and stop on
+  restore. In game the clipping could stay on, leaving the window as a strip. The same fault Item Sniper had and
+  fixed in 1.106.1, fixed the same way: no clipping. Minimizing now hides everything below the title bar, and
+  anything the window shows while minimized is put away again within a tenth of a second. On restore it all comes
+  back and the window redraws.
+- A window that was stuck as a strip comes right with one more minimize and restore (or a /reload).
+
+Watch for: the main window, Shopping and Crafting minimizing to their title bar and coming back whole.
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.6
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/f00394a6ef4081f2ad210e56a1c60b1e0dbae85e.zip
 
 The scroll wheel crafts at the auction house once there is nothing left to buy.
 

@@ -98,10 +98,30 @@ do
 	local win = CraftingBuddyPost
 	local h = win:GetHeight()
 	check(win.MinimizeButton ~= nil and CraftingBuddyFrame.MinimizeButton ~= nil and CraftingBuddySettings.MinimizeButton ~= nil, "each window has a minimize button")
+	win:Show()
+	local clipped
+	local was = win.SetClipsChildren
+	win.SetClipsChildren = function(self, v) if v then clipped = true end end
 	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
 	check(win.minimized and win:GetHeight() == CB.UI.TITLE_H, "minimized: the title bar only")
+	check(not clipped, "without clipping its children (it left a strip in game)")
+	local shown = 0
+	for _, list in ipairs({ { win:GetChildren() }, { win:GetRegions() } }) do
+		for _, o in ipairs(list) do
+			if o:IsShown() and o ~= win.title and o ~= win.CloseButton and o ~= win.MinimizeButton and o ~= win.fill and o ~= win.cog then shown = shown + 1 end
+		end
+	end
+	check(shown == 0, "the whole body is hidden: " .. shown .. " part(s) still shown")
+	-- the window's code shows a row while folded: put away again
+	local body
+	for _, o in ipairs({ win:GetChildren() }) do if o ~= win.CloseButton and o ~= win.MinimizeButton and o ~= win.cog then body = o break end end
+	body:Show()
+	W.run(1)
+	check(not body:IsShown(), "a part shown while folded is put away")
 	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
 	check(not win.minimized and win:GetHeight() == h, "restored")
+	check(body:IsShown(), "and the body is back")
+	win.SetClipsChildren = was
 	win:Hide()
 	W.fire("AUCTION_HOUSE_CLOSED")
 	O.Set("sellOn", false)

@@ -133,17 +133,31 @@ function UI.Window(name, opts)
 	return win
 end
 
--- folds a window to its title bar (on) or back (off). The rows below are clipped away; what is anchored to the
--- bottom of the window (buttons, the bottom line) is hidden while folded and shown again after.
+-- folds a window to its title bar (on) or back (off). Everything but the title bar (title, X, cog, "-") and the
+-- solid fill is hidden while folded, and what the window's own code shows meanwhile (a list repainting its rows) is
+-- put away ten times a second; on restore it all comes back and the window redraws (its OnShow work).
+-- (0.12.7) No SetClipsChildren: seen in game, as in Item Sniper 1.106.1, clipping turned on and off again could leave
+-- the window clipped to a strip where the title bar had been, so a restored window showed only that strip.
 UI.TITLE_H = 30
+local function Keep(win)
+	local keep = { [win.title] = true, [win.CloseButton] = true, [win.MinimizeButton] = true, [win.fill] = true }
+	if win.cog then keep[win.cog] = true end
+	return keep
+end
+local function Sweep(win)
+	local keep = Keep(win)
+	for _, list in ipairs({ { win:GetChildren() }, { win:GetRegions() } }) do
+		for _, obj in ipairs(list) do
+			if not keep[obj] and obj.IsShown and obj:IsShown() then
+				obj:Hide()
+				if not win.foldedSet[obj] then win.foldedSet[obj] = true; win.folded[#win.folded + 1] = obj end
+			end
+		end
+	end
+end
+UI.Sweep = Sweep
 function UI.Minimize(win, on)
 	if (win.minimized and true or false) == (on and true or false) then return end
-	local keep = { [win.title] = true, [win.CloseButton] = true, [win.MinimizeButton] = true }
-	if win.cog then keep[win.cog] = true end
-	local function bottom(obj)
-		local ok, point = pcall(obj.GetPoint, obj, 1)
-		return ok and type(point) == "string" and point:find("BOTTOM") ~= nil
-	end
 	-- (keep the title bar where it is: anchor the top left corner before the height changes)
 	local left, top = TopLeft(win)
 	if left then
@@ -152,26 +166,25 @@ function UI.Minimize(win, on)
 	end
 	if on then
 		win.fullHeight = win:GetHeight()
-		win.folded = {}
-		for _, list in ipairs({ { win:GetChildren() }, { win:GetRegions() } }) do
-			for _, obj in ipairs(list) do
-				if not keep[obj] and obj.IsShown and obj:IsShown() and bottom(obj) then
-					obj:Hide()
-					win.folded[#win.folded + 1] = obj
-				end
-			end
-		end
-		if win.SetClipsChildren then win:SetClipsChildren(true) end
+		win.folded, win.foldedSet = {}, {}
+		Sweep(win)
+		local t = 0
+		win:SetScript("OnUpdate", function(self, el)
+			t = t + (el or 0)
+			if t >= 0.1 then t = 0; Sweep(self) end
+		end)
 		win:SetHeight(UI.TITLE_H)
 		win.minimized = true
 		win.MinimizeButton:SetText("+")
 	else
+		win:SetScript("OnUpdate", nil)
+		if win.SetClipsChildren then win:SetClipsChildren(false) end -- (a window folded by 0.12.6 or older)
 		win:SetHeight(win.fullHeight or win:GetHeight())
-		if win.SetClipsChildren then win:SetClipsChildren(false) end
 		for _, obj in ipairs(win.folded or {}) do obj:Show() end
-		win.folded = nil
+		win.folded, win.foldedSet = nil, nil
 		win.minimized = false
 		win.MinimizeButton:SetText("-")
+		if win:IsShown() and win.onShow then win.onShow(win) end -- (redraws: rows it does not need are hidden again)
 	end
 	UI.SaveWindow(win)
 end
