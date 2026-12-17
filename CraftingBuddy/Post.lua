@@ -141,7 +141,7 @@ function Po.Build()
 		local id = rec.out
 		if not id or seen[id] then return end
 		seen[id] = true
-		if (need[id] or 0) > 0 then return end
+		if (need[id] or 0) > 0 or CB.BoP(id) then return end -- (0.40.0: a bind-on-pickup item cannot be auctioned)
 		local n = math.min(CB.InBags(id), L.Crafted(id, nil, not part[id]))
 		if n <= 0 then return end
 		candidates[#candidates + 1] = Line(id, n, false)
@@ -159,7 +159,7 @@ function Po.Build()
 					if lot.ch == me and (lot.s == "ah" or lot.s == "made" or lot.s == "made?" or lot.s == "craft?" or lot.s == "craft") then ours = ours + (lot.q or 0) end
 				end
 				local n = math.min(ours, CB.InBags(id) - (still[id] or 0))
-				if n > 0 and part[id] then seen[id] = true; candidates[#candidates + 1] = Line(id, n, true) end
+				if n > 0 and part[id] and not CB.BoP(id) then seen[id] = true; candidates[#candidates + 1] = Line(id, n, true) end
 			end
 		end
 	end

@@ -4,12 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.40.0
+
+- **Never a bind-on-pickup item.** Crafting Buddy reads from each recipe's item whether it binds when picked up. Such
+  recipes are left out of the main window (and so out of Auto mode), cannot be ticked or given a number of crafts
+  (a chat line says why), are never restocked (the Stock window says "binds on pickup") and never appear in Selling.
+  One already queued before this build is held, and its materials are freed for other crafts.
+- A make-first part that binds on pickup still gets made when it goes into an item that does not.
+- Watch for: an item the game has not loaded yet is not known to bind until it loads (a moment after login).
+  Not tested in game. Saved settings: unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.39.0
 
 - **Selling window: an "On AH" column** beside In bags, with how many of that item you have up at the auction house
   now (from the Auctions list; sold ones not counted). The total line adds them up. The window is a little wider.
   It updates whenever the Auctions list is read. Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/726447a7bc50deaeb9f1b7b42e82d6e043adb156.zip
 
 ## 0.38.2
 

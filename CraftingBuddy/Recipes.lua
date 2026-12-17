@@ -348,7 +348,14 @@ function R.Queued(id) return CB.Char().queue[id] end
 -- (0.30.0, Jon) a queued recipe whose output no longer pays (a loss, or under the Selling minimum) is held: not
 -- crafted, and its reagents are not kept for it, so other crafts use them or Selling sells them. It comes back by
 -- itself when it pays again. Returns why, or nil. Only for recipes whose output is sold (not a make-first part).
+-- (0.40.0, Jon) a recipe whose item binds when picked up: never crafted for sale, stocked or queued
+function R.BoP(id)
+	local rec = R.Get(id)
+	return rec and rec.out and CB.BoP(rec.out) or false
+end
+R.BOP_WHY = "binds when picked up: Crafting Buddy never crafts it"
 function R.Held(id)
+	if CB.db and CB.Char().queue[id] and R.BoP(id) then return R.BOP_WHY end
 	if not (CB.db and CB.S().holdLoss and CB.Stock and CB.Stock.Pays) then return nil end
 	local q = CB.Char().queue[id]
 	if not q then return nil end
@@ -375,6 +382,7 @@ end
 function R.Pick(id, on)
 	local ch = CB.Char()
 	if on == nil then on = not ch.queue[id] end
+	if on and R.BoP(id) then Print("%s %s.", CB.ItemLabel(R.Get(id).out), R.BOP_WHY); on = false end
 	if on then ch.queue[id] = ch.queue[id] or { made = 0, at = time() } else ch.queue[id] = nil end
 	R.Changed()
 	return on
@@ -383,7 +391,9 @@ end
 function R.SetCrafts(id, text)
 	local ch = CB.Char()
 	local n = math.floor(tonumber(CB.Trim(text)) or 0)
-	if n >= 1 then
+	if n >= 1 and R.BoP(id) then
+		Print("%s %s.", CB.ItemLabel(R.Get(id).out), R.BOP_WHY)
+	elseif n >= 1 then
 		ch.queue[id] = ch.queue[id] or { made = 0, at = time() }
 		ch.queue[id].crafts = n
 	elseif ch.queue[id] then

@@ -498,6 +498,7 @@ end
 function W.Filters(d)
 	local s = S()
 	local rec = d.rec
+	if rec.out and CB.BoP(rec.out) then return false end -- (0.40.0, Jon: never a bind-on-pickup item)
 	if s.station then
 		if s.station == "none" then if rec.station then return false end
 		elseif rec.station ~= s.station then return false end

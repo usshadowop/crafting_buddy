@@ -212,3 +212,21 @@ do
 	now[4339], now[2321], now[10024] = nil, nil, nil
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
+
+print("== a bind-on-pickup item is never ticked, crafted, stocked or shown")
+do
+	R.ClearQueue()
+	local it = W.items[10024]
+	it.bind = 1
+	check(CB.BoP(10024) and not CB.BoP(4339), "the gloves bind on pickup, the bolts do not")
+	check(R.Pick(12053, true) == false and not R.Queued(12053), "ticking them is refused")
+	R.SetCrafts(12053, "3")
+	check(not R.Queued(12053), "a number of crafts is refused too")
+	CB.Char().queue[12053] = { made = 0, at = time() } -- (queued before this build)
+	check(R.Held(12053) == R.BOP_WHY, "one queued before is held, its materials freed")
+	check(not CB.Window.Filters({ recipeID = 12053, rec = R.Get(12053) }), "the main window leaves it out")
+	R.Pick(3865, true)
+	check(R.Queued(3865) and not R.Held(3865), "the bolts (not binding) still go")
+	it.bind = nil
+	R.ClearQueue()
+end

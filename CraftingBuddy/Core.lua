@@ -258,6 +258,17 @@ end
 
 -- an item's name and link as far as the client has it now (asks for it when it does not, at most every 10 s)
 local asked = {}
+-- (0.40.0, Jon) does the item bind when picked up? The 14th value of the item's info: 1 = on pickup. Unknown until
+-- the game has the item loaded (then nil: not treated as binding).
+function CB.BoP(id)
+	if not id then return nil end
+	local bind
+	if C_Item and C_Item.GetItemInfo then bind = select(14, C_Item.GetItemInfo(id))
+	elseif GetItemInfo then bind = select(14, GetItemInfo(id)) end
+	if bind == nil and CB.ItemName then CB.ItemName(id) end -- (asks the game to load it)
+	return bind == 1
+end
+
 function CB.ItemName(id)
 	if not id then return nil end
 	local name, link

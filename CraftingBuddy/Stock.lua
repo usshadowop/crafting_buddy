@@ -152,6 +152,11 @@ function St.Restock()
 		local m = makers[id]
 		if not m then
 			l.status, l.why = "norecipe", "no recipe of this character makes it"
+		elseif CB.BoP(id) then
+			-- (0.40.0, Jon) binds when picked up: never stocked
+			l.status, l.why = "bop", R.BOP_WHY
+			local q = R.Queued(m.recipeID)
+			if q and q.restock then CB.Char().queue[m.recipeID] = nil end
 		else
 			l.recipe = m.recipeID
 			local make = math.max(1, m.rec.make or 1)
@@ -400,7 +405,7 @@ local sui = { rows = {}, offset = 0 }
 St.ui = sui
 
 St.STATUS_TEXT = { stocked = "|cff00ff00stocked|r", queued = "|cffffd100restocking|r", nopay = "|cffff6060does not pay|r",
-	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r" }
+	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r", bop = "|cffff4040binds on pickup|r" }
 
 do
 	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -34, "Item:")
