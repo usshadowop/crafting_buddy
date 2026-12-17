@@ -252,6 +252,9 @@ function St.Step()
 		if O.inflight then return O.Press() end
 		local Po = CB.Post
 		if Po and Po.On() and not Po.inflight and Po.Next() then return Po.Press() end
+		-- (0.22.0, Jon) Auto cancel: an auction others have undercut, after the posts
+		local Cn = CB.Cancel
+		if Po and Po.On() and Cn and CB.S().cancelAuto and Cn.Next() then return Cn.Press() end
 		if not CB.Crafter.Busy() then
 			local t, _, closed = CB.Crafter.Next()
 			if t or closed then return CB.Crafter.Press() end -- (closed: Press opens that profession first)

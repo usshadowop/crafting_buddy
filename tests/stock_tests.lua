@@ -238,3 +238,30 @@ do
 	CB.Order.DrawMoney()
 	check(true, "the money lines draw")
 end
+
+print("== cancel: an auction with more than 2 of others' units cheaper is due; one press cancels it")
+do
+	local Cn = CB.Cancel
+	W.fire("AUCTION_HOUSE_SHOW")
+	W.run(3)
+	ah.owned = { { auctionID = 9101, itemID = BOLT, quantity = 1, unitPrice = 1000, timeLeftSeconds = 80000 } }
+	Cn.own = { { auctionID = 9101, id = BOLT, unit = 1000, qty = 1, secs = 80000 } }
+	Cn.due, Cn.sent = {}, {}
+	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 2, numOwnerItems = 0 }, { unitPrice = 1000, quantity = 5 } }, true)
+	check(Cn.Count() == 0, "2 ahead (the ones at the same price not counted): not due")
+	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 2, numOwnerItems = 0 }, { unitPrice = 950, quantity = 1, numOwnerItems = 0 } }, true)
+	check(Cn.Count() == 1 and Cn.Next().ahead == 3, "3 ahead: due")
+	Cn.own[1].secs = 1200
+	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 9, numOwnerItems = 0 } }, true)
+	check(Cn.Count() == 0, "under an hour left: left to run out")
+	Cn.own[1].secs = 80000
+	Cn.Judge(BOLT, { { buyoutAmount = 800, quantity = 1, containsOwnerItem = false }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false },
+		{ buyoutAmount = 800, quantity = 1, containsOwnerItem = true }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false } }, false)
+	check(Cn.Count() == 1, "gear: 3 of others' cheaper (yours left out): due")
+	W.press(function() Cn.Press() end)
+	check(#(ah.cancels or {}) >= 1 and ah.cancels[#ah.cancels] == 9101, "the press cancels it")
+	check(Cn.Count() == 0, "nothing more due")
+	W.fire("AUCTION_HOUSE_CLOSED")
+	Cn.own, Cn.due, Cn.sent = {}, {}, {}
+	CB.Char().inMail = {}
+end

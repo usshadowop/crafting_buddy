@@ -289,7 +289,7 @@ end)
 -------------------------------------------------------------------------------
 
 local PW, ROWS, ROW_H, ROWS_Y = 720, 14, 18, -92
-local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 200, y = -60 })
+local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 72, x = 200, y = -60 })
 win:EnableMouseWheel(true)
 Po.frame = win
 local pui = { rows = {}, offset = 0 }
@@ -319,6 +319,17 @@ do
 			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy, or /cb postkey <key>.")
 	end)
 	pui.post = b
+	-- (0.22.0, Jon) cancelling auctions others have undercut: Cancel.lua
+	local cb = UI.Button(win, "CraftingBuddyCancelButton", "Cancel", 90, function() if CB.Cancel then CB.Cancel.Press() end end)
+	cb:SetPoint("BOTTOMRIGHT", -12, 10)
+	UI.Tip(cb, function()
+		local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CANCEL")
+		return ("Cancels the next auction of yours that more than %d units of other sellers are listed under: one per press. It comes back by mail; the deposit is lost. "):format(tonumber(CB.S().cancelAhead) or 2)
+			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy.")
+	end)
+	pui.cancel = cb
+	pui.cancelText = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
+	pui.cancelText:SetPoint("RIGHT", cb, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
 	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
@@ -398,6 +409,13 @@ function Po.Draw()
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
 	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
 	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)
+	local Cn = CB.Cancel
+	local ct = Cn and Cn.Text() or ""
+	if ct == "" and G.open and Cn and #Cn.own > 0 then
+		ct = ("%d auction(s) of yours up; none has more than %d ahead of it."):format(#Cn.own, tonumber(CB.S().cancelAhead) or 2)
+	end
+	pui.cancelText:SetText(ct)
+	pui.cancel:SetEnabled(G.open and Cn and Cn.Count() > 0 or false)
 end
 Po.Redraw = UI.Throttled(function() Po.Draw() end, 0.15)
 CB.On("CB_PRICES", function() Po.Redraw() end)

@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.21.0
+## 0.22.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Cancelling auctions that others have undercut.
+
+- While selling is on and you are at the auction house, Crafting Buddy reads the listings of each crafted item you
+  have up, every 5 minutes. An auction is due to be cancelled when more than 2 units of other sellers are listed
+  cheaper than it (the number is a setting: "Cancel when more than N are ahead"). Auctions with under an hour left
+  are left to run out. Sold ones ("Sold: ... Incoming Amount") never count.
+- A Cancel button at the bottom of the Selling window cancels the next one, one per press (the game only allows a
+  cancel from a click or key press). Also /cb cancel and a Cancel key under Key Bindings.
+- "Auto cancel" setting (off to start with): the next-step key and the scroll wheel cancel too, after any posts.
+- The item comes back by mail and can be posted again; the deposit is lost.
+- Not tested in game. Saved settings: two new options.
+
+## 0.21.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/0ae877ad2e6d280e7a2d2caea5e36c5bbed159a0.zip
 
 Money at the bottom of the Shopping window.
 

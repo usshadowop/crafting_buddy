@@ -1,0 +1,218 @@
+--[[
+	Crafting Buddy  -  cancelling crafted goods that others have undercut (Jon, 2026-12-17, 0.22.0)
+
+	Jon's rule: cancel an auction of yours when more than 2 units of other sellers stand in front of it (cheaper
+	than yours), so it can go up again at the front. Built after Item Sniper's auto cancel, much simpler.
+
+	* Which auctions: your active auctions (the list of your auctions; sold ones are left out) of items your
+	  recipes make, with more than an hour left (one about to run out comes back by mail soon anyway, and its deposit
+	  is lost either way).
+	* The check: at the auction house, with the Selling window switched on, each such item's listings are read every
+	  Cn.EVERY seconds (one request through the gate). Units of other sellers listed under your price are "ahead".
+	  More than "Cancel when more than N are ahead" (2) makes the auction due.
+	* The cancel: C_AuctionHouse.CancelAuction is restricted, so it goes only from a press: the Cancel button in the
+	  Selling window, /cb cancel, the Cancel key, or (with "Auto cancel" ticked) the next-step key or scroll wheel
+	  when nothing is to be posted. One auction a press. A verdict older than Cn.FRESH seconds is read again first.
+	  The units come back by mail; the deposit is lost (the auction house returns it only with a sale).
+]]
+
+local CB = _G.CraftingBuddy
+local R, G, UI = CB.Recipes, CB.Gate, CB.UI
+local Print, Money = CB.Print, CB.Money
+
+local Cn = { own = {}, readAt = {}, due = {}, sent = {} }
+CB.Cancel = Cn
+
+Cn.EVERY = 300    -- seconds between reads of one item's listings
+Cn.FRESH = 120    -- a verdict this young may be acted on
+Cn.LEFT = 3600    -- an auction with less time left than this is left to run out
+Cn.TIMEOUT = 6
+
+CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
+	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed cheaper than it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
+CB.AddOption({ key = "cancelAuto", kind = "check", label = "Auto cancel (the next-step key and the wheel cancel too)", default = false,
+	help = "Off to start with. Ticked: when there is nothing to post, the next-step key or scroll wheel cancels the next auction that is due, one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
+
+-- the items a recipe of yours makes
+local function Made()
+	local out = {}
+	R.Each(function(_, rec) if rec.out then out[rec.out] = true end end)
+	return out
+end
+
+CB.On("OWNED_AUCTIONS_UPDATED", function()
+	if CB.paused then return end
+	if not (CB.db and C_AuctionHouse and C_AuctionHouse.GetNumOwnedAuctions) then return end
+	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+	local made = Made()
+	local own = {}
+	for i = 1, C_AuctionHouse.GetNumOwnedAuctions() or 0 do
+		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
+		local id = a and a.itemKey and a.itemKey.itemID
+		local unit = a and a.buyoutAmount
+		if id and not CB.Secret(id) and made[id] and a.status ~= sold and unit and not CB.Secret(unit) then
+			own[#own + 1] = { auctionID = a.auctionID, id = id, unit = unit, qty = a.quantity or 1, key = a.itemKey,
+				secs = tonumber(a.timeLeftSeconds) }
+		end
+	end
+	Cn.own = own
+	-- (an auction no longer on the list: sold, cancelled or run out; nothing is due for it any more)
+	local live = {}
+	for _, a in ipairs(own) do live[a.auctionID] = true end
+	for aid in pairs(Cn.due) do if not live[aid] then Cn.due[aid] = nil end end
+	for aid in pairs(Cn.sent) do if not live[aid] then Cn.sent[aid] = nil end end
+	Cn.Redraw()
+end)
+
+-- the verdict on the auctions of one item, from the rows just read
+function Cn.Judge(id, rows, commodity)
+	local limit = tonumber(CB.S().cancelAhead) or 2
+	local now = time()
+	for _, a in ipairs(Cn.own) do
+		if a.id == id then
+			local ahead = 0
+			for _, r in ipairs(rows) do
+				local p = r.unitPrice or r.buyoutAmount
+				if p and not CB.Secret(p) and p < a.unit then
+					local theirs = (r.quantity or 1) - (commodity and (r.numOwnerItems or 0) or (r.containsOwnerItem and (r.quantity or 1) or 0))
+					ahead = ahead + math.max(0, theirs)
+				end
+			end
+			a.ahead, a.judged = ahead, now
+			if ahead > limit and (a.secs == nil or a.secs > Cn.LEFT) then
+				Cn.due[a.auctionID] = { a = a, ahead = ahead, at = now }
+			else
+				Cn.due[a.auctionID] = nil
+			end
+		end
+	end
+	Cn.Redraw()
+end
+
+-- read one item's listings (a request through the gate)
+local function IsCommodity(id) return CB.Order and CB.Order.IsCommodity and CB.Order.IsCommodity(id) end
+function Cn.Read(id, press)
+	local why = G.Busy({ press = press, buy = true })
+	if why then Cn.waiting = why return false end
+	Cn.waiting = nil
+	local commodity = IsCommodity(id)
+	local key = commodity and (CB.Reader and CB.Reader.Key(id)) or C_AuctionHouse.MakeItemKey(id)
+	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }
+	Cn.reading = { id = id, key = key, commodity = commodity, at = GetTime() }
+	if not G.Send(function() C_AuctionHouse.SendSearchQuery(key, sorts, false) end) then Cn.reading = nil return false end
+	return true
+end
+local function OnRows(itemID, isItemKey)
+	local rd = Cn.reading
+	if not rd then return end
+	if isItemKey then if not (type(itemID) == "table" and itemID.itemID == rd.id) then return end
+	elseif itemID ~= nil and itemID ~= rd.id then return end
+	if isItemKey == rd.commodity then return end
+	local rows = {}
+	if rd.commodity then
+		local n = C_AuctionHouse.GetNumCommoditySearchResults(rd.id) or 0
+		if n == 0 and itemID ~= nil then return end -- (UPDATED can come while the rows are still empty: wait for RECEIVED)
+		for i = 1, n do rows[#rows + 1] = C_AuctionHouse.GetCommoditySearchResultInfo(rd.id, i) end
+	else
+		for i = 1, C_AuctionHouse.GetNumItemSearchResults(rd.key) or 0 do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(rd.key, i) end
+	end
+	Cn.reading = nil
+	Cn.readAt[rd.id] = time()
+	Cn.Judge(rd.id, rows, rd.commodity)
+end
+CB.On("COMMODITY_SEARCH_RESULTS_RECEIVED", function() if CB.paused then return end OnRows(nil) end)
+CB.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) if CB.paused then return end OnRows(itemID) end)
+CB.On("ITEM_SEARCH_RESULTS_UPDATED", function(key) if CB.paused then return end OnRows(key, true) end)
+CB.On("AUCTION_HOUSE_CLOSED", function() if CB.paused then return end Cn.reading = nil end)
+
+-- the next item whose listings are older than `age` seconds
+function Cn.NextToRead(age)
+	local now = time()
+	for _, a in ipairs(Cn.own) do
+		if now - (Cn.readAt[a.id] or 0) > age then return a.id end
+	end
+end
+
+-- the next auction due, with a fresh verdict, not cancelled already
+function Cn.Next()
+	local best
+	for aid, d in pairs(Cn.due) do
+		if not Cn.sent[aid] and time() - d.at <= Cn.FRESH and (not best or d.ahead > best.ahead) then best = d end
+	end
+	return best
+end
+function Cn.Count()
+	local n = 0
+	for aid in pairs(Cn.due) do if not Cn.sent[aid] then n = n + 1 end end
+	return n
+end
+
+-- a press: one cancel (or, when what is due needs a fresh look, one read)
+function Cn.Press()
+	if not G.open then Print("open the auction house to cancel.") return false end
+	local d = Cn.Next()
+	if not d then
+		for aid, x in pairs(Cn.due) do
+			if not Cn.sent[aid] then
+				if Cn.reading then Print("still reading the listings; press again in a moment.") return false end
+				local sent = Cn.Read(x.a.id, true)
+				Print(sent and ("checking %s again before cancelling; press again in a moment."):format(CB.ItemLabel(x.a.id)) or ("waiting: %s."):format(G.Why(Cn.waiting)))
+				return false
+			end
+		end
+		Print("nothing to cancel: no auction of yours has more than %d ahead of it.", tonumber(CB.S().cancelAhead) or 2)
+		return false
+	end
+	local why = G.Busy({ press = true })
+	if why then Print("not now: %s. Press again in a moment.", G.Why(why)) return false end
+	local a = d.a
+	if C_AuctionHouse.CanCancelAuction and not C_AuctionHouse.CanCancelAuction(a.auctionID) then
+		Print("%s cannot be cancelled now (sold, run out or has a bid).", CB.ItemLabel(a.id))
+		Cn.due[a.auctionID] = nil
+		if CB.Stock then CB.Stock.wantOwned = true end
+		Cn.Redraw()
+		return false
+	end
+	Cn.sent[a.auctionID] = GetTime()
+	G.Send(function() C_AuctionHouse.CancelAuction(a.auctionID) end)
+	-- (the units come back by mail: counted as on their way, as a purchase is)
+	local ch = CB.Char()
+	ch.inMail = ch.inMail or {}
+	local m = ch.inMail[a.id] or { n = 0 }
+	m.n, m.t = (m.n or 0) + a.qty, time()
+	ch.inMail[a.id] = m
+	Print("cancelling %d %s at %s: %d of others' are cheaper. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
+	CB.After(1, function() if CB.Stock then CB.Stock.wantOwned = true end end)
+	Cn.Redraw()
+	return true
+end
+function CraftingBuddy_CancelPressed(keystate)
+	if keystate == "up" then return end
+	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+	Cn.Press()
+end
+BINDING_NAME_CRAFTINGBUDDY_CANCEL = "Crafting Buddy: cancel the next undercut auction"
+CB.Command("cancel", function() Cn.Press() end, "cancel - cancel the next auction of yours that others are ahead of")
+
+-- keep the verdicts fresh while the Selling window's rules are on, at the auction house
+CB.Every(1, function()
+	if CB.paused then return end
+	if not (G.open and CB.Post and CB.Post.On()) then return end
+	if Cn.reading then
+		if GetTime() - Cn.reading.at > Cn.TIMEOUT then Cn.reading = nil end
+		return
+	end
+	if CB.Post.pending or (CB.Order.WantsGate and CB.Order.WantsGate()) or CB.Order.reading then return end
+	local id = Cn.NextToRead(Cn.EVERY)
+	if id then Cn.Read(id) end
+end)
+
+-- the Selling window shows what is due (Post.lua draws the button)
+function Cn.Text()
+	local n = Cn.Count()
+	if n == 0 then return "" end
+	local d = Cn.Next()
+	local lead = d and ("%s (%d ahead)"):format(CB.ItemLabel(d.a.id), d.ahead) or "a fresh look first"
+	return ("|cffff8800%d auction(s) to cancel|r, next: %s."):format(n, lead)
+end
+Cn.Redraw = function() if CB.Post and CB.Post.Redraw then CB.Post.Redraw() end end

@@ -14,4 +14,7 @@
 	<Binding name="CRAFTINGBUDDY_STEP" category="ADDONS">
 		CraftingBuddy_StepPressed(keystate)
 	</Binding>
+	<Binding name="CRAFTINGBUDDY_CANCEL" category="ADDONS">
+		CraftingBuddy_CancelPressed(keystate)
+	</Binding>
 </Bindings>
