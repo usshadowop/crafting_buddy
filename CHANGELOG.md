@@ -4,9 +4,38 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.7.0
+## 0.8.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting Buddy posts what you crafted, never under your minimum profit; every window can be minimized.
+
+- The "Selling" button (main window, or `/cb post`) opens the Selling window: every item your recipes make that is
+  in your bags, with what it cost you (the ledger, first in, first out), the lowest listing, the price it would
+  post at (a copper under the lowest), your minimum, and whether it will post.
+- The Post button (or a key: Key Bindings > AddOns > Crafting Buddy, or `/cb postkey <key>`) makes one post per
+  press: all the units in your bags of the next item that may be posted (one piece of gear at a time). The window
+  reads each item's lowest price first (press again if it says it is reading).
+- Settings, under Selling:
+  - Minimum profit % (20 to start with): posts only when what you get after the house's cut is at least that much
+    over the cost.
+  - Minimum profit (gold): the same as a gold amount per item. With both set, both must be met.
+  - Post at anything above cost: ticked, posts whenever you get more than the cost after the cut.
+  - Liquidate: post at any price: ticked, posts everything at the lowest listing less "Liquidate: cut %" (10 to
+    start with), with no minimum and no cost needed. If the game warns that the price is very low, it confirms.
+  - Auction length: 2, 8 or 24 hours (24 to start with).
+- Items made or bought before Crafting Buddy have no cost in the ledger: they are not posted (except when
+  liquidating) until `/cb cost <item> <price>` sets one.
+- Every window has a "-" button next to the X: it folds the window to its title bar ("+" opens it again). Windows
+  are dragged anywhere on them, as before.
+
+Watch for: that the price posted is a copper under the lowest listing, and that nothing posts under your minimum.
+With nothing listed it posts at the usual price (or TSM's market value). Not tested in game. Saved settings: six
+new settings (Selling); nothing older changed.
+
+## 0.7.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/0e5de77ebccb17afeede427f2e5319c1a0e144ca.zip
 
 Read every is in seconds now, and a new Auto read tick box reads prices constantly.
 

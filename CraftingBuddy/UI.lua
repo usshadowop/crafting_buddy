@@ -70,7 +70,60 @@ function UI.Window(name, opts)
 		cog:SetScript("OnClick", function() if CB.Options then CB.Options.ToggleWindow() end end)
 		win.cog = cog
 	end
+	-- (0.8.0, Jon: every window can be dragged and minimized) the "-" button folds the window to its title bar
+	local mini = CreateFrame("Button", name .. "Minimize", win)
+	mini:SetSize(16, 16)
+	mini:SetPoint("RIGHT", win.cog or close, "LEFT", -4, 0)
+	mini:SetNormalFontObject("GameFontNormalLarge")
+	mini:SetText("-")
+	mini:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	UI.Tip(mini, function() return win.minimized and "Restore the window." or "Minimize: only the title bar stays. Drag the window by its title bar or anywhere on it." end)
+	mini:SetScript("OnClick", function() UI.Minimize(win, not win.minimized) end)
+	win.MinimizeButton = mini
 	return win
+end
+
+-- folds a window to its title bar (on) or back (off). The rows below are clipped away; what is anchored to the
+-- bottom of the window (buttons, the bottom line) is hidden while folded and shown again after.
+UI.TITLE_H = 30
+function UI.Minimize(win, on)
+	if (win.minimized and true or false) == (on and true or false) then return end
+	local keep = { [win.title] = true, [win.CloseButton] = true, [win.MinimizeButton] = true }
+	if win.cog then keep[win.cog] = true end
+	local function bottom(obj)
+		local ok, point = pcall(obj.GetPoint, obj, 1)
+		return ok and type(point) == "string" and point:find("BOTTOM") ~= nil
+	end
+	-- (keep the title bar where it is: anchor the top left corner before the height changes)
+	local okL, left = pcall(win.GetLeft, win)
+	local okT, top = pcall(win.GetTop, win)
+	if okL and okT and type(left) == "number" and type(top) == "number" then
+		win:ClearAllPoints()
+		win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+	end
+	if on then
+		win.fullHeight = win:GetHeight()
+		win.folded = {}
+		for _, list in ipairs({ { win:GetChildren() }, { win:GetRegions() } }) do
+			for _, obj in ipairs(list) do
+				if not keep[obj] and obj.IsShown and obj:IsShown() and bottom(obj) then
+					obj:Hide()
+					win.folded[#win.folded + 1] = obj
+				end
+			end
+		end
+		if win.SetClipsChildren then win:SetClipsChildren(true) end
+		win:SetHeight(UI.TITLE_H)
+		win.minimized = true
+		win.MinimizeButton:SetText("+")
+	else
+		win:SetHeight(win.fullHeight or win:GetHeight())
+		if win.SetClipsChildren then win:SetClipsChildren(false) end
+		for _, obj in ipairs(win.folded or {}) do obj:Show() end
+		win.folded = nil
+		win.minimized = false
+		win.MinimizeButton:SetText("-")
+	end
 end
 
 function UI.Text(parent, template, point, x, y, text)

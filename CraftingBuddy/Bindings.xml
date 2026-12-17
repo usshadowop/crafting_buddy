@@ -8,4 +8,7 @@
 	<Binding name="CRAFTINGBUDDY_TOGGLE" category="ADDONS">
 		CraftingBuddy_TogglePressed(keystate)
 	</Binding>
+	<Binding name="CRAFTINGBUDDY_POST" category="ADDONS">
+		CraftingBuddy_PostPressed(keystate)
+	</Binding>
 </Bindings>

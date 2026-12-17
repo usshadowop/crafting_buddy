@@ -9,7 +9,7 @@ a comment that says what it does in more detail.
 |---|---|
 | `Core.lua` | The one global table `CraftingBuddy`, saved data and defaults (`CB.InitDB`, `CB.Char`), events with many listeners (`CB.On`, `CB.Fire` for the addon's own `CB_*` events), timers (`CB.After`, `CB.Every`), chat, money, TSM, the options list every file adds to (`CB.AddOption`), the slash command (`/cb`, words added with `CB.Command`). |
 | `House.lua` | Which auction house (faction 5% / neutral 15%) from the zone; `CB.House.Net`, `.Cut`, `.PriceHouse`. |
-| `UI.lua` | Window frame with X and cog, tooltips, tick boxes, edit boxes, "?" icons, a throttled redraw. |
+| `UI.lua` | Window frame with X, cog and minimize (`UI.Minimize`: folds to the title bar), tooltips, tick boxes, edit boxes, "?" icons, a throttled redraw. |
 | `Bank.lua` | The bank as last read, per character and the account bank (`CB.Bank.Count`). |
 | `Recipes.lua` | Reading the open profession (`R.Read`, `R.RecipeFrom`, stations), the game's profession list (`R.SyncProfs`, `R.Unread`), lookups (`R.Each`, `R.Get`, `R.Find`, `R.Makers`, `R.IsCraftedGood`, `R.Craftable`), hidden recipes, the queue (`R.Pick`, `R.Crafts`, `R.Left`, `R.Made`), the one-time copy from Item Sniper, `/cb check`. |
 | `Prices.lua` | The price ladder (`P.AhPrice`, `P.VendorPrice`, `P.UnitPrice`, `P.UnitCost`, `P.MakeCost`), `P.Profit`, `P.SaleRate`, `P.Have` (bags + bank + in the mail), `P.Need` (what the queue needs, with the make-first plan), `P.Cost`, `P.ReadAt`, vendor prices from the merchant window. |
@@ -22,6 +22,7 @@ a comment that says what it does in more detail.
 | `Crafter.lua` | The crafting window: what to make (`C.Build`: the make-first plan, then the queue), the next craft (`C.Next`), a press (`C.Press` from the Craft button, the `CRAFTINGBUDDY_CRAFT` binding or the scroll wheel's override binding) calls `C_TradeSkillUI.CraftRecipe`; every craft of a known recipe (`UNIT_SPELLCAST_SUCCEEDED`) goes through `C.Crafted`: `Recipes.Made`, reagents out of the ledger, a lot of the output in. |
 | `Sales.lua` | Recording: sales from seller invoices when their gold is taken (hooks on `TakeInboxMoney` / `AutoLootMailItem`, counted on `PLAYER_MONEY`), posts by anyone (hooks on `PostCommodity` / `PostItem` / the confirms, counted on `AUCTION_HOUSE_AUCTION_CREATED`), returned auctions when taken, crafts (`CB_CRAFTED`); `S.Record`, `S.Profit`, `S.Reprice`, `S.PostedUnits`. |
 | `Stats.lua` | The Sales and profit window (`St.Rows`, ranges, sort, export) and `St.MyRate` for the main window's My rate column. |
+| `Post.lua` | The Selling window: crafted goods in the bags (`Po.Build`: cost from the ledger, lowest read fresh, the floor over cost after the cut, above-cost and liquidation rules), one post per press (`Po.Press` from the Post button or the `CRAFTINGBUDDY_POST` binding: `PostCommodity` / `PostItem` through the gate). |
 | `Minimap.lua` | The minimap button (left-click the main window, right-click settings, drag to move) and its option; `/cb minimap`. |
 | `Bindings.xml` | Key bindings (Key Bindings > AddOns > Crafting Buddy). The game loads it by its name; it is not listed in the `.toc`. |
 | `Options.lua` | Loaded last: builds the settings window (the cog) and the Options > AddOns canvas page from `CB.OPTIONS`, so both match. |

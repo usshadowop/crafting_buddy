@@ -1,0 +1,349 @@
+--[[
+	Crafting Buddy  -  posting crafted goods (Jon, 2026-12-17): a Post button and key, one post per press, with a
+	minimum over what the goods cost.
+
+	* The lines: every output of this character's recipes that is in the bags. Each line's cost is the ledger's
+	  first-in-first-out cost of the units (Ledger.GetCost).
+	* The price: one copper under the lowest listing, read fresh (a reading under a minute old; else the Selling
+	  window reads that one item through the gate first, like the shopping order). Nothing listed: the usual price
+	  (History.Usual), else TSM's DBMarket.
+	* The floor, on what you get after the house's cut (5% / 15%): at least the cost plus "Minimum profit %" and at
+	  least the cost plus "Minimum profit (gold)" (each left out when 0 or empty). "Post at anything above cost"
+	  replaces both with: more than the cost. A line under its floor is not posted (it says so). A line with no cost
+	  in the ledger is not posted either, unless liquidating (/cb cost sets one).
+	* Liquidate: posts at any price, the lowest listing less "Liquidate: cut %" (nothing listed: the usual price less
+	  it). No floor. If the game asks to confirm a low price, liquidation confirms; otherwise the post is dropped.
+	* A press (the Post button or the key under Key Bindings > AddOns): one PostCommodity of all the units in the
+	  bags (or one PostItem of one piece of gear) of the first line that may be posted, through the gate, inside the
+	  press [restricted, doc]. Nothing is read inside a press except to start a read ("press again").
+]]
+
+local CB = _G.CraftingBuddy
+local P, R, L, G, UI, Hs = CB.Prices, CB.Recipes, CB.Ledger, CB.Gate, CB.UI, CB.House
+local Print, Money = CB.Print, CB.Money
+
+local Po = { lines = {}, readAt = {} }
+CB.Post = Po
+
+Po.FRESH = 60      -- a reading this young is good for a price
+Po.TIMEOUT = 6
+
+CB.AddOption({ header = "Selling" })
+CB.AddOption({ key = "postMinPct", kind = "number", label = "Minimum profit %", default = 20, min = 0, max = 1000, width = 50,
+	help = "Posts an item only when what you get after the house's cut is at least this much over what it cost you (its materials, first in, first out). 20: at least 20% over the cost. 0: no minimum by percent." })
+CB.AddOption({ key = "postMinGold", kind = "money", label = "Minimum profit (gold)", default = nil, width = 80,
+	help = "Posts an item only when what you get after the cut is at least this much over its cost, per item (such as 1g50s). Empty: no minimum in gold. With both set, both must be met." })
+CB.AddOption({ key = "postAboveCost", kind = "check", label = "Post at anything above cost", default = false,
+	help = "Ticked: posts whenever what you get after the cut is more than the item cost you, whatever the minimum profit says." })
+CB.AddOption({ key = "postLiquidate", kind = "check", label = "Liquidate: post at any price", default = false,
+	help = "Ticked: posts everything at any price, the lowest listing less the cut below, to sell fast. No minimum, no cost needed. Untick it when you are done." })
+CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 10, min = 0, max = 90, width = 50,
+	help = "While liquidating: how far under the lowest listing to post, in percent. 10: 10% under it." })
+CB.AddOption({ key = "postHours", kind = "number", label = "Auction length (hours: 2, 8 or 24)", default = 24, min = 2, max = 24, width = 40,
+	help = "How long each auction runs: 2, 8 or 24 hours (other numbers take the nearest). The deposit is larger for longer auctions." })
+
+-- the duration index the game wants: 1, 2, 3 = 2, 8, 24 hours
+function Po.Duration()
+	local h = tonumber(CB.S().postHours) or 24
+	if h <= 5 then return 1 elseif h <= 16 then return 2 end
+	return 3
+end
+
+-- the lowest price after a fresh read: price, fresh (true when read within FRESH), listed (false: nothing listed)
+function Po.Lowest(id)
+	local r = P.Reading(id)
+	local at = Po.readAt[id]
+	local now = time()
+	if r and r.low and now - (r.t or 0) <= Po.FRESH then return r.low, true, true end
+	if at and now - at <= Po.FRESH then
+		-- (read, and no row came back: nothing listed, or the reading says so)
+		return nil, true, false
+	end
+	return r and r.low, false, nil
+end
+
+-- the price with nothing to undercut: the usual lowest of the last days, else TSM's market value
+local function Fallback(id)
+	return (CB.History and CB.History.Usual(id)) or CB.TSM("DBMarket", id)
+end
+
+-- the price at which net after the cut reaches `net`
+local function Gross(net) return math.ceil(net / (1 - Hs.Cut() / 100)) end
+
+-- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity }
+function Po.Build()
+	local lines, seen = {}, {}
+	if not CB.db then Po.lines = lines return lines end
+	local s = CB.S()
+	R.Each(function(_, rec)
+		local id = rec.out
+		if not id or seen[id] then return end
+		seen[id] = true
+		local n = CB.InBags(id)
+		if n <= 0 then return end
+		local l = { id = id, n = n, cost = L.GetCost(id), commodity = CB.Order.IsCommodity(id) }
+		l.low, l.fresh, l.listed = Po.Lowest(id)
+		local base = l.low and (l.low - 1) or nil
+		if l.fresh and l.listed == false then base = Fallback(id) end
+		if s.postLiquidate then
+			local ref = l.low or Fallback(id)
+			l.price = ref and math.max(1, math.floor(ref * (1 - (tonumber(s.postLiqPct) or 10) / 100))) or nil
+		else
+			l.price = base and math.max(1, base) or nil
+			if l.cost then
+				if s.postAboveCost then
+					l.floor = Gross(l.cost + 1)
+				else
+					local a = Gross(l.cost * (1 + (tonumber(s.postMinPct) or 0) / 100))
+					local b = Gross(l.cost + (tonumber(s.postMinGold) or 0))
+					l.floor = math.max(a, b)
+				end
+			end
+		end
+		if not l.fresh then l.status = "read"
+		elseif not l.price then l.status = "noprice"
+		elseif s.postLiquidate then l.status = "post"
+		elseif not l.cost then l.status = "nocost"
+		elseif l.price < l.floor then l.status = "low"
+		else l.status = "post" end
+		lines[#lines + 1] = l
+	end)
+	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
+	Po.lines = lines
+	return lines
+end
+
+function Po.Next()
+	for _, l in ipairs(Po.Build()) do if l.status == "post" then return l end end
+end
+function Po.NextToRead()
+	for _, l in ipairs(Po.lines) do if l.status == "read" then return l end end
+end
+
+-- read one item's lowest listing (a request through the gate)
+function Po.Read(l, press)
+	local why = G.Busy({ press = press })
+	if why then Po.waiting = why return false end
+	Po.waiting = nil
+	local key = CB.Reader.Key(l.id)
+	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }
+	Po.pending = { id = l.id, at = GetTime() }
+	if not G.Send(function() C_AuctionHouse.SearchForItemKeys({ key }, sorts) end) then Po.pending = nil return false end
+	return true
+end
+local function OnBrowse()
+	local p = Po.pending
+	if not p then return end
+	if C_AuctionHouse.HasFullBrowseResults and not C_AuctionHouse.HasFullBrowseResults() then return end
+	Po.pending = nil
+	Po.readAt[p.id] = time()
+	Po.Redraw()
+end
+CB.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", OnBrowse)
+
+-- the location of a stack of the item in the bags
+local function Where(id)
+	for bag = 0, 4 do
+		for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+			if C_Container.GetContainerItemID(bag, slot) == id then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
+		end
+	end
+end
+
+-- a press: one post
+function Po.Press()
+	if not G.open then Print("open the auction house to post.") return false end
+	if Po.inflight and GetTime() - Po.inflight.at < Po.TIMEOUT then Print("a post is still on its way.") return false end
+	local l = Po.Next()
+	if not l then
+		local r = Po.NextToRead()
+		if r then
+			local sent = Po.Read(r, true)
+			Print(sent and ("reading the price of %s; press again in a moment."):format(CB.ItemLabel(r.id)) or ("waiting: %s."):format(G.REASON[Po.waiting] or "busy"))
+		else
+			Print("nothing to post now (see the Selling window).")
+		end
+		return false
+	end
+	local why = G.Busy({ press = true })
+	if why then Print("not now: %s. Press again in a moment.", G.REASON[why] or why) return false end
+	local loc = Where(l.id)
+	if not loc then Print("%s is not in the bags.", CB.ItemLabel(l.id)) return false end
+	local dur = Po.Duration()
+	local liq = CB.S().postLiquidate
+	local qty = l.commodity and l.n or 1
+	Po.inflight = { id = l.id, n = qty, price = l.price, at = GetTime() }
+	G.hold = GetTime() + 2
+	local warn
+	G.Send(function()
+		if l.commodity then warn = C_AuctionHouse.PostCommodity(loc, dur, qty, l.price)
+		else warn = C_AuctionHouse.PostItem(loc, dur, 1, nil, l.price) end
+	end)
+	if warn then
+		if liq then
+			G.Send(function()
+				if l.commodity then C_AuctionHouse.ConfirmPostCommodity(loc, dur, qty, l.price) else C_AuctionHouse.ConfirmPostItem(loc, dur, 1, nil, l.price) end
+			end)
+		else
+			Po.inflight, G.hold = nil, nil
+			Print("the game warns that %s is far under the usual price: not posted.", Money(l.price))
+			return false
+		end
+	end
+	Print("posting %d %s at %s%s.", qty, CB.ItemLabel(l.id), Money(l.price), qty > 1 and " each" or "")
+	Po.Redraw()
+	return true
+end
+function CraftingBuddy_PostPressed(keystate)
+	if keystate == "up" then return end
+	Po.Press()
+end
+BINDING_NAME_CRAFTINGBUDDY_POST = "Crafting Buddy: post the next crafted item"
+
+CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
+	if not Po.inflight then return end
+	Po.inflight, G.hold = nil, nil
+	Po.Redraw()
+end)
+CB.On("AUCTION_HOUSE_POST_ERROR", function()
+	if not Po.inflight then return end
+	Print("the post of %s failed.", CB.ItemLabel(Po.inflight.id))
+	Po.inflight, G.hold = nil, nil
+	Po.Redraw()
+end)
+CB.On("AUCTION_HOUSE_CLOSED", function() Po.pending, Po.inflight = nil, nil end)
+
+-- keep the shown lines' prices fresh while the window is open at the auction house
+CB.Every(0.5, function()
+	if not (Po.frame and Po.frame:IsShown() and G.open) then return end
+	if Po.pending then
+		if GetTime() - Po.pending.at > Po.TIMEOUT then Po.pending = nil end
+		return
+	end
+	if CB.Order.WantsGate() then return end
+	Po.Build()
+	local l = Po.NextToRead()
+	if l then Po.Read(l) end
+end)
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+
+local PW, ROWS, ROW_H, ROWS_Y = 720, 14, 18, -92
+local win = UI.Window("CraftingBuddyPost", { title = "Selling: post what you crafted", width = PW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 200, y = -60 })
+win:EnableMouseWheel(true)
+Po.frame = win
+local pui = { rows = {}, offset = 0 }
+Po.ui = pui
+
+Po.STATUS_TEXT = { post = "|cff00ff00post|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
+	noprice = "|cffff8800no price|r", read = "|cff888888reading the price|r" }
+
+do
+	local b = UI.Button(win, "CraftingBuddyPostButton", "Post", 120, function() Po.Press() end)
+	b:SetPoint("TOPLEFT", 12, -30)
+	b:SetHeight(30)
+	UI.Tip(b, function()
+		local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
+		return "Posts the next line marked post: one post per press. "
+			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy, or /cb postkey <key>.")
+	end)
+	pui.post = b
+	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
+	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
+	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
+		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" }, { "", 605, 110 } }
+	Po.COLS = heads
+	for _, h in ipairs(heads) do
+		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
+		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+	end
+end
+
+local function Row(i)
+	if pui.rows[i] then return pui.rows[i] end
+	local row = CreateFrame("Button", "CraftingBuddyPostRow" .. i, win)
+	row:SetSize(PW - 24, ROW_H)
+	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.cells = {}
+	for k, h in ipairs(Po.COLS) do
+		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("LEFT", h[2], 0)
+		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+		row.cells[k] = fs
+	end
+	row:SetScript("OnEnter", function(self)
+		local l = self.line
+		if not l then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(CB.ItemLabel(l.id))
+		if l.cost then GameTooltip:AddLine(("Cost %s each (first in, first out)."):format(Money(l.cost)), 1, 1, 1, true) end
+		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
+		if l.floor then GameTooltip:AddLine(("Your minimum: %s (after the cut: the cost %s)."):format(Money(l.floor),
+			CB.S().postAboveCost and "plus a copper" or ("plus " .. (tonumber(CB.S().postMinPct) or 0) .. "%" .. ((tonumber(CB.S().postMinGold) or 0) > 0 and (" and plus " .. Money(CB.S().postMinGold)) or ""))), 0.8, 0.8, 0.8, true) end
+		if CB.S().postLiquidate then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	pui.rows[i] = row
+	return row
+end
+
+local function m(v) return v and Money(v) or "|cff888888-|r" end
+
+function Po.Draw()
+	if not (CB.db and win:IsShown()) then return end
+	local lines = Po.Build()
+	pui.offset = math.max(0, math.min(pui.offset, #lines - ROWS))
+	for i = 1, ROWS do
+		local l = lines[pui.offset + i]
+		local row = pui.rows[i] or (l and Row(i))
+		if l then
+			row.line = l
+			local c = row.cells
+			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.n)); c[3]:SetText(m(l.cost))
+			c[4]:SetText(l.listed == false and "|cff888888none listed|r" or m(l.low)); c[5]:SetText(m(l.price)); c[6]:SetText(m(l.floor))
+			c[7]:SetText(Po.STATUS_TEXT[l.status] or l.status)
+			row:Show()
+		elseif row then
+			row.line = nil
+			row:Hide()
+		end
+	end
+	local nx = Po.Next()
+	if #lines == 0 then pui.next:SetText("Nothing crafted in the bags.")
+	elseif Po.inflight then pui.next:SetText(("|cffffd100Posting|r %s..."):format(CB.ItemLabel(Po.inflight.id)))
+	elseif nx then pui.next:SetText(("Next: |cffffffff%d %s|r at %s"):format(nx.commodity and nx.n or 1, CB.ItemLabel(nx.id), Money(nx.price)))
+	elseif not G.open then pui.next:SetText("Open the auction house to post.")
+	else pui.next:SetText("Nothing may be posted now: see each line.") end
+	local s = CB.S()
+	local rule = s.postLiquidate and ("|cffff8800Liquidating:|r %d%% under the lowest, no minimum."):format(tonumber(s.postLiqPct) or 10)
+		or s.postAboveCost and "Posts at anything above cost."
+		or ("Minimum: %d%% over cost%s, after the cut."):format(tonumber(s.postMinPct) or 0, (tonumber(s.postMinGold) or 0) > 0 and (" and " .. Money(s.postMinGold) .. " over") or "")
+	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
+	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
+	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)
+end
+Po.Redraw = UI.Throttled(function() Po.Draw() end, 0.15)
+CB.On("CB_PRICES", function() Po.Redraw() end)
+CB.On("CB_OPTIONS", function() Po.Redraw() end)
+CB.On("CB_LEDGER", function() Po.Redraw() end)
+CB.On("BAG_UPDATE_DELAYED", function() Po.Redraw() end)
+CB.On("AUCTION_HOUSE_CLOSED", function() Po.Redraw() end)
+win:SetScript("OnShow", function() Po.Draw() end)
+win:SetScript("OnMouseWheel", function(_, delta) pui.offset = math.max(0, pui.offset - delta * 3); Po.Draw() end)
+
+function Po.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
+CB.Window.AddButton("CraftingBuddySellingButton", "Selling", 80, function() Po.Toggle() end, "Post what you crafted: one post per press, never under your minimum profit (options, Selling).")
+CB.Command("post", function() Po.Toggle() end, "post - the Selling window")
+CB.Command("postkey", function(rest)
+	local key = CB.Trim(rest):upper()
+	if key == "" then Print("/cb postkey <key>: binds the Post key (e.g. /cb postkey F11).") return end
+	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return end
+	SetBinding(key, "CRAFTINGBUDDY_POST")
+	if SaveBindings then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1) end
+	Print("%s posts the next crafted item.", key)
+end, "postkey <key> - the key that posts the next crafted item")

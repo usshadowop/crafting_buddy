@@ -1,0 +1,94 @@
+-- Post.lua: the Selling window, the floor over cost, above cost, liquidation; minimizing windows (UI.lua).
+local T = ...
+local W, check, lastChat = T.W, T.check, T.lastChat
+local CB = CraftingBuddy
+local Po, L, O = CB.Post, CB.Ledger, CB.Options
+local ah = W.ah
+local BOLT = 4339
+
+local function line(id) for _, l in ipairs(Po.Build()) do if l.id == id then return l end end end
+local function posts() return ah.posts and #ah.posts or 0 end
+
+_G.ItemSniper = nil
+CB.Recipes.ClearQueue()
+W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+	[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { 4338, 5 } }) } })
+W.closeTrade()
+W.setBag(BOLT, 10)
+CB.db.ledger.lots[BOLT] = nil
+L.Add(BOLT, 10, 5000, "craft")
+W.fire("AUCTION_HOUSE_SHOW")
+W.run(2)
+
+print("== the Selling window reads the price, then a press posts at a copper under the lowest")
+do
+	ah.listings[BOLT] = { { unitPrice = 7000, quantity = 20 } }
+	CB.prices.faction.now[BOLT] = nil
+	Po.readAt[BOLT] = nil
+	CB.Gate.lastOther = -100
+	Po.frame:Show()
+	W.run(4)
+	local l = line(BOLT)
+	check(l and l.fresh and l.low == 7000 and l.price == 6999, "read: lowest 70s, posts at 69s99c")
+	check(l.cost == 5000 and l.floor == math.ceil(6000 / 0.95) and l.status == "post", "floor: 20% over 50s after the 5% cut; post")
+	local n = posts()
+	W.press(function() CraftingBuddy_PostPressed("down") end)
+	W.run(1)
+	check(posts() == n + 1 and ah.posts[#ah.posts].quantity == 10 and ah.posts[#ah.posts].unitPrice == 6999, "one press: one post of all 10 at 69s99c")
+	check(lastChat("posting 10 Bolt of Mageweave") ~= nil, "chat says so")
+	check(#W.violations == 0, "the post ran inside the press")
+end
+
+print("== under the minimum: not posted; above cost posts; a gold minimum")
+do
+	W.setBag(BOLT, 10)
+	ah.listings[BOLT] = { { unitPrice = 6000, quantity = 20 } }
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 20, t = time() }
+	local l = line(BOLT)
+	check(l.price == 5999 and l.status == "low", "59s99c after the cut is under 20% over cost: not posted")
+	local n = posts()
+	W.chat = {}
+	W.press(function() CraftingBuddy_PostPressed("down") end)
+	check(posts() == n, "a press posts nothing")
+	O.Set("postAboveCost", true)
+	l = line(BOLT)
+	check(l.status == "post" and l.floor == math.ceil(5001 / 0.95), "Post at anything above cost: posts")
+	O.Set("postAboveCost", false)
+	O.Set("postMinPct", 0)
+	O.Set("postMinGold", 1000)
+	l = line(BOLT)
+	check(l.floor == math.ceil(6000 / 0.95) and l.status == "low", "a 10s minimum in gold: the same floor, not posted")
+	O.Set("postMinGold", nil); O.Set("postMinPct", 20)
+end
+
+print("== liquidation: any price, a cut under the lowest, confirming the game's warning")
+do
+	O.Set("postLiquidate", true)
+	O.Set("postLiqPct", 10)
+	local l = line(BOLT)
+	check(l.price == 5400 and l.status == "post", "10% under 60s: 54s, posted whatever the cost")
+	CB.db.ledger.lots[BOLT] = nil
+	check(line(BOLT).status == "post", "no cost needed")
+	ah.postWarnBelow = 6000
+	local n = posts()
+	W.run(3)
+	W.press(function() CraftingBuddy_PostPressed("down") end)
+	W.run(1)
+	check(posts() == n + 1 and ah.posts[#ah.posts].confirmed, "the game's low-price warning is confirmed while liquidating")
+	O.Set("postLiquidate", false)
+	ah.postWarnBelow = nil
+	check(line(BOLT).status == "nocost", "not liquidating, no cost: not posted (/cb cost)")
+end
+
+print("== every window can be minimized to its title bar and back")
+do
+	local win = CraftingBuddyPost
+	local h = win:GetHeight()
+	check(win.MinimizeButton ~= nil and CraftingBuddyFrame.MinimizeButton ~= nil and CraftingBuddySettings.MinimizeButton ~= nil, "each window has a minimize button")
+	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
+	check(win.minimized and win:GetHeight() == CB.UI.TITLE_H, "minimized: the title bar only")
+	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
+	check(not win.minimized and win:GetHeight() == h, "restored")
+	win:Hide()
+	W.fire("AUCTION_HOUSE_CLOSED")
+end
