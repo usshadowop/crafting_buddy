@@ -58,6 +58,11 @@ do
 	check(names() == "", "Min rate 0.5: nothing (the shirt sells at 0.40)")
 	R.Pick(2963, true); Win.Refresh(); W.run(1)
 	check(names() == "#Tailoring,Bolt of Linen Cloth", "a ticked recipe always stays")
+	check(ui.list[2].outside, "but it is marked as outside the filters")
+	check(ui.rows[2].cells.name:GetText():find("|cffff8800", 1, true) ~= nil, "in orange")
+	CB.S().minRate = nil; Win.Refresh(); W.run(1)
+	check(not ui.list[2].outside, "inside the filters it is not marked")
+	CB.S().minRate = 0.5
 	R.ClearQueue(); CB.S().minRate = nil
 	W.setBag(2589, 2); Win.Refresh(); W.run(1)
 	CB.S().canMake = true; Win.Refresh(); W.run(1)
@@ -89,4 +94,25 @@ do
 	check(not CB.Options.window:IsShown(), "and closes it")
 	W.escape()
 	check(not Win.IsShown(), "Escape closes the main window")
+end
+
+print("== saved settings from an older build are mended on load")
+do
+	local s = CB.S()
+	local keep = {}
+	for k, v in pairs(s) do keep[k] = v end
+	s.minProfit = "10s"; s.minRate = "abc"; s.maxCost = -5
+	s.readSecs = "30"; s.autoStock = 0; s.sellOn = "yes"; s.postMinGold = "2g"; s.buyEq = 7
+	local fixed = CB.CheckSettings(s)
+	check(s.minProfit == 1000, "Min profit saved as text \"10s\" becomes 1000 copper: " .. tostring(s.minProfit))
+	check(s.minRate == nil and s.maxCost == nil, "a filter that is not a number is cleared")
+	check(s.readSecs == 30, "a number saved as text becomes a number")
+	check(s.autoStock == 1, "a number below its minimum is raised to it")
+	check(s.sellOn == false, "a tick box that is not true or false goes back to its default (off)")
+	check(s.postMinGold == 20000, "gold saved as text is read")
+	check(s.buyEq == CB.DEFAULTS.buyEq, "a formula that is not text goes back to the default")
+	check(#fixed >= 8, "it says what it mended: " .. #fixed)
+	check(#CB.CheckSettings(s) == 0, "a second check finds nothing")
+	for k in pairs(s) do s[k] = nil end
+	for k, v in pairs(keep) do s[k] = v end
 end

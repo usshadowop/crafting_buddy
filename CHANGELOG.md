@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.0
+## 0.12.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Ticked recipes outside your filters are marked, and saved settings are checked when the addon loads.
+
+- A ticked recipe always stays in the main window (it is on the queue), even when it does not pass Min profit,
+  Min rate, Max cost or the other filters. That is why a losing recipe still showed under "Min profit 10s". Now
+  such a recipe has a "!" and an orange name, and its tooltip says it is outside your filters. Untick it to drop it
+  from the queue and the list.
+- When the addon loads it checks every saved setting: a number saved as text is read as a number, a value below
+  or above its limits is brought inside them, and anything that cannot be read goes back to its default. Your
+  "10s" was saved correctly; this is a guard for the future.
+
+Watch for: orange "!" recipes in the main window; untick the ones you do not want.
+Not tested in game. Saved settings: no new ones; bad values are mended.
+
+## 0.12.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/e391def1c769b6b3af80e1ac1ff7456a519030d9.zip
 
 Vendor mats are bought by themselves when you open a vendor.
 

@@ -363,6 +363,7 @@ function W.RowTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	local link = rec.out and select(2, CB.ItemName(rec.out))
 	if link and link:find("|H", 1, true) then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(rec.name or "?") end
+	if d.outside then GameTooltip:AddLine("Ticked, but outside your filters (Min profit, Min rate, Max cost, ...): it stays listed because it is on the queue. Untick it to drop it.", 1, 0.55, 0.1, true) end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(("%s (%s). Makes %d."):format(rec.name or "?", d.prof, rec.make or 1), 1, 1, 1, true)
 	GameTooltip:AddLine("Reagents per craft: " .. (ReagentText(rec, true) ~= "" and ReagentText(rec, true) or "none"), 0.9, 0.9, 0.9, true)
@@ -464,8 +465,16 @@ local function Sorter(key, desc)
 end
 
 -- does a recipe pass the filters? A ticked recipe always does.
+-- does a recipe pass the filters? A ticked recipe is always listed, so the queue stays in sight, but when it would
+-- not pass it is marked (d.outside): seen in game, a ticked recipe losing money looked as if Min profit was ignored
 function W.Passes(d)
-	if d.picked then return true end
+	if d.picked then
+		d.outside = not W.Filters(d)
+		return true
+	end
+	return W.Filters(d)
+end
+function W.Filters(d)
 	local s = S()
 	local rec = d.rec
 	if s.station then
@@ -546,7 +555,8 @@ local function DrawRecipe(row, d)
 	local can = R.Craftable(rec)
 	local name = rec.name or "?"
 	if can and can > 0 then name = name .. (" [%d]"):format(can) end
-	if d.hidden then name = "|cff888888" .. name .. " (hidden)|r"
+	if d.outside then name = "|cffff8800" .. name .. "|r"
+	elseif d.hidden then name = "|cff888888" .. name .. " (hidden)|r"
 	elseif diff then name = "|cff" .. diff.hex .. name .. "|r" end
 	if diff and diff.atlas then
 		local ok = row.skill.SetAtlas and pcall(row.skill.SetAtlas, row.skill, diff.atlas, true)
@@ -558,7 +568,7 @@ local function DrawRecipe(row, d)
 		row.skill:Hide()
 	end
 	local c = row.cells
-	c.name:SetText(name .. ((outName and outName ~= rec.name) and (" |cff888888(" .. outName .. ")|r") or "") .. ((rec.make or 1) > 1 and (" |cff888888x" .. rec.make .. "|r") or ""))
+	c.name:SetText((d.outside and "|cffff8800! |r" or "") .. name .. ((outName and outName ~= rec.name) and (" |cff888888(" .. outName .. ")|r") or "") .. ((rec.make or 1) > 1 and (" |cff888888x" .. rec.make .. "|r") or ""))
 	c.reagents:SetText(ReagentText(rec))
 	c.station:SetText(rec.station and (rec.stationSrc == "table" and ("|cff999999" .. rec.station .. "|r") or rec.station) or "")
 	local p = d.p

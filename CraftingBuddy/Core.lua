@@ -55,9 +55,48 @@ function CB.InitDB()
 	Table(db, "collapsed")  -- [profession] = true: folded away in the main window
 	Table(db, "vendorBuy")  -- [itemID] = { unit, t, limited }: what a vendor charged, as seen
 	db.settingsVersion = db.settingsVersion or 1
+	CB.CheckSettings(s)
 	CB.db = db
 	CB.prices = CraftingBuddyPricesDB
 	return db
+end
+
+-- every saved setting is checked on load against what this build expects, so a value saved by an older build (a
+-- string where a number is wanted, minutes where seconds are, out of range) is mended or put back to its default
+-- instead of quietly doing the wrong thing. Returns the keys it mended (tests use it).
+local FILTER_NUM = { minRate = true, minProfit = true, maxCost = true }
+function CB.CheckSettings(s)
+	local fixed = {}
+	local function reset(k, v) s[k] = v; fixed[#fixed + 1] = k end
+	for _, o in ipairs(CB.OPTIONS) do
+		local k, v = o.key, o.key and s[o.key]
+		if k and v ~= nil then
+			if o.kind == "check" then
+				if type(v) ~= "boolean" then reset(k, CB.DEFAULTS[k]) end
+			elseif o.kind == "number" or o.kind == "money" then
+				local n = tonumber(v)
+				if o.kind == "money" and not n and type(v) == "string" and CB.ParseMoney then n = CB.ParseMoney(v) end
+				if not n or n ~= n then reset(k, CB.DEFAULTS[k])
+				else
+					if o.min and n < o.min then n = o.min end
+					if o.max and n > o.max then n = o.max end
+					if n ~= v then reset(k, n) end
+				end
+			elseif o.kind == "text" then
+				if type(v) ~= "string" then reset(k, CB.DEFAULTS[k]) end
+			end
+		end
+	end
+	-- the main window's filter boxes: a number or nothing
+	for k in pairs(FILTER_NUM) do
+		local v = s[k]
+		if v ~= nil then
+			local n = tonumber(v)
+			if not n and type(v) == "string" and CB.ParseMoney then n = CB.ParseMoney(v) end
+			if not n or n ~= n or n <= 0 then reset(k, nil) elseif n ~= v then reset(k, n) end
+		end
+	end
+	return fixed
 end
 
 function CB.S() return CB.db and CB.db.settings or CB.DEFAULTS end
