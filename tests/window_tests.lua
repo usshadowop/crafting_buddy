@@ -1,0 +1,92 @@
+-- Window.lua: the list, folds, filters, sorting, the cog.
+local T = ...
+local W, check, lastChat = T.W, T.check, T.lastChat
+local CB = CraftingBuddy
+local Win, R = CB.Window, CB.Recipes
+local ui = Win.ui
+
+local function names()
+	local out = {}
+	for _, d in ipairs(ui.list) do out[#out + 1] = d.head and ("#" .. d.head) or d.rec.name end
+	return table.concat(out, ",")
+end
+
+print("== the main window lists the recipes by profession")
+do
+	W.slash("")
+	check(Win.IsShown(), "/cb opens the main window")
+	W.run(1)
+	check(names() == "#Tailoring,Bolt of Linen Cloth,Brown Linen Shirt", "a heading, then its recipes by name: " .. names())
+	local row = ui.rows[3]
+	check(row.cells.name:GetText():find("Brown Linen Shirt", 1, true) ~= nil, "the shirt's row")
+	check(row.cells.profit:GetText():find("|cff00ff00", 1, true) ~= nil, "its profit in green")
+	check(row.cells.rate:GetText() == "0.40", "TSM's sale rate")
+	W.click(ui.rows[1])
+	W.run(1)
+	check(names() == "#Tailoring", "a click on the heading folds it")
+	W.click(ui.rows[1])
+	W.run(1)
+	W.click(ui.rows[3])
+	check(R.Queued(3915) ~= nil, "a click on a recipe ticks it")
+	W.run(1)
+	check(ui.cost.text:GetText():find("Materials:", 1, true), "the materials line prices the queue")
+	R.ClearQueue()
+end
+
+print("== sorting and the flat list")
+do
+	W.slash("sort profit")
+	W.run(1)
+	check(CB.S().sort == "profit" and CB.S().sortDesc, "sort by profit, highest first")
+	check(names() == "#Tailoring,Brown Linen Shirt,Bolt of Linen Cloth", "the shirt earns more: " .. names())
+	Win.SetSort("profit")
+	W.run(1)
+	check(not CB.S().sortDesc and names() == "#Tailoring,Bolt of Linen Cloth,Brown Linen Shirt", "a second click turns it round")
+	CB.S().flat = true; Win.Refresh(); W.run(1)
+	local hasHead = false
+	for _, d in ipairs(ui.list) do if d.head then hasHead = true end end
+	check(not hasHead and #ui.list == 2, "All professions: one list, no headings")
+	CB.S().flat = false; CB.S().sort = "name"; CB.S().sortDesc = false; Win.Refresh(); W.run(1)
+end
+
+print("== filters")
+do
+	CB.S().minProfit = 1000; Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Brown Linen Shirt", "Min profit 10s: only the shirt")
+	CB.S().minProfit = nil
+	CB.S().minRate = 0.5; Win.Refresh(); W.run(1)
+	check(names() == "", "Min rate 0.5: nothing (the shirt sells at 0.40)")
+	R.Pick(2963, true); Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Bolt of Linen Cloth", "a ticked recipe always stays")
+	R.ClearQueue(); CB.S().minRate = nil
+	W.setBag(2589, 2); Win.Refresh(); W.run(1)
+	CB.S().canMake = true; Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Bolt of Linen Cloth", "Can make now: 2 Linen make a bolt")
+	CB.S().canMake = false; W.setBag(2589, 0)
+	CB.S().skillUp = true; Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Brown Linen Shirt", "Skill-ups only: the grey bolt is out")
+	CB.S().skillUp = false
+	ui.search:SetText("thread"); ui.search._scripts.OnTextChanged(ui.search); W.run(1)
+	check(names() == "#Tailoring,Brown Linen Shirt", "search finds a reagent's name")
+	ui.search:SetText(""); ui.search._scripts.OnTextChanged(ui.search); W.run(1)
+end
+
+print("== a right-click hides a recipe")
+do
+	W.click(ui.rows[2], "RightButton")
+	W.run(1)
+	check(R.IsHidden(2963) and names() == "#Tailoring,Brown Linen Shirt", "the bolt is hidden")
+	ui.showHidden = true; Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Brown Linen Shirt,Bolt of Linen Cloth", "Show hidden lists it last")
+	R.Hide(2963, false); ui.showHidden = false; W.run(1)
+end
+
+print("== the cog by the X opens the settings window")
+do
+	W.click(Win.frame.cog)
+	check(CB.Options.window:IsShown(), "the cog opens it")
+	W.click(Win.frame.cog)
+	check(not CB.Options.window:IsShown(), "and closes it")
+	W.escape()
+	check(not Win.IsShown(), "Escape closes the main window")
+end

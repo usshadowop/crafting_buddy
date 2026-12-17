@@ -1,0 +1,31 @@
+-- Options.lua: the settings window and the AddOns page match, each option has a "?" icon.
+local T = ...
+local W, check = T.W, T.check
+local CB = CraftingBuddy
+local O = CB.Options
+
+print("== options in two places, built from one list")
+do
+	local cat
+	for _, c in ipairs(W.settings.addOn) do if c.name == "Crafting Buddy" then cat = c end end
+	check(cat and cat.canvas, "a page under Options > AddOns (a canvas page)")
+	local nOpts = 0
+	for _, o in ipairs(CB.OPTIONS) do if o.key then nOpts = nOpts + 1; check(type(o.help) == "string" and #o.help > 20, "option '" .. o.label .. "' has help text") end end
+	check(nOpts >= 3, "there are options")
+	-- the same controls, in the same order, on both
+	local function controls(frame)
+		local list = {}
+		for _, k in ipairs({ frame:GetChildren() }) do if k.option then list[#list + 1] = k.option.key end end
+		return table.concat(list, ",")
+	end
+	local a, b = controls(O.window), controls(O.page)
+	check(a ~= "" and a == b, "the settings window and the page list the same options in the same order: " .. a)
+	-- a change in one shows in the other
+	O.window:Show()
+	O.Set("optional", true)
+	check(CB.S().optional == true, "an option set")
+	O.Set("optional", false)
+	O.page.OnDefault()
+	check(CB.S().makeSub == true and CB.S().makeEach == 1, "the page's Defaults button puts the defaults back")
+	O.window:Hide()
+end

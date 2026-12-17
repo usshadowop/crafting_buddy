@@ -92,4 +92,4 @@ stub has shown [sim] in `wow_addon_notes`.
 
 ## This repository now
 
-Documentation only so far: `docs/FOUNDATION.md` is the plan and the map of what is being moved out of Item Sniper. The version and changelog rules above start with the first commit under `CraftingBuddy/`.
+The addon is in `CraftingBuddy/`; `docs/CODE-OVERVIEW.md` maps it and `docs/FOUNDATION.md` is the plan it follows.

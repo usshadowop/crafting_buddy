@@ -1,0 +1,137 @@
+--[[
+	Crafting Buddy  -  small building blocks every window uses: a window frame with a title, the X and the cog
+	(the owner's yellow gear, media\Gear.tga), tooltips, labelled tick boxes and edit boxes, "?" help icons.
+]]
+
+local CB = _G.CraftingBuddy
+local UI = {}
+CB.UI = UI
+
+UI.GEAR = "Interface\\AddOns\\" .. CB.ADDON .. "\\media\\Gear"
+UI.HELP = "Interface\\Common\\help-i"
+
+function UI.Tip(widget, text, title)
+	widget:SetScript("OnEnter", function(self)
+		local t = type(text) == "function" and text(self) or text
+		if not t then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		if title then
+			GameTooltip:SetText(title, 1, 1, 1, 1, true)
+			GameTooltip:AddLine(t, nil, nil, nil, true)
+		else
+			GameTooltip:SetText(t, 1, 1, 1, 1, true)
+		end
+		GameTooltip:Show()
+	end)
+	widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- A movable window that Escape closes. opts: { title, width, height, cog = true (the settings cog by the X) }
+function UI.Window(name, opts)
+	local win = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	win:SetSize(opts.width, opts.height)
+	win:SetPoint("CENTER", UIParent, "CENTER", opts.x or 0, opts.y or 40)
+	win:SetFrameStrata("HIGH")
+	win:SetMovable(true)
+	win:EnableMouse(true)
+	win:RegisterForDrag("LeftButton")
+	win:SetClampedToScreen(true)
+	win:Hide()
+	if win.SetBackdrop then
+		win:SetBackdrop({
+			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			tile = true, tileSize = 16, edgeSize = 14,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 },
+		})
+		win:SetBackdropColor(0, 0, 0, 0.92)
+	end
+	win:SetScript("OnDragStart", function(self) self:StartMoving() end)
+	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+	if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name) end
+	local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	title:SetPoint("TOPLEFT", 12, -10)
+	title:SetText(opts.title or "")
+	win.title = title
+	local close = CreateFrame("Button", name .. "Close", win, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", 2, 2)
+	close:SetScript("OnClick", function() win:Hide() end)
+	win.CloseButton = close
+	if opts.cog then
+		-- the owner's yellow gear, 16x16, 4 px left of the X's frame (research/OPTIONS-MENUS.md)
+		local cog = CreateFrame("Button", name .. "Cog", win)
+		cog:SetSize(16, 16)
+		cog:SetPoint("RIGHT", close, "LEFT", -4, 0)
+		cog:SetNormalTexture(UI.GEAR)
+		cog:SetHighlightTexture(UI.GEAR, "ADD")
+		local hl = cog.GetHighlightTexture and cog:GetHighlightTexture()
+		if hl and hl.SetAlpha then hl:SetAlpha(0.4) end
+		UI.Tip(cog, "Options")
+		cog:SetScript("OnClick", function() if CB.Options then CB.Options.ToggleWindow() end end)
+		win.cog = cog
+	end
+	return win
+end
+
+function UI.Text(parent, template, point, x, y, text)
+	local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+	fs:SetPoint(point or "TOPLEFT", x or 0, y or 0)
+	if text then fs:SetText(text) end
+	return fs
+end
+
+function UI.Button(parent, name, text, width, onClick, tip)
+	local b = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
+	b:SetSize(width or 90, 22)
+	b:SetText(text)
+	b:SetScript("OnClick", onClick)
+	if tip then UI.Tip(b, tip) end
+	return b
+end
+
+-- a tick box with its label at the right; onClick(checked)
+function UI.Check(parent, name, label, onClick, tip)
+	local c = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+	c:SetSize(22, 22)
+	c:SetScript("OnClick", function(self) onClick(self:GetChecked() and true or false) end)
+	local l = parent:CreateFontString(name and (name .. "Label") or nil, "OVERLAY", "GameFontHighlightSmall")
+	l:SetPoint("LEFT", c, "RIGHT", 0, 0)
+	l:SetText(label)
+	c.label = l
+	if tip then UI.Tip(c, tip) end
+	return c
+end
+
+-- an edit box; onEnter(text) when Enter is pressed; refresh() gives the text to show when it loses focus
+function UI.Edit(parent, name, width, onEnter, refresh, tip)
+	local e = CreateFrame("EditBox", name, parent, "InputBoxTemplate")
+	e:SetSize(width or 60, 20)
+	e:SetAutoFocus(false)
+	e:SetScript("OnEnterPressed", function(self) onEnter(CB.Trim(self:GetText())); self:ClearFocus() end)
+	e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	if refresh then e:SetScript("OnEditFocusLost", function(self) self:SetText(refresh() or "") end) end
+	if tip then UI.Tip(e, tip) end
+	return e
+end
+
+-- the "?" help icon: a 14x14 button showing the option's name and what it does
+function UI.Help(parent, anchor, title, text)
+	local q = CreateFrame("Button", nil, parent)
+	q:SetSize(14, 14)
+	q:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+	q:SetNormalTexture(UI.HELP)
+	UI.Tip(q, text, title)
+	return q
+end
+
+-- a small "dirty" scheduler: fn runs at most every `every` seconds after Mark()
+function UI.Throttled(fn, every)
+	local dirty, last = false, -10
+	local f = CreateFrame("Frame")
+	f:SetScript("OnUpdate", function()
+		if not dirty or GetTime() - last < (every or 0.2) then return end
+		dirty, last = false, GetTime()
+		fn()
+	end)
+	return function() dirty = true end
+end
