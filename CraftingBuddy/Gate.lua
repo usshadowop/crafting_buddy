@@ -1,0 +1,125 @@
+--[[
+	Crafting Buddy  -  sharing the auction house's one gate (FOUNDATION.md rule 5 and section 11).
+
+	Every auction house message goes through one throttle [game], and the owner's rule is that sniping never gets
+	slower. So before Crafting Buddy sends anything (the price reader, the shopping order's listing reads, a purchase)
+	it asks G.Busy(), which names the reason to wait, or nil:
+	  closed      the auction house is not open
+	  gate        C_AuctionHouse.IsThrottledMessageSystemReady() says no
+	  itemsniper  Item Sniper says it is scanning (ItemSniper.IsScanning(), when its build has it)
+	  others      another addon (or the game's window) sent a message in the last few seconds: every C_AuctionHouse
+	              call that sends is watched with hooksecurefunc, ours marked, so this works with any Item Sniper
+	              build and any other addon
+	  hand        you are using the game's auction house window (the mouse or keyboard is in it, or you searched,
+	              bought, posted or cancelled there in the last 10 s): an addon's searches would replace your browse
+	              list and grey the Sell tab's button [source, game]
+	  ours        a purchase of ours is on its way
+	A press of the Buy button ignores "hand" (it is your hand).
+]]
+
+local CB = _G.CraftingBuddy
+local G = { open = false, mine = false, lastOther = -100, lastHand = -100, lastMine = -100 }
+CB.Gate = G
+
+G.OTHERS_QUIET = 3   -- seconds with no message from anyone else before we send
+G.HAND_QUIET = 10    -- seconds after a hand action at the game's window
+
+-- the calls that send a message (quick start, section 5)
+G.SENDERS = { "SendBrowseQuery", "SearchForItemKeys", "RequestMoreBrowseResults", "SendSearchQuery", "SendSellSearchQuery",
+	"RefreshCommoditySearchResults", "RefreshItemSearchResults", "RequestMoreCommoditySearchResults", "RequestMoreItemSearchResults",
+	"StartCommoditiesPurchase", "PlaceBid", "PostCommodity", "PostItem", "CancelAuction", "QueryOwnedAuctions", "ReplicateItems" }
+
+do
+	local hooked = false
+	function G.Hook()
+		if hooked or not (C_AuctionHouse and hooksecurefunc) then return end
+		hooked = true
+		for _, name in ipairs(G.SENDERS) do
+			if type(C_AuctionHouse[name]) == "function" then
+				hooksecurefunc(C_AuctionHouse, name, function()
+					if G.mine then G.lastMine = GetTime() else G.lastOther = GetTime() end
+				end)
+			end
+		end
+	end
+end
+G.Hook()
+
+-- (Item Sniper's Core.ByHand, ported) the game's own window: hook what its buttons call, once it has loaded
+do
+	local hookedFrame = false
+	local function Hand() G.lastHand = GetTime() end
+	local function HookMethod(obj, name) if type(obj) == "table" and type(obj[name]) == "function" then hooksecurefunc(obj, name, Hand) end end
+	function G.HookFrame()
+		local f = _G.AuctionHouseFrame
+		if hookedFrame or type(f) ~= "table" then return end
+		hookedFrame = true
+		HookMethod(f, "SendBrowseQuery"); HookMethod(f, "SetPostItem"); HookMethod(f, "StartCommoditiesPurchase")
+		HookMethod(f.CommoditiesSellFrame, "SetItem"); HookMethod(f.CommoditiesSellFrame, "PostItem")
+		HookMethod(f.ItemSellFrame, "SetItem"); HookMethod(f.ItemSellFrame, "PostItem")
+		HookMethod(f.AuctionsFrame, "CancelSelectedAuction")
+		HookMethod(f.ItemBuyFrame, "PlaceBid"); HookMethod(f.ItemBuyFrame, "BuyoutAuction")
+		HookMethod(f.BuyDialog, "BuyNow")
+	end
+end
+
+local function Inside(frame, root)
+	local guard = 0
+	while frame and guard < 30 do
+		if frame == root then return true end
+		frame = frame.GetParent and frame:GetParent() or nil
+		guard = guard + 1
+	end
+	return false
+end
+
+-- is your hand on the game's auction house window right now (or was it a moment ago)?
+function G.Hand()
+	if GetTime() - G.lastHand < G.HAND_QUIET then return true end
+	local root = _G.AuctionHouseFrame
+	if not (root and root.IsShown and root:IsShown()) then return false end
+	local focus
+	if GetMouseFoci then local t = GetMouseFoci(); focus = type(t) == "table" and t[1] or nil
+	elseif GetMouseFocus then focus = GetMouseFocus() end
+	if focus and Inside(focus, root) then return true end
+	local kb = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+	if kb and Inside(kb, root) then return true end
+	return false
+end
+
+-- Item Sniper says it is scanning (optional call: a missing one means an older build or none)
+function G.ItemSniperScanning()
+	local IS = CB.ItemSniper()
+	if IS and type(IS.IsScanning) == "function" then
+		local ok, v = pcall(IS.IsScanning)
+		return ok and v and true or false
+	end
+	return false
+end
+
+-- why not to send now, or nil. opts.press: a key press or click of ours (your hand does not count)
+function G.Busy(opts)
+	if not G.open then return "closed" end
+	if G.hold and GetTime() < G.hold then return "ours" end
+	if C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then return "gate" end
+	if G.ItemSniperScanning() then return "itemsniper" end
+	if GetTime() - G.lastOther < G.OTHERS_QUIET then return "others" end
+	if not (opts and opts.press) and G.Hand() then return "hand" end
+	return nil
+end
+
+G.REASON = { closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
+	others = "another addon is using the auction house", hand = "you are using the auction house window", ours = "a purchase is on its way" }
+
+-- send one of ours: fn makes the call; it is marked as ours so that it does not count as someone else's
+function G.Send(fn)
+	G.mine = true
+	local ok, err = pcall(fn)
+	G.mine = false
+	G.lastMine = GetTime()
+	if not ok then CB.Print("|cffff4040an auction house call failed: %s|r", tostring(err)) end
+	return ok
+end
+
+CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame() end)
+CB.On("AUCTION_HOUSE_CLOSED", function() G.open = false; G.hold = nil end)

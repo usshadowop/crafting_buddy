@@ -67,7 +67,9 @@ do
 		local newest, oldest, live, total = P.ReadAt()
 		local t = ("Prices come from Crafting Buddy's own reading of the auction house (Read prices, in the options), or Item Sniper's when it has a fresher one; an item without a reading in the last %d minutes falls back to TradeSkillMaster, then to an older reading, then to a vendor's price when that is lower.\n\n"):format(P.LIVE / 60)
 		if newest then t = t .. ("Newest reading %s ago, oldest live one %s ago.\n"):format(CB.Ago(newest), CB.Ago(oldest)) end
-		return t .. ("%d of %d items your recipes name have a live reading."):format(live, total)
+		t = t .. ("%d of %d items your recipes name have a live reading."):format(live, total)
+		if CB.Reader and CB.Reader.waiting and CB.Gate.open then t = t .. "\n\nThe reader is waiting: " .. (CB.Gate.REASON[CB.Reader.waiting] or CB.Reader.waiting) .. "." end
+		return t .. "\n\n/cb read prices reads them now. Ctrl-click a recipe for its output's price history."
 	end, "When the prices were read")
 	ui.readAt = read
 
@@ -395,6 +397,8 @@ function W.RowTooltip(self)
 	end
 	local rate, mine = P.SaleRate(rec.out), MyRate(rec.out)
 	GameTooltip:AddLine(("Sale rate: TSM %s, yours %s."):format(rate and ("%.2f"):format(rate) or "none", mine and ("%.2f"):format(mine) or "none yet"), 0.8, 0.8, 0.8, true)
+	local best = CB.History and rec.out and CB.History.BestText(rec.out)
+	if best then GameTooltip:AddLine("Price history: " .. best, 0.8, 0.8, 0.8, true) end
 	local diff = R.Difficulty(rec)
 	if diff then
 		GameTooltip:AddLine(("Skill-up: |cff%s%s|r%s. As read when the profession window was last open."):format(diff.hex, diff.text,
@@ -633,7 +637,8 @@ function W.DrawCost()
 		if first ~= "" then t = t .. "  |cffffd100Make first:|r " .. first end
 	end
 	ui.cost.text:SetText(t)
-	ui.readAt.text:SetText(P.ReadAtText())
+	local status = CB.Reader and CB.Reader.StatusText()
+	ui.readAt.text:SetText(status or P.ReadAtText())
 end
 
 function W.Draw()

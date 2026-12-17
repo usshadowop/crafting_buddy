@@ -39,12 +39,15 @@ function P.AhPrice(id)
 	if not id then return nil end
 	local r = P.Reading(id)
 	local now = time()
-	if r and r.low and r.low > 0 and now - (r.t or 0) <= P.LIVE then return r.low, "low", now - (r.t or 0) end
+	local own = r and r.low and r.low > 0 and now - (r.t or 0) <= P.LIVE and r or nil
+	-- Item Sniper's reading, when its build offers one: the fresher of the two wins
 	local IS = CB.ItemSniper()
 	if IS and type(IS.Lowest) == "function" then
 		local ok, v, age = pcall(IS.Lowest, id)
-		if ok and type(v) == "number" and v > 0 and (tonumber(age) or 0) <= P.LIVE then return v, "isn", tonumber(age) end
+		age = tonumber(age) or 0
+		if ok and type(v) == "number" and v > 0 and age <= P.LIVE and (not own or age < now - (own.t or 0)) then return v, "isn", age end
 	end
+	if own then return own.low, "low", now - (own.t or 0) end
 	for _, source in ipairs(P.TSM_SOURCES) do
 		local v = CB.TSM(source, id)
 		if v and v > 0 then return v, "tsm" end

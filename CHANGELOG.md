@@ -4,9 +4,35 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.1.0
+## 0.2.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting Buddy reads auction house prices itself, keeps three weeks of them by the hour, and draws a heat map.
+
+- While the auction house is open, it reads the lowest price and the units listed of every reagent and every output
+  of your recipes: 100 items a request, so a few requests for everything. Again every 10 minutes while the house
+  stays open (Read every, in the options). `/cb read prices` reads at once. The line at the top right of the main
+  window says how far it got, or what it is waiting for.
+- It stands back: never while Item Sniper is scanning (once Item Sniper offers `ItemSniper.IsScanning()`), never
+  while any other addon has sent something in the last 3 seconds (it watches every auction house call, so this
+  works with today's Item Sniper too), and never while your mouse or keyboard is in the game's auction house window
+  or you searched, bought, posted or cancelled there in the last 10 seconds.
+- Prices are now: Crafting Buddy's own reading or Item Sniper's, whichever is fresher (under 30 minutes), then TSM,
+  then an older own reading, then the vendor when cheaper.
+- History: per auction house (faction and neutral apart), per item, per hour: the lowest price, the average of the
+  lowest, the most units listed. Kept 21 days, then dropped.
+- Heat map: ctrl-click a recipe, or `/cb heat <item>`. Days down, hours across, green cheap, red dear (or by units
+  listed). Under it, the cheapest and dearest hour of the day; the recipe tooltip shows that line too.
+
+Watch for: like any addon search, a reading replaces what the game's Browse tab lists at that moment (it waits
+while you use the window). Not tested in game: the reader, the item keys it builds (it learns each item's key level
+from the first answer), the stand-back. Saved settings: two new options (Read prices, Read every);
+`CraftingBuddyPricesDB` now holds readings and history.
+
+## 0.1.0
+
+Build: c6370c8, https://github.com/usshadowop/crafting_buddy/archive/c6370c825145bc48b17649fa500fb27c8f496d8a.zip
 
 The first build: your recipes and what they cost and earn, in a window of its own.
 

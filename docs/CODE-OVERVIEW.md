@@ -13,6 +13,9 @@ a comment that says what it does in more detail.
 | `Bank.lua` | The bank as last read, per character and the account bank (`CB.Bank.Count`). |
 | `Recipes.lua` | Reading the open profession (`R.Read`, `R.RecipeFrom`, stations), the game's profession list (`R.SyncProfs`, `R.Unread`), lookups (`R.Each`, `R.Get`, `R.Find`, `R.Makers`, `R.IsCraftedGood`, `R.Craftable`), hidden recipes, the queue (`R.Pick`, `R.Crafts`, `R.Left`, `R.Made`), the one-time copy from Item Sniper, `/cb check`. |
 | `Prices.lua` | The price ladder (`P.AhPrice`, `P.VendorPrice`, `P.UnitPrice`, `P.UnitCost`, `P.MakeCost`), `P.Profit`, `P.SaleRate`, `P.Have` (bags + bank + in the mail), `P.Need` (what the queue needs, with the make-first plan), `P.Cost`, `P.ReadAt`, vendor prices from the merchant window. |
+| `Gate.lua` | Sharing the auction house's one gate: `G.Busy()` names why not to send (closed, throttle, Item Sniper scanning, another addon sent lately, your hand on the game's window, our purchase in flight); `G.Send(fn)` marks a call as ours. Every sending `C_AuctionHouse` call is watched with `hooksecurefunc`. |
+| `History.lua` | Three weeks of hourly history per house and item (`H.Add`, `H.Prune`, `H.Cells`, `H.Usual`, `H.BestHours`) and the heat map window (`H.Show`, `/cb heat`). |
+| `Reader.lua` | The price reader: batches of 100 keys with `SearchForItemKeys`, one request at most every 1.5 s when the gate is free, a pass every Read every minutes; readings into `CraftingBuddyPricesDB` and the history; reads anyone's browse answers for the items it follows. |
 | `Window.lua` | The main window: the recipe list, columns, sorting, filters, the materials line. Other windows add buttons at its bottom with `W.AddButton`. |
 | `Options.lua` | Loaded last: builds the settings window (the cog) and the Options > AddOns canvas page from `CB.OPTIONS`, so both match. |
 
@@ -29,10 +32,11 @@ a comment that says what it does in more detail.
 | `accountBank` | the account bank as last read |
 | `imported` | when Item Sniper's recipes were copied |
 
-`CraftingBuddyPricesDB` (account): `[house]` (`faction` / `neutral`) = `{ now = { [itemID] = { low, qty, t } } }`.
+`CraftingBuddyPricesDB` (account): `[house]` (`faction` / `neutral`) = `{ now = { [itemID] = { low, qty, t } }, hist = { [itemID] = { [localDay] = "h,min,sum,n,qty;..." } } }`; `keyLevel[itemID]` = the item level the house files it under (learned from answers).
 
 ## Main flows
 
 - **Recipes:** profession window opens -> `R.Read` half a second later -> `CB_RECIPES` -> windows redraw.
-- **A price:** `P.UnitPrice(id)` = min(`P.AhPrice` (own reading < 30 min, Item Sniper's `Lowest`, TSM, own reading < 3 days), `P.VendorPrice`).
+- **A price:** `P.UnitPrice(id)` = min(`P.AhPrice` (the fresher of own reading and Item Sniper's `Lowest` under 30 min, TSM, own reading < 3 days), `P.VendorPrice`).
+- **Reading prices:** `AUCTION_HOUSE_SHOW` -> `Reader.Start` -> `Reader.Step` every 0.25 s sends a batch when `Gate.Busy()` is nil -> `AUCTION_HOUSE_BROWSE_RESULTS_UPDATED` -> `Reader.OnBrowse` -> `Reader.Record` (reading + `History.Add`) -> `CB_PRICES`.
 - **The queue:** tick -> `chars[c].queue[id]`; `P.Need` turns the crafts left into reagents to buy and intermediates to make first.
