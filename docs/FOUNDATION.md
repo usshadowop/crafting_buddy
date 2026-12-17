@@ -373,32 +373,29 @@ What that means:
   lowest listing, the crafting buy equation) is no longer fed by Crafting Buddy. Whether Item Sniper keeps it for
   hand-made lists or drops it with its Crafting window is asked in `docs/ITEM-SNIPER-HANDOFF.md`, section 7.
 
-### Choice B: Crafting Buddy's own statistics window (decided)
+### Choice B: Crafting Buddy's own statistics window, and it records sales itself (decided)
 
-**Jon, 2026-12-17: Crafting Buddy shows sales and profit statistics in its own window.** It owns the crafting
-ledger; Item Sniper stays the selling engine and feeds it sales. Separate ledgers, read-only APIs both ways.
-(Jon has not said whether Crafting Buddy should read sales without Item Sniper installed, from the "Auction
-successful" mails; ask before building it.)
+**Jon, 2026-12-17: Crafting Buddy shows sales and profit statistics in its own window, and records crafting sales
+all the time, whatever else is installed.** It owns the crafting ledger and reads sales itself; it does not wait on
+Item Sniper to report them.
 
-Why:
+What that means:
 
-- **Item Sniper's records are flip-shaped.** Runs, lots, To post, the Other window: units are grouped by how they
-  were got, and a crafted unit is "free". Recipe-level statistics (made, sold, my sale rate, profit per craft over
-  time) do not fit that model without reworking `Other.lua` and `Record.lua`, which Jon runs every day.
-- **The cost basis is crafting knowledge.** Only Crafting Buddy knows which lots went into a craft. Item Sniper
-  needs one number from it: `CraftingBuddy.GetCost(itemID)`, used wherever it prices a crafted unit today
-  (`Other.lua`: a unit of source `craft` with a cost from the API counts for profit, not income; the Inventory check,
-  the vendor rule and auto post get a real break-even).
-- **Selling is not written twice.** Posting, auto cancel, the vendor rule and the deposit maths stay in Item Sniper;
-  Crafting Buddy never posts. It only asks what sold: `ItemSniper.OnSale(callback)` (itemID, qty, unitPrice, cut,
-  deposit lost, time) or a read of `ItemSniperDB.flip.sales` / `other` filtered to its crafted items, with the
-  callback preferred because the saved tables are Item Sniper's to change.
-- **Jon asked for statistics for later analysis.** A window of its own can be a table per recipe with a time range,
-  an export (one line per sale, copyable from an edit box, as Item Sniper's Ledger does), and the heat map. That is
-  a different kind of window from the Record.
-
-What stays in Item Sniper: the Record, the Other window, the Ledger, every selling window. What they gain: a real
-cost for crafted goods when Crafting Buddy is loaded, and a "crafted by Crafting Buddy" source text.
+- **Sales come from the mailbox.** A sale arrives as an "Auction successful" mail with an invoice:
+  `GetInboxInvoiceInfo(i)` gives `invoiceType` `"seller"`, the item name, the buyout, the deposit, the consignment
+  (the house's cut) and the count [doc] (`WOW-ADDON-QUICKSTART.md`, mail). Crafting Buddy reads every seller invoice
+  when the mailbox opens, keeps the ones for items it knows as crafted goods (or reagent stock), and records each
+  once (key the record so a mail read twice is not counted twice). Returned auctions have no invoice; know them by
+  subject, as the quick start says.
+- **Profit per sale** = buyout minus the cut minus deposits lost, minus the FIFO cost basis of the units sold
+  (goal 8). A sale with no cost basis counts as income with cost "unknown" until one is typed.
+- **My sale rate** needs listings too: Crafting Buddy watches the player's own auctions (`OWNED_AUCTIONS_UPDATED`,
+  the posting and cancel events) for its crafted goods to count days listed. Reading owned auctions shares the
+  gate, so it stands back for Item Sniper like everything else.
+- **Who posts is not decided here.** Crafting Buddy records sales however the item was posted: by Item Sniper, by
+  hand, or by anything else.
+- **The window:** a table per recipe and per item (made, sold, average price, time to sell, my sale rate, profit)
+  with a time range, an export (one line per sale, copyable from an edit box) and the heat map (goal 5).
 
 ---
 
@@ -412,7 +409,6 @@ CraftingBuddy.GetCost(itemID)            -> unit cost basis in copper of crafted
 CraftingBuddy.IsCraftedGood(itemID)      -> true when the item is an output of a known recipe of this character
 
 -- Item Sniper exposes:
-ItemSniper.OnSale(cb)                    -> cb(itemID, qty, unitPrice, cutCopper, depositLost, time) for every sale
 ItemSniper.IsScanning()                  -> true while the sniper's scan or a market scan owns the gate
 ItemSniper.Lowest(itemID)                -> the lowest listing as last read, and its age in seconds (nil without)
 ```
@@ -434,9 +430,12 @@ the other addon is absent or older, and the caller carries on.
 4. **The order and buying** (goals 4 and 6): the queue window with its Buy button and key binding, the
    need / have / in-mail arithmetic, the reagent ledger (goal 8) recording each purchase.
 5. **The crafting window and hotkey** (goal 7): craft from the queue, cost basis per craft.
-6. **Statistics** (goal 9): `OnSale`, my sale rate, the stats window, the export, `GetCost` read by Item Sniper.
-7. **Retire** Item Sniper's Crafting window once Crafting Buddy covers it (Jon, 2026-12-16: it goes away, not
-   a second view).
+6. **Statistics** (goal 9): the sale reader from mail invoices, owned auctions for my sale rate, the stats window,
+   the export.
+7. **The summary for Item Sniper.** Item Sniper drops **all** of its crafting functionality (Jon, 2026-12-17). Jon
+   has that done in the Item Sniper project, not here: no Crafting Buddy chat changes `usshadowop/item_sniper`. At the
+   end of the build, write `docs/ITEM-SNIPER-HANDOFF-SUMMARY.md` (shape in `docs/ITEM-SNIPER-HANDOFF.md`) listing
+   everything Crafting Buddy took over, so that chat knows what to remove.
 
 Each step is a version with a changelog entry, and each is tested in game before the next starts: 1.156.0 to
 1.164.0 of Item Sniper's crafting side are still not confirmed in game, and Crafting Buddy should not inherit a
@@ -455,4 +454,5 @@ backlog of unverified behaviour.
 5. **Crafting stations:** a shipped table by recipe name is fine as the fallback if the game's read fails.
 
 Choices A and B (section 10), 2026-12-17: Crafting Buddy buys its own mats, and shows sales and profit in its own
-window.
+window. Also 2026-12-17: Item Sniper drops all crafting functionality (Jon does that in the Item Sniper project), and
+Crafting Buddy records crafting sales all the time, with or without Item Sniper.

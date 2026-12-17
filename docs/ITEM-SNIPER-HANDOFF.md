@@ -1,7 +1,10 @@
 # Item Sniper handoff: what Crafting Buddy must answer before Item Sniper drops its crafting features
 
-Crafting Buddy takes over crafting from Item Sniper. Until it does, both addons will have the same features, and
-Item Sniper's can only be removed once Crafting Buddy's side answers the questions below. This file is the list.
+Crafting Buddy takes over crafting from Item Sniper, and **Item Sniper drops all of its crafting functionality**
+(Jon, 2026-12-17). Jon has the removal done in the Item Sniper project; no Crafting Buddy chat changes
+`usshadowop/item_sniper`. Until the removal, both addons have the same features. This file is the list of what
+Crafting Buddy must answer so the Item Sniper side knows exactly what to remove and what saved data to leave for
+migration.
 
 **How to use it.** The Crafting Buddy project fills in every "Answer:" line as the feature is built (a fact, an API
 name with its signature, or "not replaced, Item Sniper keeps it"). When a feature's answers are complete, mark its
@@ -26,8 +29,8 @@ Both addons load independently and check for each other at `ADDON_LOADED`. Item 
 - Q0.3 `CraftingBuddy.IsCraftedGood(itemID)`: per character or per account? Answer:
 - Q0.4 `CraftingBuddy.Order()`: not needed. Crafting Buddy buys its own mats (Jon, 2026-12-17; FOUNDATION.md
   Choice A), so no order goes to Item Sniper. Answer: dropped.
-- Q0.5 What Crafting Buddy needs from Item Sniper, final names and signatures: `OnSale(cb)`, `IsScanning()`,
-  `Lowest(itemID)` (`ImportList` and `OnPurchase` dropped with Choice A). Any added or dropped? Answer:
+- Q0.5 What Crafting Buddy needs from Item Sniper, final names and signatures: `IsScanning()`,
+  `Lowest(itemID)` (`ImportList`, `OnPurchase` and `OnSale` dropped: Crafting Buddy buys and records sales itself). Any added or dropped? Answer:
 - Q0.6 How an older Item Sniper (without those calls) and an older Crafting Buddy behave together: silent, or a
   chat line naming the version needed? Answer:
 - Q0.7 Where the agreed interface is written up in `usshadowop/wow_addon_notes` (file and section). Answer:
@@ -98,14 +101,13 @@ Jon, 2026-12-17: Crafting Buddy buys its own mats (FOUNDATION.md, Choice A). It 
 own copies (need, have, in mail, enough, the press limit); Item Sniper no longer receives crafting lists from it.
 
 - Q7.1 Does Item Sniper keep the crafting list kind for lists Jon makes by hand, or drop it with the Crafting
-  window? Jon's call; record it. Answer:
+  window? Answer: dropped; Item Sniper loses all crafting functionality (Jon, 2026-12-17).
 - Q7.2 If it is dropped: what happens to crafting lists already saved in `ItemSniperDB.lists` (`craft = true`) and
   watch list items with `catch = "craft"` (turned into plain items, or removed)? Answer:
 - Q7.3 Crafting Buddy migrates `db.craft.inMail` (units bought and still in the mail) on first load? Answer:
 - Q7.4 Does Crafting Buddy read Item Sniper's bank memory (`ItemSniperDB.bank`) when present, or only its own?
   Answer:
-- Q7.5 `/snipe craft buy|save|load|merge`: remove with the window (expected), or keep for hand-made lists?
-  Answer:
+- Q7.5 `/snipe craft buy|save|load|merge`: Answer: removed with everything else (Jon, 2026-12-17).
 
 ## 8. Purchases bought for crafting (`db.craft.boughtFor`, `Craft.isCraftBuy`, `Sell.craftWarn`, `Flip.tracks`)
 
@@ -122,11 +124,15 @@ own copies (need, have, in mail, enough, the press limit); Item Sniper no longer
 - Q9.3 The Inventory check, auto post's vendor rule and break-even: use `GetCost` for crafted goods. Anything else in
   Item Sniper that should? Answer:
 
-## 10. Sales back to Crafting Buddy
+## 10. Sales of crafted goods
 
-- Q10.1 `ItemSniper.OnSale` final fields (itemID, qty, unit price, cut, deposit lost, time, auction house), and
-  whether Crafting Buddy also wants postings and cancels (for its own sale rate: listed-days). Answer:
-- Q10.2 Does Crafting Buddy read anything from `ItemSniperDB.flip.sales` / `other` directly? (Preferably not.)
+Jon, 2026-12-17: Crafting Buddy records crafting sales all the time, itself, from the mailbox's seller invoices and
+the player's own auctions (FOUNDATION.md, Choice B). `ItemSniper.OnSale` is not needed.
+
+- Q10.1 Does Crafting Buddy import past crafted-good sales from `ItemSniperDB.flip.other` (source `craft`) once, on
+  first load, so the statistics start with history? Answer:
+- Q10.2 Once Item Sniper drops crafting, does its Record still list crafted goods as source `craft` in the Other
+  window, or treat them as any other item? (An Item Sniper-side choice; say what Crafting Buddy needs: nothing.)
   Answer:
 
 ## 11. Tests and docs on the Item Sniper side
@@ -148,7 +154,7 @@ Crafting Buddy X.Y.Z is built. Item Sniper can drop these crafting features:
 
 Interface (loaded at ADDON_LOADED, all optional):
   CraftingBuddy.GetCost(itemID) -> copper | nil          ...
-  Item Sniper must provide: OnSale(cb), IsScanning(), Lowest(id)
+  Item Sniper must provide: IsScanning(), Lowest(id)
 
 Remove from Item Sniper:
   - Crafting window (Craft.lua window part), Windows menu entry -> CraftingBuddy.Toggle()
@@ -156,7 +162,7 @@ Remove from Item Sniper:
   - ...
 
 Keep in Item Sniper:
-  - the crafting list kind only if Jon keeps it for hand-made lists (section 7)
+  - nothing of crafting: Item Sniper drops all of it (Jon, 2026-12-17)
   - ...
 
 Saved data:

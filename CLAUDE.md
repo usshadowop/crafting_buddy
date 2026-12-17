@@ -43,7 +43,7 @@ left off. A chat that ends a stretch of work brings it up to date.
   extraction, sweeps over many files, simple edits, format conversion) goes to Haiku or Sonnet subagents with a
   clear, narrow brief; the main model keeps planning, design and hard debugging. Run a long browser lookup as one
   script inside the page and check on it rarely, not every few minutes.
-- **Prices are live first, TSM after**; **craft reagents when cheaper** (both prices known); **a vendor-sold reagent is never bought at the AH at or over the vendor price**; **Crafting Buddy buys its own mats** with a simple one-press buy button, not a sniper, and does not need Item Sniper to buy (see `docs/FOUNDATION.md`, Choice A). Sniping never gets slower: anything sent to the auction house shares the one gate with Item Sniper, so Crafting Buddy stands back while Item Sniper scans. **Sales and profit statistics live in Crafting Buddy's own window** (Choice B).
+- **Prices are live first, TSM after**; **craft reagents when cheaper** (both prices known); **a vendor-sold reagent is never bought at the AH at or over the vendor price**; **Crafting Buddy buys its own mats** with a simple one-press buy button, not a sniper, and does not need Item Sniper to buy (see `docs/FOUNDATION.md`, Choice A). Sniping never gets slower: anything sent to the auction house shares the one gate with Item Sniper, so Crafting Buddy stands back while Item Sniper scans. **Sales and profit statistics live in Crafting Buddy's own window**, and it records crafting sales itself all the time (Choice B). **Item Sniper drops all crafting**: Jon has that done in the Item Sniper project; never change `item_sniper` from here.
 
 ## Keep `main` in sync
 
