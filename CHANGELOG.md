@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.12.7
+## 0.12.8
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+One scroll (or press) crafts the whole batch, not one at a time.
+
+- Crafting Buddy always asked the game for the whole batch (e.g. 33 Bolts of Woolen Cloth). But every further
+  scroll in the short gap between two casts started a new craft, and that most likely stopped the game's repeat,
+  so you got one bolt per scroll. Now, while a batch it started is still going, scrolling does nothing; the next
+  scroll after the batch ends starts the next one.
+- A batch counts as ended when all its crafts are made, when a cast is interrupted or fails, or when nothing has
+  been cast for 4 seconds.
+
+Watch for: one scroll making all the bolts in a row; keep still while it crafts (moving stops it, as in the game).
+Not tested in game. Saved settings: unchanged.
+
+## 0.12.7
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/94c3c27f4150a12bb70b94b0a4a8ba3519e10ec6.zip
 
 A window opened again after minimizing no longer shows as a tiny strip.
 

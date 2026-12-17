@@ -78,14 +78,19 @@ end
 function C.Press()
 	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return false end
 	if UnitCastingInfo and UnitCastingInfo("player") then return false end -- (one at a time: the wheel ticks fast)
+	-- (0.12.8) a batch of ours still going: no new CraftRecipe between its casts. Seen in game: scrolling on made
+	-- one Bolt of Woolen Cloth per tick, most likely because a call in the gap between two casts of a batch stopped
+	-- the game's repeat. The batch is over when all its casts are counted, or nothing was cast for a while.
+	local b = C.last
+	if b and b.done < b.n and GetTime() - (b.lastCast or b.at) < C.BATCH_IDLE then return false end
 	local t, n = C.Next()
 	if not t then Print("nothing to craft now: %s.", n) return false end
 	if not (C_TradeSkillUI and C_TradeSkillUI.CraftRecipe) then Print("this client cannot craft from an addon.") return false end
 	if C_TradeSkillUI.GetRecipeInfo and not C_TradeSkillUI.GetRecipeInfo(t.id) then
 		Print("%s is not in the open profession window.", t.rec.name) return false
 	end
+	C.last = { id = t.id, n = n, at = GetTime(), done = 0 }
 	C_TradeSkillUI.CraftRecipe(t.id, n)
-	C.last = { id = t.id, n = n, at = GetTime() }
 	Print("crafting %d x %s.", n, t.rec.name)
 	return true
 end
@@ -132,7 +137,20 @@ cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
 	if CB.Secret(unit) or CB.Secret(spellID) or unit ~= "player" or not CB.db then return end
 	local rec = R.Get(spellID)
-	if rec then C.Crafted(spellID, rec) end
+	if rec then
+		local b = C.last
+		if b and b.id == spellID then b.done, b.lastCast = b.done + 1, GetTime() end
+		C.Crafted(spellID, rec)
+	end
+end)
+-- a batch with no cast for this long is over (interrupted, out of reagents): the next press starts a new one
+C.BATCH_IDLE = 4
+-- (a cast that fails or is interrupted ends the batch at once)
+local stop = CreateFrame("Frame")
+for _, e in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do pcall(stop.RegisterUnitEvent, stop, e, "player") end
+stop:SetScript("OnEvent", function(_, _, unit, _, spellID)
+	local b = C.last
+	if b and (spellID == nil or CB.Secret(spellID) or spellID == b.id) then b.n = b.done end
 end)
 
 -------------------------------------------------------------------------------

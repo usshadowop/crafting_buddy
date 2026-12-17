@@ -68,3 +68,22 @@ do
 	C.frame:Hide()
 	R.ClearQueue()
 end
+
+print("== a batch going on: presses between its casts start nothing (they stopped the game's repeat)")
+do
+	W.openTrade(tailoring())
+	W.setBag(4338, 20); W.setBag(2321, 4); R.Pick(3865, true); R.SetCrafts(3865, "4")
+	W.run(1)
+	local n = #W.crafted
+	C.last = { id = 3865, n = 4, at = GetTime(), done = 1, lastCast = GetTime() }
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == n, "1 of 4 cast, the next on its way: the press waits")
+	W.run(C.BATCH_IDLE + 1)
+	W.chat = {}
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == n + 1, "nothing cast for a while: the batch is over, the next press crafts")
+	C.last = { id = 3865, n = 4, at = GetTime(), done = 1, lastCast = GetTime() }
+	W.fire("UNIT_SPELLCAST_INTERRUPTED", "player", "x", 3865)
+	check(C.last.done == C.last.n, "an interrupted batch ends at once")
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end
