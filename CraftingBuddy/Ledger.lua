@@ -94,6 +94,16 @@ function CB.IsCraftedGood(itemID) return CB.Recipes.IsCraftedGood(itemID) end
 CB.VERSION = CB.Version()
 
 -- units in hand of an item according to the lots (every character)
+-- units of an item this character crafted with Crafting Buddy and still holds (its "craft" lots)
+function L.Crafted(id, charKey)
+	if not CB.db then return 0 end
+	local me, n = charKey or CB.CharKey(), 0
+	for _, lot in ipairs(DB().lots[id] or {}) do
+		if lot.ch == me and type(lot.s) == "string" and lot.s:find("^craft") then n = n + (lot.q or 0) end
+	end
+	return n
+end
+
 function L.Units(id)
 	local n = 0
 	for _, lot in ipairs(CB.db and DB().lots[id] or {}) do n = n + lot.q end

@@ -4,9 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.15.0
+## 0.15.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Selling offers only what Crafting Buddy crafted.
+
+- Before, the Selling window listed every item in your bags that one of your recipes makes, whoever made it or
+  however you got it. Now it lists only what you crafted with Crafting Buddy on this character, and only as many
+  as it crafted (4 crafted and 6 bought: 4 offered).
+- A make-first part the queue still needs (bolts for queued boots, say) is not offered either.
+
+Watch for: items you crafted before 0.4.0 (when crafts started being recorded) will not show; tell me if you want
+a way to add them.
+Not tested in game. Saved settings: unchanged.
+
+## 0.15.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/0c67fc5196f3a2d933640529046f7c1d620d9db2.zip
 
 The Selling window uses Item Sniper's posting statuses.
 

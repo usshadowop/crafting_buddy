@@ -80,7 +80,7 @@ do
 	O.Set("postLiqPct", 10)
 	local l = line(BOLT)
 	check(l.price == 5400 and l.status == "post", "10% under 60s: 54s, posted whatever the cost")
-	CB.db.ledger.lots[BOLT] = nil
+	for _, lot in ipairs(CB.db.ledger.lots[BOLT]) do lot.c = nil end -- (crafted, its cost unknown)
 	check(line(BOLT).status == "post", "no cost needed")
 	ah.postWarnBelow = 6000
 	local n = posts()
@@ -97,6 +97,7 @@ end
 
 print("== Item Sniper's statuses: due, yours lowest, loss, vendor")
 do
+	CB.db.ledger.lots[BOLT] = nil
 	L.Add(BOLT, 10, 5000, "craft")
 	Po.own = {}
 	local r = CB.Prices.Reading(BOLT)
@@ -181,4 +182,21 @@ do
 	a:GetScript("OnMouseDown")(a)
 	check(a._raisedAt > b._raisedAt, "a click brings a window to the front")
 	a:Hide(); b:Hide()
+end
+
+print("== only what Crafting Buddy crafted is offered, as many as it crafted, and not a part the queue needs")
+do
+	CB.db.ledger.lots[BOLT] = nil
+	W.setBag(BOLT, 10)
+	L.Add(BOLT, 6, 3000, "ah")
+	check(line(BOLT) == nil, "bolts bought, not crafted: not offered")
+	L.Add(BOLT, 4, 5000, "craft")
+	check(line(BOLT) and line(BOLT).n == 4, "4 crafted of the 10 in the bags: 4 offered")
+	CB.Recipes.Pick(12053, true)
+	local gl = CB.Recipes.Get(12053)
+	if gl then
+		check(line(BOLT) == nil, "the queue still needs bolts (for the gloves): not offered")
+	end
+	CB.Recipes.ClearQueue()
+	CB.db.ledger.lots[BOLT] = nil
 end
