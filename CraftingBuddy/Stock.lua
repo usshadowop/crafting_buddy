@@ -27,6 +27,9 @@ CB.Stock = St
 CB.AddOption({ header = "Stock" })
 CB.AddOption({ key = "stockOn", kind = "check", label = "Restock to the stock targets", default = true,
 	help = "When an item with a stock target (the Stock window, or /cb stock <item> <n>) falls under it, and it still pays under the Selling minimum, the crafts to make up the difference go on the queue: the shopping order then buys the materials and the crafting window makes them." })
+CB.AddOption({ key = "stockMaxValue", kind = "money", label = "Max stock value (no new stock over it)", default = nil, width = 80,
+	help = "While the crafted goods you hold (bags, bank, mail and up for sale) are worth this much or more at today's prices, nothing new is queued to restock, and restock crafts not started yet are taken off the queue: sell some first. Empty: no limit. Also on the main window, top right. Recipes you tick yourself are not held back.",
+	onChange = function() St.Run() end })
 CB.AddOption({ key = "autoOn", kind = "check", label = "Auto mode: stock every recipe that passes the filters", default = false,
 	help = "Ticked: every recipe the main window shows with its filters as they are now (station, Min rate, Min profit, Max cost, Can make now, Skill-ups only, I hold the output; hidden recipes left out) gets the stock count below as its target. As prices move and one starts to pay under your Selling minimum, its crafts go on the queue by themselves; the next step (key or scroll wheel) then buys, crafts and posts them. A target you set for an item by hand wins over this count." })
 CB.AddOption({ key = "autoStock", kind = "number", label = "Auto mode: keep this many of each", default = 3, min = 1, max = 200, width = 40,
@@ -120,6 +123,17 @@ function St.Restock()
 		end
 	end
 	St.autoWas = autos
+	-- (0.23.0, Jon) "Max stock value": the crafted goods held are worth that much already
+	local over
+	local cap = tonumber(CB.S().stockMaxValue)
+	if cap and cap > 0 and CB.Sales and CB.Sales.Unsold then
+		local _, worth = CB.Sales.Unsold()
+		St.stockWorth = worth
+		if worth >= cap then over = ("stock worth %s, your limit is %s"):format(Money(worth), Money(cap)) end
+	else
+		St.stockWorth = nil
+	end
+	St.full = over
 	for id, t in pairs(all) do
 		local target = t[1]
 		local l = { id = id, target = target, auto = t[2] }
@@ -142,6 +156,13 @@ function St.Restock()
 			elseif not ok then
 				l.status, l.why = "nopay", why
 				if q and q.restock then CB.Char().queue[m.recipeID] = nil end
+			elseif over then
+				-- (0.23.0, Jon) the stock is worth the limit already: nothing new until some sells; a restock
+				-- already under way (a craft made) keeps its made count but asks for no more
+				l.status, l.why = "full", over
+				if q and q.restock then
+					if (q.made or 0) == 0 then CB.Char().queue[m.recipeID] = nil else q.crafts = q.made end
+				end
 			else
 				l.status, l.crafts = "queued", want
 				-- (crafts made so far count: the queue's Left is what is still to make)
@@ -301,7 +322,7 @@ local sui = { rows = {}, offset = 0 }
 St.ui = sui
 
 St.STATUS_TEXT = { stocked = "|cff00ff00stocked|r", queued = "|cffffd100restocking|r", nopay = "|cffff6060does not pay|r",
-	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r" }
+	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r" }
 
 do
 	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -34, "Item:")
@@ -397,6 +418,10 @@ function St.Draw()
 	end
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_STEP")
 	local auto = CB.S().autoOn and ("|cffffd100Auto mode:|r %d of each recipe the filters show; %d waiting until they pay. "):format(tonumber(CB.S().autoStock) or 3, waiting) or ""
+	local cap = tonumber(CB.S().stockMaxValue)
+	if cap and cap > 0 then
+		auto = (St.full and ("|cffff8800No new stock:|r %s. "):format(St.full) or ("Stock worth %s of your %s limit. "):format(Money(St.stockWorth or 0), Money(cap))) .. auto
+	end
 	sui.sum:SetText(auto .. ((#lines == 0 and not CB.S().autoOn) and "No targets yet: type an item and how many to keep, then Set."
 		or ("Next step: %s%s."):format(key and ("the " .. key .. " key") or "/cb stepkey <key>", CB.S().stepWheel and " or the scroll wheel" or "")))
 end

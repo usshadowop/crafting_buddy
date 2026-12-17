@@ -175,6 +175,20 @@ do
 	ui.minRate = rate
 	ui.minProfit = MoneyFilter("minProfit", "CraftingBuddyMinProfit", 186, 56, "Min profit",
 		"Min profit: only recipes that earn at least this a craft (5g, 2g50s, 50s; 0 for every recipe that does not lose). A recipe whose profit is unknown is left out while it is set.")
+	-- (0.23.0, Jon) the stock value limit (Stock.lua): also in the settings
+	local mv = UI.Edit(win, "CraftingBuddyMaxStockValue", 64, function(t)
+		if t == "" then S().stockMaxValue = nil
+		else
+			local v = CB.ParseMoney(t)
+			if not v then Print("'%s' is not an amount of money (50g, 2g50s, or a number of gold).", t) else S().stockMaxValue = v end
+		end
+		if CB.Stock then CB.Stock.Run() end
+		CB.Fire("CB_OPTIONS")
+	end, function() return S().stockMaxValue and CB.PlainMoney(S().stockMaxValue) or "" end,
+		"Max stock value: while the crafted goods you hold (bags, bank, mail, up for sale) are worth this much or more at today's prices, nothing new is queued to restock: sell some first. 50g, say. Empty and Enter: no limit.")
+	mv:SetPoint("TOPRIGHT", -20, -67)
+	UI.Text(win, "GameFontHighlightSmall", "TOPRIGHT", -90, -71, "Max stock value")
+	ui.maxStock = mv
 	ui.maxCost = MoneyFilter("maxCost", "CraftingBuddyMaxCost", 312, 56, "Max cost",
 		"Max cost: only recipes whose reagents cost at most this a craft. A recipe whose cost is unknown is left out while it is set.")
 
@@ -712,6 +726,7 @@ function W.Draw()
 	if not ui.minRate:HasFocus() then ui.minRate:SetText(s.minRate and ("%.2f"):format(s.minRate) or "") end
 	if not ui.minProfit:HasFocus() then ui.minProfit:SetText(s.minProfit and CB.PlainMoney(s.minProfit) or "") end
 	if not ui.maxCost:HasFocus() then ui.maxCost:SetText(s.maxCost and CB.PlainMoney(s.maxCost) or "") end
+	if not ui.maxStock:HasFocus() then ui.maxStock:SetText(s.stockMaxValue and CB.PlainMoney(s.stockMaxValue) or "") end
 	if not ui.each:HasFocus() then ui.each:SetText(tostring(s.makeEach)) end
 	local n, crafts = R.QueueCount()
 	local shown = 0

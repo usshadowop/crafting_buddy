@@ -4,9 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.22.1
+## 0.23.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Max stock value.
+
+- A "Max stock value" box at the top right of the main window (also in the settings, under Stock). Type 50g, say.
+- While the crafted goods you hold (bags, bank, mail and up for sale) are worth that much or more, nothing new is
+  queued to restock, and restock crafts not started yet come off the queue. The Stock window says "stock value
+  full" and shows the worth against your limit. Once enough sells, restocking starts again by itself.
+- Worth is at today's lowest price, else the usual price, else what the goods cost. Parts like bolts don't count.
+- Recipes you tick yourself are not held back: only restocking (stock targets and Auto mode) is.
+- Not tested in game. Saved settings: one new option, empty (no limit) to start with.
+
+## 0.22.1
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/0ad5131a8cfd8a7d92174b0ff36abbea38f228c5.zip
 
 A fix: minimized windows no longer blink.
 

@@ -265,3 +265,27 @@ do
 	Cn.own, Cn.due, Cn.sent = {}, {}, {}
 	CB.Char().inMail = {}
 end
+
+print("== max stock value: no new stock while the crafted goods held are worth the limit")
+do
+	local GOODS = 99996
+	R.ClearQueue()
+	CB.Char().stock = { [BOLT] = 9 }
+	O.Set("stockMaxValue", nil)
+	St.Restock()
+	check(R.Queued(3865) ~= nil, "no limit: a restock is queued")
+	CB.db.ledger.lots[GOODS] = { { q = 5, c = 20000, s = "craft", t = time(), ch = CB.CharKey() } }
+	O.Set("stockMaxValue", 50000)
+	St.Restock()
+	check(St.full ~= nil and R.Queued(3865) == nil, "goods worth 1g (5 x 20s at cost, no price) over a 5s limit: the restock comes off")
+	local line
+	for _, l in ipairs(St.lines) do if l.id == BOLT then line = l end end
+	check(line and line.status == "full", "the Stock window says: stock value full")
+	O.Set("stockMaxValue", 500000)
+	St.Restock()
+	check(St.full == nil and R.Queued(3865) ~= nil, "under a 50g limit: restocking again")
+	O.Set("stockMaxValue", nil)
+	CB.db.ledger.lots[GOODS] = nil
+	CB.Char().stock = {}
+	R.ClearQueue()
+end

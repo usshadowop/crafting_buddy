@@ -322,7 +322,7 @@ function S.ProfitSince(since)
 end
 
 -- crafted goods this character still holds (bags, bank, mail, up for sale): units, worth at today's price (the
--- reading, else the usual price), and what they cost. A good: an item no known recipe takes as a reagent.
+-- reading, else the usual price, else what they cost), and what they cost. A good: an item no known recipe takes as a reagent.
 function S.Unsold()
 	local part = {}
 	if CB.Recipes and CB.Recipes.Each then
@@ -342,7 +342,8 @@ function S.Unsold()
 				local r = CB.Prices and CB.Prices.Reading and CB.Prices.Reading(id)
 				local price = (r and r.low) or (CB.History and CB.History.Usual and CB.History.Usual(id)) or CB.TSM("DBMarket", id)
 				units, cost = units + n, cost + c
-				if price then worth = worth + price * n else unpriced = unpriced + n end
+				-- (no price: counted at what it cost, so the stock value limit still sees it)
+				if price then worth = worth + price * n else worth, unpriced = worth + c, unpriced + n end
 			end
 		end
 	end
