@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.23.0
+## 0.24.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Pause buying.
+
+- A "Pause buying" tick box at the bottom of the Shopping window (also in the settings). Ticked, Crafting Buddy
+  buys nothing: the Buy button and key do nothing, vendor mats are not bought, and the order's listings are not
+  read. The next-step key and the scroll wheel skip buying and still craft and post. It stays ticked until you
+  untick it, also after a /reload.
+- Not tested in game. Saved settings: one new option, off to start with.
+
+## 0.23.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/1df5c42fb5835b2f27bdf90243e6de03d5703e74.zip
 
 Max stock value.
 

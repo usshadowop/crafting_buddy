@@ -45,6 +45,9 @@ CB.AddOption({ key = "vendorOverPct", kind = "number", label = "Up to % over the
 	help = "With the box above ticked: the most over the vendor's price a vendor-sold reagent may cost at the auction house, in percent. 25: up to a quarter over it." })
 CB.AddOption({ key = "vendorAuto", kind = "check", label = "Buy vendor mats when a vendor opens", default = true,
 	help = "When you open a vendor, buys the reagents the shopping order says to buy from a vendor (thread, vials, dye) that this vendor sells, only as many as the queue still needs, and says in chat what it bought." })
+CB.AddOption({ key = "buyPaused", kind = "check", label = "Pause buying", default = false,
+	help = "Ticked: Crafting Buddy buys nothing, at the auction house or a vendor: the Buy button and key do nothing, the next-step key and the wheel go on to crafting and posting, and the order's listings are not read. The same tick box is at the bottom of the Shopping window.",
+	onChange = function() O.Redraw() end })
 CB.AddOption({ key = "buySound", kind = "check", label = "Coin sound after each purchase", default = true,
 	help = "Plays the loot-coin sound when a purchase goes through." })
 
@@ -191,6 +194,7 @@ end
 
 -- ask for the listings of a line's item (a request: only when the gate is free)
 function O.Read(line)
+	if O.Paused() then return false end
 	if not line then return false end
 	local why = G.Busy({ press = O.pressing, buy = true })
 	if why then O.waiting = why; return false end
@@ -347,7 +351,9 @@ end
 CB.Every(0.25, function() O.Step() end)
 
 -- The press. Runs the restricted call at once from what was read; never searches inside it.
+function O.Paused() return CB.db and CB.S().buyPaused and true or false end
 function O.Press()
+	if O.Paused() then Print("buying is paused (the tick box at the bottom of the Shopping window).") return false end
 	if not G.open then Print("open the auction house to buy (the order window lists what to buy).") return false end
 	if O.inflight then Print("a purchase is still on its way.") return false end
 	local p = O.prep
@@ -499,6 +505,7 @@ CB.On("MAIL_INBOX_UPDATE", function() O.ReadInbox() end)
 -------------------------------------------------------------------------------
 
 function O.BuyVendorLines(quiet)
+	if O.Paused() then if not quiet then Print("buying is paused (the tick box at the bottom of the Shopping window).") end return 0 end
 	if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return 0 end
 	O.Build()
 	local bought = 0
@@ -585,6 +592,11 @@ do
 	local craftB = UI.Button(win, "CraftingBuddyOrderCraft", "Crafting", 90, function() if CB.Crafter then CB.Crafter.Toggle() end end, "The crafting window: make what the queue needs, one key press at a time.")
 	craftB:SetPoint("BOTTOMRIGHT", -12, 10)
 	-- (0.21.0, Jon) gold now, spent, profit, unsold crafted goods
+	-- (0.24.0, Jon) pause buying
+	local pause = UI.Check(win, "CraftingBuddyPauseBuying", "Pause buying", function(on) CB.Options.Set("buyPaused", on) end,
+		"Ticked: Crafting Buddy buys nothing, at the auction house or a vendor, until you untick it. Crafting and posting go on.")
+	pause:SetPoint("BOTTOMLEFT", 196, 10)
+	oui.pause = pause
 	oui.money = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 52, "")
 	oui.money:SetWidth(OW - 24); oui.money:SetJustifyH("LEFT")
 	oui.spent = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 36, "")
@@ -680,6 +692,9 @@ function O.Draw()
 	oui.buy:SetEnabled(G.open and #lines > 0 and not f)
 	oui.vendor:SetEnabled(MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown() and vendorN > 0 or false)
 	O.DrawMoney()
+	oui.pause:SetChecked(O.Paused())
+	if O.Paused() then oui.next:SetText("|cffff8800Buying is paused.|r Untick Pause buying at the bottom to buy again.") end
+	oui.buy:SetEnabled(G.open and #lines > 0 and not f and not O.Paused())
 end
 local function G0(v) return (v and v ~= 0) and Money(math.abs(v)) or "0" end
 local function Signed(v) return (v or 0) < 0 and ("|cffff4040-" .. G0(v) .. "|r") or G0(v) end

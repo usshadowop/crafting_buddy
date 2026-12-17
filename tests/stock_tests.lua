@@ -289,3 +289,18 @@ do
 	CB.Char().stock = {}
 	R.ClearQueue()
 end
+
+print("== pause buying: the Buy press and the vendor buy nothing; the step goes past buying")
+do
+	local Or = CB.Order
+	O.Set("buyPaused", true)
+	check(CraftingBuddyPauseBuying ~= nil, "a Pause buying tick box in the Shopping window")
+	W.fire("AUCTION_HOUSE_SHOW")
+	local n = #(ah.bought or {})
+	W.press(function() Or.Press() end)
+	check(#(ah.bought or {}) == n and lastChat("paused") ~= nil, "Buy: nothing, and chat says buying is paused")
+	check(Or.BuyVendorLines(true) == 0, "at a vendor: nothing")
+	check(Or.Read({ id = CLOTH }) == false, "no listings read for buying")
+	O.Set("buyPaused", false)
+	W.fire("AUCTION_HOUSE_CLOSED")
+end

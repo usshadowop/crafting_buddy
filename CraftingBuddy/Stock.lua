@@ -280,7 +280,7 @@ function St.Step()
 			local t, _, closed = CB.Crafter.Next()
 			if t or closed then return CB.Crafter.Press() end -- (closed: Press opens that profession first)
 		end
-		if O.prep or O.NextToRead() then return O.Press() end
+		if not O.Paused() and (O.prep or O.NextToRead()) then return O.Press() end
 		if Po and Po.On() and (Po.inflight or Po.NextToRead()) then return Po.Press() end
 		if CB.Crafter.Busy() then return false end -- (crafting, nothing else to do: quiet)
 		if St.saidAt and GetTime() - St.saidAt < 5 then return false end -- (the wheel ticks fast: say it once)
