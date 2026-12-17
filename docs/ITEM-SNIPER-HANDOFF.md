@@ -24,10 +24,10 @@ Both addons load independently and check for each other at `ADDON_LOADED`. Item 
 - Q0.2 `CraftingBuddy.GetCost(itemID)`: exact return values (copper per unit; nil when unknown; a second return for
   the source or the lot count?). Answer:
 - Q0.3 `CraftingBuddy.IsCraftedGood(itemID)`: per character or per account? Answer:
-- Q0.4 `CraftingBuddy.Order()`: the exact item shape (`itemID`, `need`, `vendorMax`, `group`, anything else), and
-  whether Crafting Buddy calls `ItemSniper.ImportList` itself or Item Sniper polls `Order()`. Answer:
-- Q0.5 What Crafting Buddy needs from Item Sniper, final names and signatures: `ImportList(name, items, opts)`,
-  `OnPurchase(cb)`, `OnSale(cb)`, `IsScanning()`, `Lowest(itemID)`. Any added or dropped? Answer:
+- Q0.4 `CraftingBuddy.Order()`: not needed. Crafting Buddy buys its own mats (Jon, 2026-12-17; FOUNDATION.md
+  Choice A), so no order goes to Item Sniper. Answer: dropped.
+- Q0.5 What Crafting Buddy needs from Item Sniper, final names and signatures: `OnSale(cb)`, `IsScanning()`,
+  `Lowest(itemID)` (`ImportList` and `OnPurchase` dropped with Choice A). Any added or dropped? Answer:
 - Q0.6 How an older Item Sniper (without those calls) and an older Crafting Buddy behave together: silent, or a
   chat line naming the version needed? Answer:
 - Q0.7 Where the agreed interface is written up in `usshadowop/wow_addon_notes` (file and section). Answer:
@@ -42,7 +42,7 @@ cost line, "Prices read" line.
 
 - Q1.1 Crafting Buddy's window covers every column and control above? List what it does not. Answer:
 - Q1.2 Does Item Sniper's window go away entirely, or stay behind a setting ("Show the old Crafting window")?
-  Jon's call; record it. Answer:
+  Jon's call; record it. Answer: it goes away entirely (Jon, 2026-12-16).
 - Q1.3 The Windows menu entry "Crafting" under Buying: remove, or make it open Crafting Buddy's window
   (`CraftingBuddy.Toggle()`?). Answer:
 - Q1.4 `/snipe craft` with no argument: remove, or forward to Crafting Buddy's command with a one-line notice?
@@ -78,9 +78,10 @@ cost line, "Prices read" line.
 
 ## 5. Craft reagents when cheaper and the plan (`db.craft.makeSub`, `Craft.need`, `Craft.planText`)
 
-- Q5.1 Crafting Buddy's order carries the make-or-buy decision (the `group` field) so Item Sniper no longer works
-  it out? Exact semantics of `group`: when is a group "covered"? Answer:
-- Q5.2 Does Item Sniper's `Catch.apply` need a new "enough by group" rule, and who writes it? Answer:
+Crafting Buddy buys its own mats, so the make-or-buy plan lives only in Crafting Buddy.
+
+- Q5.1 Does Item Sniper still need `makeSub` / `Craft.need` / `Craft.planText` for anything once its Crafting window
+  is gone? (Expected: no.) Answer:
 
 ## 6. Vendor-sold reagents (`db.craft.vendorBuy`, `Craft.readMerchant`, `Craft.vendorPrice`, `Craft.vendorCap`;
 the cap in `Catch.apply`, Status "buy from vendor")
@@ -93,17 +94,17 @@ the cap in `Catch.apply`, Status "buy from vendor")
 `Craft.have`, `inMail`, `Craft.bought`, `Craft.arrived`, `Craft.readInbox`, `ItemSniper.PressLimit`,
 `ItemSniper.NoWarmup`, Buy lowest listing, the crafting buy equation `db.craft.buy`)
 
-These STAY in Item Sniper under Choice A: the list kind, the enough/need arithmetic, in-mail counting, `PressLimit`,
-`NoWarmup`. What changes is who writes the list.
+Jon, 2026-12-17: Crafting Buddy buys its own mats (FOUNDATION.md, Choice A). It ports this arithmetic and keeps its
+own copies (need, have, in mail, enough, the press limit); Item Sniper no longer receives crafting lists from it.
 
-- Q7.1 Crafting Buddy calls `ItemSniper.ImportList` with `opts.load` = replace or merge? Who decides the list name?
+- Q7.1 Does Item Sniper keep the crafting list kind for lists Jon makes by hand, or drop it with the Crafting
+  window? Jon's call; record it. Answer:
+- Q7.2 If it is dropped: what happens to crafting lists already saved in `ItemSniperDB.lists` (`craft = true`) and
+  watch list items with `catch = "craft"` (turned into plain items, or removed)? Answer:
+- Q7.3 Crafting Buddy migrates `db.craft.inMail` (units bought and still in the mail) on first load? Answer:
+- Q7.4 Does Crafting Buddy read Item Sniper's bank memory (`ItemSniperDB.bank`) when present, or only its own?
   Answer:
-- Q7.2 Does Crafting Buddy want "Buy lowest listing" and the crafting buy equation as order-level options passed
-  in `opts`, or do they stay Item Sniper settings in the Equations window only? Answer:
-- Q7.3 The Saved lists panel's "Crafting lists" heading: keep. Confirm nothing else is needed. Answer:
-- Q7.4 Does Crafting Buddy need `Craft.have` (bags + bank memory + in mail) exposed, or does it count its own?
-  If Item Sniper exposes it: name. Answer:
-- Q7.5 `/snipe craft buy|save|load|merge`: remove once Crafting Buddy writes lists, or keep for hand-made lists?
+- Q7.5 `/snipe craft buy|save|load|merge`: remove with the window (expected), or keep for hand-made lists?
   Answer:
 
 ## 8. Purchases bought for crafting (`db.craft.boughtFor`, `Craft.isCraftBuy`, `Sell.craftWarn`, `Flip.tracks`)
@@ -147,7 +148,7 @@ Crafting Buddy X.Y.Z is built. Item Sniper can drop these crafting features:
 
 Interface (loaded at ADDON_LOADED, all optional):
   CraftingBuddy.GetCost(itemID) -> copper | nil          ...
-  Item Sniper must provide: ImportList(...), OnPurchase(cb), OnSale(cb), IsScanning(), Lowest(id)
+  Item Sniper must provide: OnSale(cb), IsScanning(), Lowest(id)
 
 Remove from Item Sniper:
   - Crafting window (Craft.lua window part), Windows menu entry -> CraftingBuddy.Toggle()
@@ -155,7 +156,7 @@ Remove from Item Sniper:
   - ...
 
 Keep in Item Sniper:
-  - the crafting list kind (catch = "craft", need, inMail, PressLimit, NoWarmup, vendor cap, Buy lowest listing)
+  - the crafting list kind only if Jon keeps it for hand-made lists (section 7)
   - ...
 
 Saved data:

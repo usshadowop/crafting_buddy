@@ -2,8 +2,8 @@
 
 Crafting Buddy is the crafting side of Item Sniper, spun into an addon of its own. This file is the starting
 point: everything Item Sniper does for crafting today, where that code lives, the rules Jon has set, the nine
-goals for the new addon, recommendations on the two choices Jon left open (not yet confirmed), and his answers to
-the plan's questions (section 13). Written against Item Sniper
+goals for the new addon, his two decisions on buying and statistics (section 10), and his answers to the plan's
+questions (section 13). Written against Item Sniper
 **1.164.0** (`main` at commit `7ddad98`, 2026-12-16). Nothing in Crafting Buddy exists yet.
 
 Game: **World of Warcraft: Forever** (interface 16001, the modern `C_AuctionHouse` and `C_TradeSkillUI`). Facts
@@ -219,8 +219,8 @@ From project memory and the Item Sniper code; keep them in Crafting Buddy as the
 3. **A vendor-sold reagent is never bought at the AH at or over the vendor's price**; it stays on the list with
    "buy from vendor" so a listing under the vendor is still bought. Vendor prices: seen at a vendor, else TSM VendorBuy.
 4. **"Count optional reagents" means the game's optional slots**, not intermediates.
-5. **Sniping never gets slower.** Anything Crafting Buddy sends to the auction house shares the one gate [game]
-   with Item Sniper's scan.
+5. **Sniping never gets slower.** Crafting Buddy buys its own mats (section 10), but anything it sends to the
+   auction house shares the one gate [game] with Item Sniper's scan, so it stands back while Item Sniper scans.
 6. **Never the whisper sound.** Options in two places (cog by the X and Options > AddOns, matching exactly, "?" help
    on every option), version shown in the settings window only (`research/OPTIONS-MENUS.md`).
 7. **Forever, not Classic.** No Classic sources.
@@ -275,7 +275,8 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
   a maker recipe, put both the reagent and its own reagents on the order, each with a cap, and let the buyer take
   whichever listing is cheaper per finished unit; retire the other side once enough is in hand. This generalises
   `makeSub` from a plan-time decision to a live one.
-- **Where the buying happens:** see Choice A (section 10).
+- **Where the buying happens:** in Crafting Buddy itself (Choice A, section 10). The queue window is also the
+  buying window.
 
 ### Goal 5. Track prices over time: a heat map of availability and price
 
@@ -291,10 +292,12 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
 
 ### Goal 6. Purchase the items
 
-- **Have:** Item Sniper's whole buy path: matches, the commodity quote and confirm (`ConfirmCommoditiesPurchase`
-  on the quote frame [game]), both-limits guard on the quote (the unit price is most likely an average [source,
-  unverified]), the hardware-event rules, the mixed-tier and partial-gold handling, baits, `PressLimit`.
-- See Choice A. Whatever is chosen, the buying code is not written twice.
+- **Have:** Item Sniper's buy path to learn from (not to call): the commodity quote and confirm
+  (`ConfirmCommoditiesPurchase` on the quote frame [game]), the both-limits guard on the quote (the unit price is
+  most likely an average [source, unverified]), the hardware-event rules, partial gold, `PressLimit` (a press never
+  takes more than is still needed).
+- **New: Crafting Buddy's own buy button** (Choice A, section 10). Simple and one press at a time; no sniping
+  scan, no warm-up, no baits.
 
 ### Goal 7. A crafting window with "next craft" on a hotkey or the scroll wheel
 
@@ -336,48 +339,46 @@ Each: what Item Sniper already has to carry over, what is new, and the client fa
 
 ---
 
-## 10. The two open choices, with recommendations
+## 10. The two choices on buying and statistics (decided by Jon, 2026-12-17)
 
-### Choice A: hand the purchase order to an Item Sniper list, or buy on its own?
+### Choice A: Crafting Buddy buys the mats itself (decided)
 
-**Recommendation: hand it to Item Sniper. Crafting Buddy never buys at the auction house.** Keep one buy path.
+**Jon, 2026-12-17: Crafting Buddy buys its own mats.** Speed is not this project's aim, so Item Sniper's sniping
+machinery is more than the job needs. Crafting Buddy does not hand its order to Item Sniper and does not need Item
+Sniper installed to buy. (The earlier recommendation, one buy path through Item Sniper, is withdrawn.)
 
-Why:
+What that means:
 
-- **Speed is the project's focus, and the gate is shared.** Every auction house message, search or purchase, goes
-  through one throttle [game]. Two addons buying at once do not buy faster; they take turns at the same gate and
-  each slows the other. Item Sniper already arbitrates its own parts (`Flip.holdScan`, `Core.ByHand`); a second
-  buyer would need the same arbitration against it.
-- **The hard parts are done and benched.** Quote-and-confirm on the same frame, the average-price trap on the
-  quote, the 0.3 s `DatabaseError` window after a failed purchase, mixed price tiers, partial gold, baits, warm-up,
-  `PressLimit`, the enough/need/in-mail arithmetic, the vendor cap. `tests/speed.py` guards every release. Writing it
-  again means two code bases to keep fast and two to fix when Forever changes.
-- **Item Sniper already has the list kind.** A crafting list is `{ itemID, qty, need, catch = "craft" }` with
-  `craft = true`; the merge rules for an item on two lists exist (1.109.1). Crafting Buddy's order becomes that list.
+- **A buy button, not a sniper.** The order window (goal 4) has a Buy button and a key binding. Each press buys
+  the next line that is still short: search the item, read its listings, buy up to what is still needed at or under
+  the line's cap. `StartCommoditiesPurchase` and `PlaceBid` run only inside a hardware event [doc], so one press is
+  one purchase (a commodity quote, or one gear listing); `ConfirmCommoditiesPurchase` is not restricted and runs
+  from the quote event [doc]. No background buying, no warm-up, no baits.
+- **Port the logic, not the calls.** Read Item Sniper's buy path and `tests/craft_tests.lua` for the parts that
+  bit it: confirm on the same quote, refuse a quote whose total is over need x cap (the quoted unit price is most
+  likely an average [source, unverified]), wait out the short `DatabaseError` window after a failed purchase,
+  partial gold. `WOW-ADDON-QUICKSTART.md` in the notes has the commodity and gear purchase steps.
+- **The cap per line:** a crafting buy equation like Item Sniper's (`db.craft.buy`, priced from Crafting Buddy's
+  own ladder), and never at or over a known vendor price (rule 3); the line then reads "buy from vendor".
+- **The arithmetic moves with it:** need, have (bags + bank memory + in mail), the "Auction won" mail counting,
+  "enough" stops the line, the component-vs-material pair at buy time (goal 4). In Item Sniper these were
+  `Craft.left`, `Craft.have`, `inMail`, `Craft.bought`, `Craft.arrived`, `Craft.readInbox`; Crafting Buddy keeps its
+  own copies and reads the bank itself.
+- **A purchase goes straight into the reagent ledger** (goal 8) at the price paid.
+- **Sharing the gate with Item Sniper.** Both may be loaded. Every auction house message goes through one
+  throttle [game], and sniping never gets slower (rule 5). So the reader and the Buy button stand back while
+  `ItemSniper.IsScanning()` is true (when Item Sniper is present), and a press that finds the gate busy says so
+  rather than queueing.
+- **Item Sniper's crafting list kind** (`catch = "craft"`, `need`, `PressLimit`'s craft clause, `NoWarmup`, Buy
+  lowest listing, the crafting buy equation) is no longer fed by Crafting Buddy. Whether Item Sniper keeps it for
+  hand-made lists or drops it with its Crafting window is asked in `docs/ITEM-SNIPER-HANDOFF.md`, section 7.
 
-What changes to make it clean:
+### Choice B: Crafting Buddy's own statistics window (decided)
 
-- Item Sniper grows a small import call, `ItemSniper.ImportList(name, items, { craft = true, replace = true })`,
-  so Crafting Buddy never writes into `ItemSniperDB` itself. Items carry `need`, the vendor cap (`vendorMax`) and,
-  for component-vs-material pairs, a `group` so Item Sniper retires the pair once enough finished units are
-  covered (a small addition to `Catch.apply`'s "enough" rule).
-- Item Sniper reports purchases back: `ItemSniper.OnPurchase(callback)` (itemID, qty, unitPrice, time), so the
-  reagent ledger (goal 8) records cost at the moment of purchase. Mail arrival stays in Item Sniper (it already
-  parses the "Auction won" mail).
-- The crafting-side code (`Craft.lua`, the `Catch.apply` craft branches, `NoWarmup`, `PressLimit`'s craft clause)
-  moves out of Item Sniper over time; the `catch = "craft"` list kind and the two calls above stay. Until then the
-  two run side by side; Item Sniper's Crafting window can be hidden by a setting once Crafting Buddy covers it.
-- **Without Item Sniper installed,** Crafting Buddy shows the order with prices and lets the player buy by hand in
-  the game's window. A buy path of its own is not planned; if ever wanted, it would be a one-press "buy the lowest
-  listing of this line" button, written against the same notes, not a scanner.
-
-The alternative (own buying) wins only if Jon wants Crafting Buddy to work on a character without Item Sniper or
-wants to retire Item Sniper's crafting list kind entirely. Neither was asked for.
-
-### Choice B: profit and sales statistics through Item Sniper, or its own interface?
-
-**Recommendation: Crafting Buddy owns the crafting ledger and its own statistics window; Item Sniper stays the
-selling engine and feeds it sales.** Separate ledgers, read-only APIs both ways.
+**Jon, 2026-12-17: Crafting Buddy shows sales and profit statistics in its own window.** It owns the crafting
+ledger; Item Sniper stays the selling engine and feeds it sales. Separate ledgers, read-only APIs both ways.
+(Jon has not said whether Crafting Buddy should read sales without Item Sniper installed, from the "Auction
+successful" mails; ask before building it.)
 
 Why:
 
@@ -409,17 +410,14 @@ Both addons check for the other at `ADDON_LOADED` and work alone without it. Pla
 -- Crafting Buddy exposes (read-only):
 CraftingBuddy.GetCost(itemID)            -> unit cost basis in copper of crafted goods / reagent stock in hand, or nil
 CraftingBuddy.IsCraftedGood(itemID)      -> true when the item is an output of a known recipe of this character
-CraftingBuddy.Order()                    -> the current purchase order: { { itemID, need, vendorMax, group }, ... }
 
 -- Item Sniper exposes:
-ItemSniper.ImportList(name, items, opts) -> saves (and with opts.load, loads) a crafting list; items as above
-ItemSniper.OnPurchase(cb)                -> cb(itemID, qty, unitPrice, time) for every auction house purchase
 ItemSniper.OnSale(cb)                    -> cb(itemID, qty, unitPrice, cutCopper, depositLost, time) for every sale
 ItemSniper.IsScanning()                  -> true while the sniper's scan or a market scan owns the gate
 ItemSniper.Lowest(itemID)                -> the lowest listing as last read, and its age in seconds (nil without)
 ```
 
-Crafting Buddy's reader (goal 2) never sends while `ItemSniper.IsScanning()` is true, and takes `ItemSniper.Lowest`
+Crafting Buddy's reader (goal 2) and its Buy button (Choice A) never send while `ItemSniper.IsScanning()` is true, and takes `ItemSniper.Lowest`
 over its own reading when the age is under its own read interval. Every call is optional: a missing function means
 the other addon is absent or older, and the caller carries on.
 
@@ -433,8 +431,8 @@ the other addon is absent or older, and the caller carries on.
 2. **Prices and the reader** (goals 2 and 5): the ladder ported, the batched reader with the stand-back rule, the
    hourly history, the "Prices read" line.
 3. **Filters and columns** (goal 3), including the crafting-station lookup.
-4. **The order and the hand-off** (goals 4 and 6): the queue window, `ItemSniper.ImportList` and `OnPurchase`
-   on the Item Sniper side (one small Item Sniper release), the reagent ledger (goal 8) recording purchases.
+4. **The order and buying** (goals 4 and 6): the queue window with its Buy button and key binding, the
+   need / have / in-mail arithmetic, the reagent ledger (goal 8) recording each purchase.
 5. **The crafting window and hotkey** (goal 7): craft from the queue, cost basis per craft.
 6. **Statistics** (goal 9): `OnSale`, my sale rate, the stats window, the export, `GetCost` read by Item Sniper.
 7. **Retire** Item Sniper's Crafting window once Crafting Buddy covers it (Jon, 2026-12-16: it goes away, not
@@ -456,4 +454,5 @@ backlog of unverified behaviour.
 4. **Price history:** keep 3 weeks, hourly.
 5. **Crafting stations:** a shipped table by recipe name is fine as the fallback if the game's read fails.
 
-Still open: Choices A and B (section 10). The recommendations stand but Jon has not confirmed them.
+Choices A and B (section 10), 2026-12-17: Crafting Buddy buys its own mats, and shows sales and profit in its own
+window.
