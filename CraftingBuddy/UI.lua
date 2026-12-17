@@ -148,12 +148,19 @@ local function Keep(win)
 	if win.cog then keep[win.cog] = true end
 	return keep
 end
+local function NOSHOW() end
 local function Sweep(win)
 	local keep = Keep(win)
 	for _, list in ipairs({ { win:GetChildren() }, { win:GetRegions() } }) do
 		for _, obj in ipairs(list) do
 			if not keep[obj] and obj.IsShown and obj:IsShown() then
 				obj:Hide()
+				if not win.foldedSet[obj] then win.foldedSet[obj] = true; win.folded[#win.folded + 1] = obj end
+			end
+			-- (0.22.1) a redraw while folded (after each craft, every second at the auction house) called Show on its
+			-- rows and texts, and they blinked in until the next sweep: while folded, Show does nothing on them
+			if not keep[obj] and rawget(obj, "Show") ~= NOSHOW and type(obj) == "table" then
+				obj.Show = NOSHOW
 				if not win.foldedSet[obj] then win.foldedSet[obj] = true; win.folded[#win.folded + 1] = obj end
 			end
 		end
@@ -184,6 +191,7 @@ function UI.Minimize(win, on)
 		win:SetScript("OnUpdate", nil)
 		if win.SetClipsChildren then win:SetClipsChildren(false) end -- (a window folded by 0.12.6 or older)
 		win:SetHeight(win.fullHeight or win:GetHeight())
+		for _, obj in ipairs(win.folded or {}) do if rawget(obj, "Show") == NOSHOW then obj.Show = nil end end
 		for _, obj in ipairs(win.folded or {}) do obj:Show() end
 		win.folded, win.foldedSet = nil, nil
 		win.minimized = false

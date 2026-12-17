@@ -4,9 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.22.0
+## 0.22.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+A fix: minimized windows no longer blink.
+
+- A minimized window (Shopping, Crafting and the rest) had its rows and text flash in and out. Its redraws (after
+  each craft, and every second or two at the auction house) showed them again until the next tidy-up hid them.
+  Now nothing inside a minimized window can be shown until you open it again.
+- Not tested in game. Saved settings unchanged.
+
+## 0.22.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/6cf6471f8c9905e71b24a0b749b119fecec004c2.zip
 
 Cancelling auctions that others have undercut.
 

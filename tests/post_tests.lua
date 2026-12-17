@@ -145,6 +145,7 @@ do
 	local body
 	for _, o in ipairs({ win:GetChildren() }) do if o ~= win.CloseButton and o ~= win.MinimizeButton and o ~= win.cog then body = o break end end
 	body:Show()
+	check(not body:IsShown(), "a part the window's code shows while folded does not appear at all (it blinked in game)")
 	W.run(1)
 	check(not body:IsShown(), "a part shown while folded is put away")
 	win.MinimizeButton:GetScript("OnClick")(win.MinimizeButton)
