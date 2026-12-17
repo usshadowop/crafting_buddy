@@ -66,11 +66,16 @@ function P.VendorPrice(id)
 	return nil
 end
 
--- the most an item may be bought for at the auction house when a vendor sells it: one copper under the vendor
+-- the most an item may be bought for at the auction house when a vendor sells it: one copper under the vendor;
+-- with "Buy vendor mats at the auction house over the vendor price" ticked (Jon, 2026-12-17: so everything can be
+-- done without leaving the auction house), up to that % over the vendor's price
 function P.VendorCap(id)
 	local v = P.VendorPrice(id)
 	if not v then return nil end
-	return math.max(0, math.floor(v) - 1)
+	if CB.db and CB.S().vendorOver then
+		return math.floor(v * (1 + (tonumber(CB.S().vendorOverPct) or 0) / 100)), true
+	end
+	return math.max(0, math.floor(v) - 1), false
 end
 
 -- the lower of the auction house's and the vendor's price, with its source and age

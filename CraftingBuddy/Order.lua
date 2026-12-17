@@ -39,6 +39,10 @@ CB.AddOption({ header = "Buying" })
 CB.AddOption({ key = "buyEq", kind = "text", label = "Buy at most", default = O.DEFAULT_EQ, width = 200,
 	check = function(v) return O.Compile(v) ~= nil, "not an equation (words: Usual, Lowest, Vendor, DBMarket, DBMinBuyout, DBRegionSaleAvg; min(), max(), numbers, money such as 2g50s)" end,
 	help = "The most the Buy button pays for a unit of a reagent, as an equation. Usual is the median of the lowest price over the last three days of Crafting Buddy's readings (TSM's DBMarket until there are some, then the lowest listing now). Usual*1.25 pays up to a quarter over the usual price. Other words: Lowest (the lowest listing now), Vendor, DBMarket, DBMinBuyout, DBRegionSaleAvg, DBRegionMarketAvg; min(a, b), max(a, b); money such as 2g50s. A vendor-sold reagent is never bought at or over the vendor's price, whatever this says." })
+CB.AddOption({ key = "vendorOver", kind = "check", label = "Buy vendor mats here over the vendor price", default = false,
+	help = "Unticked: a reagent a vendor sells (thread, vials, dye) is never bought at the auction house at or over the vendor's price; the order says to buy it from the vendor. Ticked: the auction house may have it up to the % below over the vendor's price, so everything can be bought without leaving the auction house." })
+CB.AddOption({ key = "vendorOverPct", kind = "number", label = "Up to % over the vendor price", default = 25, min = 0, max = 1000, width = 50,
+	help = "With the box above ticked: the most over the vendor's price a vendor-sold reagent may cost at the auction house, in percent. 25: up to a quarter over it." })
 CB.AddOption({ key = "buySound", kind = "check", label = "Coin sound after each purchase", default = true,
 	help = "Plays the loot-coin sound when a purchase goes through." })
 
@@ -108,8 +112,8 @@ end
 function O.Cap(id)
 	local fn = O.Compile(CB.S().buyEq or O.DEFAULT_EQ) or O.Compile(O.DEFAULT_EQ)
 	local cap = fn and fn(id)
-	local vcap = P.VendorCap(id)
-	if vcap and (not cap or cap >= vcap) then return vcap, true end
+	local vcap, over = P.VendorCap(id)
+	if vcap and (over or not cap or cap >= vcap) then return vcap, true end
 	return cap, false
 end
 
@@ -570,7 +574,7 @@ local function ORow(i)
 		if link and link:find("|H", 1, true) then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(CB.ItemLabel(l.id)) end
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(("The queue needs %d; you have %d (%d in bags and bank, %d bought and in the mail)."):format(l.need, l.have, l.held, l.mail), 1, 1, 1, true)
-		if l.cap then GameTooltip:AddLine(("Bought at up to %s each%s."):format(Money(l.cap), l.vendorCapped and " (one copper under the vendor's price)" or (" (Buy at most: " .. (CB.S().buyEq or O.DEFAULT_EQ) .. ")")), 0.8, 0.8, 0.8, true) end
+		if l.cap then GameTooltip:AddLine(("Bought at up to %s each%s."):format(Money(l.cap), l.vendorCapped and (CB.S().vendorOver and (" (up to " .. (tonumber(CB.S().vendorOverPct) or 0) .. "% over the vendor's price)") or " (one copper under the vendor's price)") or (" (Buy at most: " .. (CB.S().buyEq or O.DEFAULT_EQ) .. ")")), 0.8, 0.8, 0.8, true) end
 		local best = CB.History and CB.History.BestText(l.id)
 		if best then GameTooltip:AddLine("Price history: " .. best, 0.8, 0.8, 0.8, true) end
 		GameTooltip:AddLine("Ctrl-click: its price history.", 0.6, 0.6, 0.6, true)

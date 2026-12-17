@@ -87,3 +87,44 @@ do
 	W.slash("stock Bolt of Mageweave 0")
 	check(CB.Char().stock[BOLT] == nil, "a target of 0 removes it")
 end
+
+print("== Auto mode: every recipe the filters show gets the Auto count, once it pays; a hand target wins")
+do
+	R.ClearQueue()
+	W.setBag(BOLT, 0); CB.Char().onAH = { [BOLT] = { n = 0, t = time() + 5 } } -- (none up, as last read)
+	W.run(6)
+	CB.Char().stock = {}
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 30, t = time() }
+	CB.prices.faction.now[CLOTH] = { low = 1000, qty = 300, t = time() + 6 }
+	O.Set("autoOn", true)
+	O.Set("autoStock", 3)
+	St.Restock()
+	local l
+	for _, x in ipairs(St.lines) do if x.id == BOLT then l = x end end
+	check(l and l.auto and l.target == 3 and l.status == "nopay" and R.Queued(3865) == nil, "bolts at 60s do not pay: waiting, nothing queued")
+	CB.prices.faction.now[BOLT] = { low = 9000, qty = 30, t = time() }
+	St.Restock()
+	check(R.Queued(3865) and R.Left(3865) == 3, "bolts at 90s pay: 3 crafts on the queue by themselves")
+	W.slash("stock Bolt of Mageweave 1")
+	check(R.Left(3865) == 1, "a target set by hand wins: 1")
+	W.slash("stock Bolt of Mageweave 0")
+	CB.S().station = "Anvil"
+	St.Restock()
+	check(R.Queued(3865) == nil, "a filter that leaves bolts out: their restock goes")
+	CB.S().station = nil
+	O.Set("autoOn", false)
+	St.Restock()
+	R.ClearQueue()
+end
+
+print("== vendor mats at the auction house over the vendor price, when ticked")
+do
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	local cap, v = CB.Order.Cap(2321)
+	check(cap == 99 and v, "unticked: one copper under the vendor")
+	O.Set("vendorOver", true)
+	O.Set("vendorOverPct", 25)
+	cap, v = CB.Order.Cap(2321)
+	check(cap == 125 and v, "ticked: up to 25% over the vendor's 1s")
+	O.Set("vendorOver", false)
+end

@@ -4,9 +4,30 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.10.0
+## 0.11.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Auto mode, and vendor mats from the auction house when you allow it.
+
+- Auto mode (Settings > Stock, off to start with): every recipe the main window shows with its filters as they are
+  set (station, Min rate, Min profit, Max cost, Can make now, Skill-ups only, I hold the output; hidden recipes
+  left out) gets "Auto mode: keep this many of each" (3 to start with) as its stock target. When one starts to pay
+  under your Selling minimum, its crafts go on the queue by themselves, and the next step (key or scroll wheel)
+  buys the mats, crafts and posts. When it stops paying, or the filters leave it out, its restock goes (crafts
+  already started stay). A target you set for an item by hand wins over the Auto count. The Stock window marks
+  Auto targets and counts the ones waiting until they pay.
+- "Buy vendor mats here over the vendor price" (Settings > Buying, off to start with) with "Up to % over the vendor
+  price" (25 to start with): the order may buy thread, vials and other vendor-sold mats at the auction house up to
+  that much over the vendor's price, so you need not leave the auction house. Unticked, it stays as before: one
+  copper under the vendor's price, else "buy from vendor".
+
+Watch for: Auto mode with loose filters can queue a lot; set Min profit or Min rate in the main window to keep it
+to what sells. Not tested in game. Saved settings: four new options; nothing older changed.
+
+## 0.10.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/c5700ce4f7d73830987ec8d5c860e6406cc38d91.zip
 
 Stock targets with restocking by themselves, and one key (or the scroll wheel) for the next step: buy, craft or post.
 

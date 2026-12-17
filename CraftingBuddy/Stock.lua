@@ -27,6 +27,10 @@ CB.Stock = St
 CB.AddOption({ header = "Stock" })
 CB.AddOption({ key = "stockOn", kind = "check", label = "Restock to the stock targets", default = true,
 	help = "When an item with a stock target (the Stock window, or /cb stock <item> <n>) falls under it, and it still pays under the Selling minimum, the crafts to make up the difference go on the queue: the shopping order then buys the materials and the crafting window makes them." })
+CB.AddOption({ key = "autoOn", kind = "check", label = "Auto mode: stock every recipe that passes the filters", default = false,
+	help = "Ticked: every recipe the main window shows with its filters as they are now (station, Min rate, Min profit, Max cost, Can make now, Skill-ups only, I hold the output; hidden recipes left out) gets the stock count below as its target. As prices move and one starts to pay under your Selling minimum, its crafts go on the queue by themselves; the next step (key or scroll wheel) then buys, crafts and posts them. A target you set for an item by hand wins over this count." })
+CB.AddOption({ key = "autoStock", kind = "number", label = "Auto mode: keep this many of each", default = 3, min = 1, max = 200, width = 40,
+	help = "The stock count Auto mode gives every recipe that passes the filters." })
 CB.AddOption({ key = "stepWheel", kind = "check", label = "Scroll wheel does the next step", default = true,
 	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has it: untick this, or Item Sniper's, to choose." })
 
@@ -83,13 +87,42 @@ function St.Pays(rec)
 	return false, ("under your minimum (%s after the cut, needs %s)"):format(Money(p.value / make), Money(need / make))
 end
 
--- the lines and the queue: { id, target, have, held, ah, short, recipe, crafts, status, why }
+-- Auto mode's targets: the output of every recipe the main window's filters let through, at the Auto count
+function St.AutoTargets(makers)
+	local out = {}
+	if not (CB.db and CB.S().autoOn and CB.Window.Passes) then return out end
+	local n = math.max(1, math.floor(tonumber(CB.S().autoStock) or 3))
+	local hidden = CB.Char().hidden
+	R.Each(function(id, rec, pname)
+		if rec.out and not hidden[id] and makers[rec.out] and makers[rec.out].recipeID == id then
+			local d = { recipeID = id, rec = rec, prof = pname, picked = false, makers = makers }
+			d.p = P.Profit(rec, makers)
+			if CB.Window.Passes(d) then out[rec.out] = n end
+		end
+	end)
+	return out
+end
+
+-- the lines and the queue: { id, target, auto, have, held, ah, short, recipe, crafts, status, why }
 function St.Restock()
 	if not CB.db then return {} end
 	local lines = {}
 	local makers = R.Makers()
-	for id, target in pairs(Targets()) do
-		local l = { id = id, target = target }
+	local all = {}
+	local autos = St.AutoTargets(makers)
+	for id, n in pairs(autos) do all[id] = { n, true } end
+	for id, n in pairs(Targets()) do all[id] = { n, false } end -- (set by hand: wins)
+	-- (an item Auto mode no longer lets through: its restock queue goes)
+	for id in pairs(St.autoWas or {}) do
+		if not all[id] and makers[id] then
+			local q = R.Queued(makers[id].recipeID)
+			if q and q.restock and (q.made or 0) == 0 then CB.Char().queue[makers[id].recipeID] = nil end
+		end
+	end
+	St.autoWas = autos
+	for id, t in pairs(all) do
+		local target = t[1]
+		local l = { id = id, target = target, auto = t[2] }
 		l.have, l.held, l.ah = St.Count(id)
 		l.short = math.max(0, target - l.have)
 		local m = makers[id]
@@ -127,13 +160,27 @@ function St.Restock()
 	St.lines = lines
 	return lines
 end
+local function QueueSig()
+	local bits = {}
+	for id, q in pairs(CB.Char().queue) do bits[#bits + 1] = id .. ":" .. tostring(q.crafts) .. ":" .. tostring(q.made) end
+	table.sort(bits)
+	return table.concat(bits, ",")
+end
 St.Run = UI.Throttled(function()
-	local before = R.QueueCount()
+	if not CB.db then return end
+	local before = QueueSig()
 	St.Restock()
-	local after = R.QueueCount()
-	if before ~= after then R.Changed() end
+	if QueueSig() ~= before then R.Changed() end
 	St.Draw()
 end, 1)
+CB.On("CB_RECIPES", function() if CB.S().autoOn then St.Run() end end)
+CB.On("CB_OPTIONS", function() St.Run() end)
+-- (the main window's filters change Auto mode's list: run again when it redraws)
+do
+	local W = CB.Window
+	local was = W.Refresh
+	W.Refresh = function(...) was(...); if CB.db and CB.S().autoOn then St.Run() end end
+end
 CB.On("CB_SALES", function() St.Run() end)
 CB.On("CB_PRICES", function() St.Run() end)
 CB.On("BAG_UPDATE_DELAYED", function() St.Run() end)
@@ -303,7 +350,10 @@ end
 
 function St.Draw()
 	if not (CB.db and win:IsShown()) then return end
-	local lines = St.lines
+	local lines, waiting = {}, 0
+	for _, l in ipairs(St.lines) do
+		if l.auto and l.status ~= "queued" and l.status ~= "stocked" then waiting = waiting + 1 else lines[#lines + 1] = l end
+	end
 	sui.offset = math.max(0, math.min(sui.offset, #lines - ROWS))
 	for i = 1, ROWS do
 		local l = lines[sui.offset + i]
@@ -311,7 +361,7 @@ function St.Draw()
 		if l then
 			row.line = l
 			local c = row.cells
-			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.target)); c[3]:SetText(tostring(l.held)); c[4]:SetText(tostring(l.ah))
+			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.target) .. (l.auto and " |cff888888(auto)|r" or "")); c[3]:SetText(tostring(l.held)); c[4]:SetText(tostring(l.ah))
 			c[5]:SetText(l.short > 0 and ("|cffffffff%d|r"):format(l.short) or "|cff888888-|r")
 			c[6]:SetText((St.STATUS_TEXT[l.status] or l.status) .. (l.crafts and (" (%d craft%s queued)"):format(l.crafts, l.crafts > 1 and "s" or "") or ""))
 			row:Show()
@@ -321,8 +371,9 @@ function St.Draw()
 		end
 	end
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_STEP")
-	sui.sum:SetText(#lines == 0 and "No targets yet: type an item and how many to keep, then Set."
-		or ("Next step: %s%s."):format(key and ("the " .. key .. " key") or "/cb stepkey <key>", CB.S().stepWheel and " or the scroll wheel" or ""))
+	local auto = CB.S().autoOn and ("|cffffd100Auto mode:|r %d of each recipe the filters show; %d waiting until they pay. "):format(tonumber(CB.S().autoStock) or 3, waiting) or ""
+	sui.sum:SetText(auto .. ((#lines == 0 and not CB.S().autoOn) and "No targets yet: type an item and how many to keep, then Set."
+		or ("Next step: %s%s."):format(key and ("the " .. key .. " key") or "/cb stepkey <key>", CB.S().stepWheel and " or the scroll wheel" or "")))
 end
 win:SetScript("OnShow", function() St.Restock(); St.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
