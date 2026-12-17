@@ -62,7 +62,10 @@ function CB.InitDB()
 	-- is not the output of a ticked recipe or a stock target become "made" (still costed, not offered for sale);
 	-- this runs at CB_LOADED, once the recipes and the queue can be read
 	if db.settingsVersion < 2 then CB.migrateLots = true end
-	db.settingsVersion = math.max(db.settingsVersion, 2)
+	-- (3, 0.29.0, Jon: liquidate "at whatever the lowest price is") the liquidation cut was 10% to start with; left
+	-- at that, it becomes 0: a copper under the lowest
+	if db.settingsVersion < 3 and s.postLiqPct == 10 then s.postLiqPct = 0 end
+	db.settingsVersion = math.max(db.settingsVersion, 3)
 	CB.db = db
 	CB.prices = CraftingBuddyPricesDB
 	return db

@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.28.0
+## 0.29.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Liquidating.
+
+- **Liquidate everything**: a tick box at the top of the Selling window (the same as the setting). Every crafted
+  item goes up at the lowest price on the auction house, a copper under it, whatever it cost. It also sells the
+  leftover materials Crafting Buddy bought at the auction house or made for the queue (wool, bolts) that the queue
+  no longer needs, marked "leftover". Never vendor goods like thread or dye.
+- **One item**: each row of the Selling window has a small tick box at its right end that liquidates just that
+  item. It stays ticked until you untick it.
+- The liquidation cut now starts at 0% (a copper under the lowest). If yours was still at the old 10%, it is set
+  to 0; any other number you chose is kept.
+- Not tested in game. Saved settings: the cut as above; a new list of items ticked to liquidate.
+
+## 0.28.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/d5f134e6a66bc5f29f266bd5b64225963d3fc35a.zip
 
 The vendor finder.
 

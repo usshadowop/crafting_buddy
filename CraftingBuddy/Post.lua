@@ -40,8 +40,8 @@ CB.AddOption({ key = "postAboveCost", kind = "check", label = "Post at anything 
 	help = "Ticked: posts whenever what you get after the cut is more than the item cost you, whatever the minimum profit says." })
 CB.AddOption({ key = "postLiquidate", kind = "check", label = "Liquidate: post at any price", default = false,
 	help = "Ticked: posts everything at any price, the lowest listing less the cut below, to sell fast. No minimum, no cost needed. Untick it when you are done." })
-CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 10, min = 0, max = 90, width = 50,
-	help = "While liquidating: how far under the lowest listing to post, in percent. 10: 10% under it." })
+CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 0, min = 0, max = 90, width = 50,
+	help = "While liquidating: how far under the lowest listing to post, in percent. 0 (to start with): a copper under the lowest. 10: 10% under it." })
 CB.AddOption({ key = "postHours", kind = "number", label = "Auction length (hours: 2, 8 or 24)", default = 24, min = 2, max = 24, width = 40,
 	help = "How long each auction runs: 2, 8 or 24 hours (other numbers take the nearest). The deposit is larger for longer auctions." })
 
@@ -118,6 +118,15 @@ function Po.Build()
 			end
 		end
 	end)
+	-- (0.29.0, Jon) liquidate: everything (the setting, or the tick box at the top), or one item (its row's tick box)
+	local liqAll = s.postLiquidate
+	local liqOne = Po.LiqDB()
+	local function Line(id, n, leftover)
+		local l = { id = id, n = n, cost = L.GetCost(id), commodity = CB.Order.IsCommodity(id), leftover = leftover }
+		l.liq = liqAll or liqOne[id] or false
+		return l
+	end
+	local candidates = {}
 	R.Each(function(_, rec)
 		local id = rec.out
 		if not id or seen[id] then return end
@@ -125,13 +134,35 @@ function Po.Build()
 		if (need[id] or 0) > 0 then return end
 		local n = math.min(CB.InBags(id), L.Crafted(id, nil, not part[id]))
 		if n <= 0 then return end
-		local l = { id = id, n = n, cost = L.GetCost(id), commodity = CB.Order.IsCommodity(id) }
+		candidates[#candidates + 1] = Line(id, n, false)
+	end)
+	-- (0.29.0, Jon) liquidating everything also sells the leftover materials Crafting Buddy bought or made for the
+	-- queue (wool, bolts): what the bags hold over what the queue still needs, up to what the ledger says it bought
+	-- at the auction house or crafted; never vendor goods (thread, dye)
+	if liqAll then
+		local still = P.Need and select(1, P.Need()) or {}
+		local me = CB.CharKey()
+		for id, list in pairs(CB.db.ledger and CB.db.ledger.lots or {}) do
+			if not seen[id] then
+				local ours = 0
+				for _, lot in ipairs(list) do
+					if lot.ch == me and (lot.s == "ah" or lot.s == "made" or lot.s == "made?" or lot.s == "craft?" or lot.s == "craft") then ours = ours + (lot.q or 0) end
+				end
+				local n = math.min(ours, CB.InBags(id) - (still[id] or 0))
+				if n > 0 and part[id] then seen[id] = true; candidates[#candidates + 1] = Line(id, n, true) end
+			end
+		end
+	end
+	for _, l in ipairs(candidates) do
+		local id = l.id
 		l.low, l.fresh, l.listed = Po.Lowest(id)
 		local base = l.low and (l.low - 1) or nil
 		if l.fresh and l.listed == false then base = Fallback(id) end
-		if s.postLiquidate then
+		if l.liq then
 			local ref = l.low or Fallback(id)
-			l.price = ref and math.max(1, math.floor(ref * (1 - (tonumber(s.postLiqPct) or 10) / 100))) or nil
+			local pct = tonumber(s.postLiqPct) or 0
+			-- (0.29.0, Jon: "at whatever the lowest price is") 0%: a copper under the lowest
+			l.price = ref and math.max(1, pct > 0 and math.floor(ref * (1 - pct / 100)) or (l.low and ref - 1 or ref)) or nil
 		else
 			l.price = base and math.max(1, base) or nil
 			if l.cost then
@@ -152,17 +183,23 @@ function Po.Build()
 		if not l.fresh then l.status = "read"
 		elseif l.mine and l.low and l.mine <= l.low then l.status = "lowest"
 		elseif not l.price then l.status = "noprice"
-		elseif s.postLiquidate then l.status = "post"
+		elseif l.liq then l.status = "post"
 		elseif l.vendor and net and net <= l.vendor then l.status = "vendor"
 		elseif not l.cost then l.status = "nocost"
 		elseif net <= l.cost then l.status = "loss"
 		elseif l.price < l.floor then l.status = "low"
 		else l.status = "post" end
 		lines[#lines + 1] = l
-	end)
+	end
 	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
 	Po.lines = lines
 	return lines
+end
+
+-- the items to liquidate one by one: CB.db.liquidate[itemID] = true (the row's tick box)
+function Po.LiqDB()
+	CB.db.liquidate = type(CB.db.liquidate) == "table" and CB.db.liquidate or {}
+	return CB.db.liquidate
 end
 
 function Po.Next()
@@ -226,7 +263,7 @@ function Po.Press()
 	local loc = Where(l.id)
 	if not loc then Print("%s is not in the bags.", CB.ItemLabel(l.id)) return false end
 	local dur = Po.Duration()
-	local liq = CB.S().postLiquidate
+	local liq = l.liq
 	local qty = l.commodity and l.n or 1
 	Po.inflight = { id = l.id, n = qty, price = l.price, at = GetTime() }
 	if not Po.own[l.id] or l.price < Po.own[l.id].unit then Po.own[l.id] = { unit = l.price, t = time() } end
@@ -333,9 +370,14 @@ do
 	pui.cancelText:SetPoint("RIGHT", cb, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
-	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+	-- (0.29.0, Jon) liquidate everything: the same as the setting
+	local la = UI.Check(win, "CraftingBuddyLiquidateAll", "Liquidate everything", function(on) CB.Options.Set("postLiquidate", on); Po.Redraw() end,
+		"Ticked: every crafted item is posted at the lowest price on the auction house (a copper under it), whatever it cost, and so are the leftover materials Crafting Buddy bought or made for the queue (wool, bolts) that the queue no longer needs. Never vendor goods. Untick it when you are done. Each row's L box liquidates just that item.")
+	la:SetPoint("TOPRIGHT", -140, -28)
+	pui.liqAll = la
 	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
-		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" }, { "", 605, 110 } }
+		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" }, { "", 605, 85 } }
 	Po.COLS = heads
 	for _, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
@@ -367,11 +409,23 @@ local function Row(i)
 			CB.S().postAboveCost and "plus a copper" or ("plus " .. (tonumber(CB.S().postMinPct) or 0) .. "%" .. ((tonumber(CB.S().postMinGold) or 0) > 0 and (" and plus " .. Money(CB.S().postMinGold)) or ""))), 0.8, 0.8, 0.8, true) end
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
-		if CB.S().postLiquidate then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
+		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
 		if Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- (0.29.0, Jon) liquidate this item
+	local lq = CreateFrame("CheckButton", "CraftingBuddyPostLiq" .. i, row, "UICheckButtonTemplate")
+	lq:SetSize(18, 18)
+	lq:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	lq:SetScript("OnClick", function(self)
+		local l = row.line
+		if not l then return end
+		Po.LiqDB()[l.id] = self:GetChecked() and true or nil
+		Po.Redraw()
+	end)
+	UI.Tip(lq, "Liquidate this item: post it at the lowest price on the auction house (a copper under it), whatever it cost. Stays ticked until you untick it.")
+	row.liq = lq
 	pui.rows[i] = row
 	return row
 end
@@ -390,7 +444,9 @@ function Po.Draw()
 			local c = row.cells
 			c[1]:SetText(CB.ItemLabel(l.id)); c[2]:SetText(tostring(l.n)); c[3]:SetText(m(l.cost))
 			c[4]:SetText(l.listed == false and "|cff888888none listed|r" or m(l.low)); c[5]:SetText(m(l.price)); c[6]:SetText(m(l.floor))
-			c[7]:SetText(Po.STATUS_TEXT[l.status] or l.status)
+			c[7]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status))
+			row.liq:SetChecked(l.liq and true or false)
+			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
 			row:Show()
 		elseif row then
 			row.line = nil
@@ -410,6 +466,7 @@ function Po.Draw()
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
 	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
 	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)
+	pui.liqAll:SetChecked(CB.S().postLiquidate and true or false)
 	local Cn = CB.Cancel
 	local ct = Cn and Cn.Text() or ""
 	if ct == "" and G.open and Cn and #Cn.own > 0 then

@@ -95,6 +95,29 @@ do
 	check(line(BOLT).status == "nocost", "not liquidating, no cost: not posted (/cb cost)")
 end
 
+print("== liquidate one item (its row's box), or everything with the leftover materials")
+do
+	O.Set("postLiqPct", 0)
+	Po.own = {}
+	Po.LiqDB()[BOLT] = true
+	local l = line(BOLT)
+	check(l.liq and l.status == "post" and l.price == 5999, "the row's box: posted a copper under the lowest 60s, whatever it cost: " .. tostring(l.price))
+	Po.LiqDB()[BOLT] = nil
+	check(not line(BOLT).liq, "unticked: the normal rules again")
+	-- leftover cloth Crafting Buddy bought for the queue, and thread from a vendor
+	CB.db.ledger.lots[4338] = { { q = 7, c = 1000, s = "ah", t = time(), ch = CB.CharKey() } }
+	W.setBag(4338, 7)
+	CB.prices.faction.now[4338] = { low = 1200, qty = 50, t = time() }
+	Po.readAt[4338] = time()
+	check(line(4338) == nil, "not liquidating: leftover materials are not offered")
+	O.Set("postLiquidate", true)
+	local c = line(4338)
+	check(c and c.leftover and c.n == 7 and c.status == "post" and c.price == 1199, "liquidate everything: the 7 leftover cloth go up a copper under the lowest")
+	O.Set("postLiquidate", false)
+	CB.db.ledger.lots[4338] = nil
+	W.setBag(4338, 0)
+end
+
 print("== Item Sniper's statuses: due, yours lowest, loss, vendor")
 do
 	CB.db.ledger.lots[BOLT] = nil
