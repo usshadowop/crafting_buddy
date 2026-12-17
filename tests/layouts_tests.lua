@@ -31,6 +31,12 @@ do
 	check(main:IsShown() and pt == "TOPLEFT" and rel == UIParent and relPt == "BOTTOMLEFT" and x == 100 and y == 700, "the main window is anchored back at (100, 700), open")
 	check(order:IsShown() and order.minimized == true, "Shopping open and folded again")
 	check(not _G.CraftingBuddyCrafter:IsShown(), "the Crafting window, open before the load, closed as the layout had it")
+	-- (0.35.0) expanded in the layout, folded now: it comes back expanded
+	UI.Minimize(main, true)
+	L.Load("Shop")
+	check(main.minimized == false and order.minimized == true, "each window minimized or expanded as the layout has it")
+	local states, open, folded = L.States("Shop")
+	check(open == 2 and folded == 1 and #states >= 2, "the layout's states: 2 open, 1 minimized")
 	check(L.Load("Nope") == false, "a name not saved: false")
 	W.slash("layout save Evening")
 	check(CB.db.layouts.Evening ~= nil and lastChat("\"Evening\" saved") ~= nil, "/cb layout save <name>")

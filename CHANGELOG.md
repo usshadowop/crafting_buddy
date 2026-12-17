@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.35.0
+
+- **Saved layouts remember whether each window was minimized or expanded.** A layout stores this along with where each window is and whether it's open. Loading a layout minimizes or expands each window to match, including one that is folded right now.
+- Each row in the Layouts window now shows how many windows the layout opens and how many of those are minimized. Hovering the row lists every open window as minimized or expanded.
+- Not tested in game. Saved layouts keep working: the minimized state was already being saved, and it is now shown and checked by tests.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.34.0
 
 - **The Selling window has two profit columns:** "Profit each" for one item, and "Profit, all" for every one you hold. For example, 2 boots at 2s each show 2s and 4s. A loss shows in red brackets.
@@ -13,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - The window is wider to fit the new columns.
 - Not tested in game. Saved settings are unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/ab99c9768f97bd4c2a4b2ce48e223032a0bd7ef3.zip
 
 ## 0.33.1
 

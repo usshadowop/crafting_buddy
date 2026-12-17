@@ -91,6 +91,23 @@ function L.Load(name)
 	return true
 end
 
+-- (0.35.0, Jon) what a layout holds for each window: open or closed, folded (minimized) or expanded
+function L.States(name)
+	local store = Store()
+	local lay = store and store[Clean(name)]
+	local out, open, folded = {}, 0, 0
+	if type(lay) ~= "table" then return out, 0, 0 end
+	for _, win in ipairs(UI.windows) do
+		local e = not SKIP[win.cbName] and lay[win.cbName]
+		if type(e) == "table" then
+			local title = win.title and win.title.GetText and win.title:GetText() or win.cbName
+			out[#out + 1] = { title = title, open = e.open and true or false, min = e.min and true or false }
+			if e.open then open = open + 1; if e.min then folded = folded + 1 end end
+		end
+	end
+	return out, open, folded
+end
+
 function L.Delete(name)
 	name = Clean(name)
 	local store = Store()
@@ -165,7 +182,13 @@ local function Row(i)
 	r.label:SetPoint("LEFT", 4, 0)
 	r.label:SetJustifyH("LEFT")
 	r:SetScript("OnClick", function(self) if L.Load(self.layout) then CB.Print("window layout \"%s\" loaded.", self.layout) end end)
-	UI.Tip(r, "A click puts every window where this layout has it, opens the ones it had open and closes the others.")
+	UI.Tip(r, function()
+		local lines = { "A click puts every window where this layout has it, opens the ones it had open and closes the others, each folded or expanded as it was saved." }
+		for _, w in ipairs(L.States(r.layout)) do
+			if w.open then lines[#lines + 1] = ("%s: open, %s"):format(w.title, w.min and "minimized" or "expanded") end
+		end
+		return table.concat(lines, "\n")
+	end)
 	r.place = {}
 	local prev
 	for _, p in ipairs(L.PLACES) do
@@ -195,7 +218,9 @@ function L.Refresh()
 	for i, name in ipairs(names) do
 		local r = Row(i)
 		r.layout = name
-		r.label:SetText(name == (CB.db and CB.db.layout) and ("|cff80c0ff%s|r"):format(name) or name)
+		local _, open, folded = L.States(name)
+		local text = name == (CB.db and CB.db.layout) and ("|cff80c0ff%s|r"):format(name) or name
+		r.label:SetText(text .. ("  |cff888888%d open, %d minimized|r"):format(open, folded))
 		for key, b in pairs(r.place) do
 			local on = L.Defaults()[key] == name
 			local fs = b:GetFontString()
