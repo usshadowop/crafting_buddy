@@ -154,7 +154,7 @@ function Vd.Needs()
 	O.Build()
 	local out = {}
 	for _, l in ipairs(O.lines) do
-		if l.left > 0 and (l.status == "vendor" or l.vendorCapped or (CB.db.vendorBuy and CB.db.vendorBuy[l.id])) then
+		if O.FromVendor(l) then
 			out[#out + 1] = { id = l.id, left = l.left, sellers = Vd.Sellers(l.id) }
 		end
 	end

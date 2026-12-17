@@ -509,16 +509,29 @@ CB.On("MAIL_INBOX_UPDATE", function() O.ReadInbox() end)
 -- Buying the vendor lines at an open vendor (a click of yours)
 -------------------------------------------------------------------------------
 
+-- is this line one to buy from a vendor? The one test for the Vendor finder (who to visit) and the purchase at an
+-- open vendor, so that a vendor the finder sent you to never refuses to buy. (0.38.0, seen in game: Fine Thread at
+-- 90c from the vendor and 88c at the auction house had status "buy", the finder listed it, and the vendor bought
+-- nothing.) A vendor's price is the floor, so anything a vendor is known to sell is bought there when you stand at one.
+function O.FromVendor(l)
+	return l.left > 0 and (l.status == "vendor" or l.vendorCapped or (CB.db and CB.db.vendorBuy and CB.db.vendorBuy[l.id])) and true or false
+end
+
 function O.BuyVendorLines(quiet)
 	if O.Paused() then if not quiet then Print("buying is paused (the tick box at the bottom of the Shopping window).") end return 0 end
 	if not (GetMerchantNumItems and GetMerchantItemID and BuyMerchantItem) then return 0 end
 	O.Build()
 	local bought = 0
 	for _, l in ipairs(O.lines) do
-		if l.left > 0 and l.vendorCapped and l.status ~= "buy" then
+		if O.FromVendor(l) then
 			for i = 1, GetMerchantNumItems() or 0 do
 				if GetMerchantItemID(i) == l.id then
-					local _, stack = CB.MerchantItem(i)
+					local _, stack, avail = CB.MerchantItem(i)
+					if tonumber(avail) == 0 then
+						Print("%s: this vendor is sold out of it right now (limited stock); try again later.", CB.ItemLabel(l.id))
+						bought = bought + 1 -- (it sells it: not "sells none")
+						break
+					end
 					stack = math.max(1, tonumber(stack) or 1)
 					local packs = math.ceil(l.left / stack)
 					local maxStack = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 20

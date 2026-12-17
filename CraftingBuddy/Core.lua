@@ -149,6 +149,16 @@ function CB.On(event, fn)
 	table.insert(listeners[event], fn)
 end
 -- call the listeners of one of the addon's own events ("CB_PRICES" and the like): never registered with the game
+-- (0.38.0) The game's "CraftingBuddy has been blocked from an action only available to the Blizzard UI" box never
+-- says which action. These two events do (ADDON_ACTION_FORBIDDEN is the box; ADDON_ACTION_BLOCKED is silent):
+-- say it in chat so the owner can report it. Not paused-guarded: a report is never an action.
+local function Blocked(kind) return function(addon, fn)
+	if addon ~= CB.ADDON then return end
+	CB.Print("|cffff4040the game %s this addon's call of %s.|r Please report it (and /console taintLog 1, then /reload, writes the stack to Logs\\taint.log).", kind, tostring(fn))
+end end
+CB.On("ADDON_ACTION_FORBIDDEN", Blocked("blocked"))
+CB.On("ADDON_ACTION_BLOCKED", Blocked("silently blocked"))
+
 function CB.Fire(event, ...)
 	for _, fn in ipairs(listeners[event] or {}) do fn(...) end
 end
@@ -355,7 +365,8 @@ CB.paused = false
 -- events a paused addon still takes: loading, logging out (saving), and the game telling us a window closed, so
 -- that nothing believes the auction house, mailbox, vendor or bank is still open when it resumes
 CB.PAUSE_OK = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true, PLAYER_LOGOUT = true,
-	AUCTION_HOUSE_CLOSED = true, MERCHANT_CLOSED = true, MAIL_CLOSED = true, BANKFRAME_CLOSED = true, TRADE_SKILL_CLOSE = true }
+	AUCTION_HOUSE_CLOSED = true, MERCHANT_CLOSED = true, MAIL_CLOSED = true, BANKFRAME_CLOSED = true, TRADE_SKILL_CLOSE = true,
+	ADDON_ACTION_FORBIDDEN = true, ADDON_ACTION_BLOCKED = true }
 
 function CB.Paused() return CB.paused end
 

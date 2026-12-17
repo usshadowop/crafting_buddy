@@ -101,7 +101,7 @@ function C_MerchantFrame.GetItemInfo(i)
 	local m = W.merchant[i]
 	if not m then return nil end
 	return { name = (W.items[m.itemID] and W.items[m.itemID].name) or "?", texture = 1, price = m.price, stackCount = m.stack or 1,
-		numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
+		numAvailable = m.avail or -1, isPurchasable = true, isUsable = true, hasExtendedCost = false }
 end
 function GetMerchantItemID(i) return W.merchant[i] and W.merchant[i].itemID end
 function GetMerchantNumItems() return #W.merchant end

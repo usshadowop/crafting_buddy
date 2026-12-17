@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.38.0
+
+- **A vendor you stand at now buys everything the Vendor finder sent you there for.** Seen in game: Fine Thread was 90c at Daniel Bartlett and 88c at the auction house, so the Shopping order said "buy at the auction house" and the vendor bought nothing, while the Vendor finder still listed him. The finder and the purchase at an open vendor now use one test: anything a vendor is known to sell is bought there when you open that vendor (the vendor's price is the floor; a copper or two is not worth the walk back).
+- **Sold out is said.** When a vendor has limited stock of a reagent and has none right now, chat says so instead of buying nothing in silence.
+- **The "blocked from an action" box now names the action.** The game's popup ("CraftingBuddy has been blocked from an action only available to the Blizzard UI") never says which call it was. Crafting Buddy now listens for the game's own report and prints the function's name in red in chat. If the box shows again, paste that chat line; `/console taintLog 1` then /reload also writes the full stack to `Logs\taint.log`.
+  - What was blocked when pinging a vendor is not yet known: the Ping button is the same secure macro button as Ench Seller Helper's Find (`/cleartarget`, `/targetexact`, `/tm`, `/ping`), and the screenshot's chat shows the ping itself went out ("On my way to: Daniel Bartlett"). The chat line will say.
+- Not tested in game. Saved settings are unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.37.0
 
 - **"In mail" column in the Sales and profit window** (open it with the Stats button or `/cb stats`). It counts auctions that have sold but whose gold you have not taken from the mail yet. The total line at the top says "N sold, in the mail (about X more once taken)". Hover a line to see how many are in the mail and what they should bring.
@@ -14,7 +24,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - The window is a little wider to fit the column.
 - Not tested in game: the exact text of the chat line on Forever is taken from the game's string table and not yet seen. Saved data is unchanged (the waiting sales already saved gain a price).
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/7bb6f6c30a898f77ce3c4054142398f08ad39d0c.zip
 
 ## 0.36.0
 

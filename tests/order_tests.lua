@@ -208,3 +208,35 @@ do
 	check(c == 100 and n >= 5, "a vendor purchase of a reagent goes into the ledger")
 	check(CraftingBuddy.GetCost(2321) == 100, "CraftingBuddy.GetCost, the interface for Item Sniper")
 end
+
+print("== (0.38.0) a vendor you stand at sells what the finder lists, even when the auction house is a copper cheaper")
+do
+	R.ClearQueue()
+	W.profs = { { name = "Tailoring", rank = 200, max = 225, line = 197 } }
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[12053] = W.recipe(12053, "Black Mageweave Gloves", 10024, 1, { { 4339, 2 }, { 2321, 2 } }),
+	} })
+	W.closeTrade()
+	W.bags = {}
+	local keepLots, keepVendor = CB.db.ledger.lots[2321], CB.db.vendorBuy[2321]
+	CB.db.vendorBuy[2321] = { unit = 90, t = time() }
+	CB.prices.faction.now[2321] = { low = 88, qty = 5000, t = time() } -- (a live reading under the vendor's price)
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	O.Build()
+	local by = {}
+	for _, l in ipairs(O.lines) do by[l.id] = l end
+	check(by[2321] and by[2321].status == "buy" and by[2321].vendorCapped, "Fine Thread: 88c listed under the 89c cap, so the order says buy at the auction house")
+	check(O.FromVendor(by[2321]), "but the Vendor finder still lists it (a vendor sells it)")
+	W.merchant = { { itemID = 2321, price = 90, stack = 1 } }
+	W.merchantBuys = {}
+	W.chat = {}
+	check(O.BuyVendorLines(true) == 1 and #W.merchantBuys == 1 and W.merchantBuys[1].qty == 4, "at the vendor it is bought: 4 Fine Thread (the finder and the purchase use the one test)")
+	-- sold out (limited stock, 0 left): say so instead of buying nothing in silence
+	W.merchant = { { itemID = 2321, price = 90, stack = 1, avail = 0 } }
+	W.merchantBuys = {}
+	O.BuyVendorLines(true)
+	check(#W.merchantBuys == 0 and lastChat("sold out") ~= nil, "a vendor sold out of it says so")
+	W.merchant = {}
+	CB.db.ledger.lots[2321], CB.db.vendorBuy[2321], CB.prices.faction.now[2321] = keepLots, keepVendor, nil
+	R.ClearQueue()
+end
