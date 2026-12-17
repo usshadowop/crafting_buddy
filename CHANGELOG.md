@@ -4,9 +4,32 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.3.0
+## 0.4.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+Crafting Buddy crafts the queue, one key press at a time, and knows what each crafted item cost.
+
+- The "Crafting" button (main window or shopping window, or `/cb craft`) opens the crafting window: first what is to
+  be made first (bolts and other intermediates the plan makes rather than buys), then the queued recipes. Each line
+  says how many are left, how many the bags allow, and "ready", "open Tailoring" or which reagent is short.
+- It opens by itself when you open a profession that has something to make (an option).
+- The Craft button, a key (Key Bindings > AddOns > Crafting Buddy, or `/cb craftkey <key>`), or the scroll wheel
+  while both the crafting window and a profession window are open (an option; the wheel goes back to the camera
+  when either closes) makes the next craft: as many as are still to make and the bags allow, in one go.
+- Every craft of a known recipe is counted, also the ones you make in the game's own window: the queue counts it
+  (a recipe leaves the queue when all its crafts are made), and the ledger takes its reagents out first in, first
+  out and records the output at what they cost. Reagents bought before Crafting Buddy have no price in the ledger:
+  they are valued at today's price and the lot is marked as partly a guess (`/cb cost` sets a price).
+- A key to open and close the main window.
+
+Watch for: whether a press crafts at all (if nothing happens, tell me: the game may want its own window's button),
+whether each craft is counted once (watch the Left column). Not tested in game: all of it. Saved settings: two new
+options (Scroll wheel crafts, Open with the profession window).
+
+## 0.3.0
+
+Build: https://github.com/usshadowop/crafting_buddy/archive/17617f9b1279ccb1e3dfbb38ec152067ec543ee2.zip
 
 Crafting Buddy buys the reagents your queue needs, one purchase per press, and remembers what each one cost.
 
@@ -14,7 +37,7 @@ Crafting Buddy buys the reagents your queue needs, one purchase per press, and r
   hold in bags, bank and the mail, with intermediates made from cheaper parts listed under "Make first". It opens by
   itself when you open the auction house and the queue needs something.
 - Each line has a cap: the most it pays a unit. The cap comes from an equation you set in the options (Buying, Buy
-  up to; `Usual*1.25` by default, where Usual is the item's usual lowest price over the last three days, or TSM's
+  at most; `Usual*1.25` by default, where Usual is the item's usual lowest price over the last three days, or TSM's
   value until there are readings). A reagent a vendor sells is capped one copper under the vendor's price, and is
   never bought at the auction house at or over it: those lines say "vendor", and the order window's "Buy vendor
   items here" button buys them at an open merchant.
@@ -30,7 +53,7 @@ Crafting Buddy buys the reagents your queue needs, one purchase per press, and r
 - A coin sound plays after a purchase (an option; never the whisper sound).
 
 Watch for: the cap the order shows before you press; whether the quote check cancels when it should. Not tested in
-game: all of this, the key binding included. Saved settings: new options (Buy up to, Purchase sound), a new ledger
+game: all of this, the key binding included. Saved settings: new options (Buy at most, Coin sound after each purchase), a new ledger
 table, and the units in the mail are now counted per character.
 
 ## 0.2.0

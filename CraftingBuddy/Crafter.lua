@@ -1,0 +1,296 @@
+--[[
+	Crafting Buddy  -  the crafting window and the next-craft key (FOUNDATION.md goals 7 and 8).
+
+	* What to make, in order: first what the make-first plan says (intermediates such as bolts, made from cheaper
+	  parts or from materials you hold), then the queued recipes. Each line: crafts still to make, how many the bags
+	  allow now, and whether its profession window is open.
+	* The next craft is the first line whose profession window is open and whose reagents are in the bags. A press
+	  (the Craft button, the key under Key Bindings > AddOns, or the scroll wheel while both windows are open) makes
+	  as many of it as are still to make and the bags allow, with one C_TradeSkillUI.CraftRecipe call [doc; whether it
+	  needs the profession window open or a key press on Forever is unverified, so it is only ever called from a
+	  press with the window open].
+	* Every craft of a known recipe is counted when UNIT_SPELLCAST_SUCCEEDED names the recipe's spell for the player
+	  [unverified on Forever], whether it was started here or in the game's window: a queued recipe counts towards
+	  its crafts (Recipes.Made), and the ledger takes its reagents out first in, first out and records a lot of the
+	  output at what they cost (reagents with no lot are valued at today's price, and the lot says so).
+]]
+
+local CB = _G.CraftingBuddy
+local P, R, L, UI = CB.Prices, CB.Recipes, CB.Ledger, CB.UI
+local Print, Money = CB.Print, CB.Money
+
+local C = { tasks = {} }
+CB.Crafter = C
+
+CB.AddOption({ header = "Crafting" })
+CB.AddOption({ key = "craftWheel", kind = "check", label = "Scroll wheel crafts", default = true,
+	help = "While the crafting window and a profession window are both open, a turn of the scroll wheel (over the world, not over a list) makes the next craft, like the Craft button. The wheel goes back to the camera when either window closes." })
+CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profession window", default = true,
+	help = "Opens the crafting window when you open a profession that has something to make for the queue." })
+
+-- the profession whose window is open now (its name as the recipes are filed under), or nil
+function C.OpenProf()
+	if not R.open or not C_TradeSkillUI then return nil end
+	local info = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
+	return info and info.professionName or nil
+end
+
+-- the lines of the window: { id, rec, prof, left, can, first (make-first plan), open }
+function C.Build()
+	local tasks, seen = {}, {}
+	if not CB.db then C.tasks = tasks return tasks end
+	local _, _, plan = P.Need()
+	local open = C.OpenProf()
+	local function add(id, left, first)
+		if left <= 0 then return end
+		local rec, prof = R.Get(id)
+		if not rec then return end
+		local t = seen[id]
+		if t then t.left = t.left + left return end
+		local can, short, need = R.Craftable(rec)
+		t = { id = id, rec = rec, prof = prof, left = left, can = can or 0, short = short, shortN = need, first = first, open = (open == prof) }
+		seen[id] = t
+		tasks[#tasks + 1] = t
+	end
+	for _, rid in ipairs(plan.order) do add(rid, plan.crafts[rid] or 0, true) end
+	R.Each(function(id) if R.Queued(id) then add(id, R.Left(id), false) end end)
+	C.tasks = tasks
+	return tasks
+end
+
+-- the next craft: the task and how many; or nil and why not
+function C.Next()
+	local tasks = C.Build()
+	if #tasks == 0 then return nil, "nothing queued: tick recipes in the main window" end
+	local closed
+	for _, t in ipairs(tasks) do
+		if t.can > 0 then
+			if t.open then return t, math.min(t.left, t.can) end
+			closed = closed or t
+		end
+	end
+	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name) end
+	local t = tasks[1]
+	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
+end
+
+-- a press: make the next craft (from a key, the button or the wheel)
+function C.Press()
+	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return false end
+	if UnitCastingInfo and UnitCastingInfo("player") then return false end -- (one at a time: the wheel ticks fast)
+	local t, n = C.Next()
+	if not t then Print("nothing to craft now: %s.", n) return false end
+	if not (C_TradeSkillUI and C_TradeSkillUI.CraftRecipe) then Print("this client cannot craft from an addon.") return false end
+	if C_TradeSkillUI.GetRecipeInfo and not C_TradeSkillUI.GetRecipeInfo(t.id) then
+		Print("%s is not in the open profession window.", t.rec.name) return false
+	end
+	C_TradeSkillUI.CraftRecipe(t.id, n)
+	C.last = { id = t.id, n = n, at = GetTime() }
+	Print("crafting %d x %s.", n, t.rec.name)
+	return true
+end
+function CraftingBuddy_CraftPressed(keystate)
+	if keystate == "up" then return end
+	C.Press()
+end
+BINDING_NAME_CRAFTINGBUDDY_CRAFT = "Crafting Buddy: make the next craft"
+BINDING_NAME_CRAFTINGBUDDY_TOGGLE = "Crafting Buddy: open or close the main window"
+function CraftingBuddy_TogglePressed(keystate)
+	if keystate == "up" then return end
+	CB.Window.Toggle()
+end
+
+-------------------------------------------------------------------------------
+-- Counting crafts and their cost
+-------------------------------------------------------------------------------
+
+-- one craft of a recipe was made: the queue, the ledger. Returns the output's unit cost.
+function C.Crafted(id, rec)
+	local total, guessed = 0, 0
+	for _, r in ipairs(rec.reagents or {}) do
+		if not r.opt and (r.n or 0) > 0 then
+			local cost, _, unknown = L.Take(r.id, r.n)
+			total = total + (cost or 0)
+			if unknown and unknown > 0 then
+				local price = P.UnitPrice(r.id)
+				total = total + (price or 0) * unknown
+				guessed = guessed + unknown
+			end
+		end
+	end
+	local make = math.max(1, rec.make or 1)
+	local unit = total / make
+	if rec.out then L.Add(rec.out, make, unit, guessed > 0 and "craft?" or "craft") end
+	R.Made(id, 1)
+	CB.Fire("CB_LEDGER")
+	return unit
+end
+
+local cast = CreateFrame("Frame")
+cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
+	if CB.Secret(unit) or CB.Secret(spellID) or unit ~= "player" or not CB.db then return end
+	local rec = R.Get(spellID)
+	if rec then C.Crafted(spellID, rec) end
+end)
+
+-------------------------------------------------------------------------------
+-- The scroll wheel (override bindings while both windows are open; never in combat)
+-------------------------------------------------------------------------------
+
+local wheelBtn = CreateFrame("Button", "CraftingBuddyWheelButton", UIParent)
+wheelBtn:SetSize(1, 1)
+wheelBtn:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -50, 50)
+wheelBtn:RegisterForClicks("AnyDown")
+wheelBtn:SetScript("OnClick", function() C.Press() end)
+local owner = CreateFrame("Frame")
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+
+local CW, ROWS, ROW_H, ROWS_Y = 620, 12, 18, -92
+local win = UI.Window("CraftingBuddyCrafter", { title = "Crafting: what the queue makes", width = CW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 200, y = 60 })
+win:EnableMouseWheel(true)
+C.frame = win
+local cui = { rows = {}, offset = 0 }
+C.ui = cui
+
+function C.ApplyWheel()
+	if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+	if InCombatLockdown and InCombatLockdown() then return end
+	ClearOverrideBindings(owner)
+	if CB.db and CB.S().craftWheel and win:IsShown() and R.open then
+		SetOverrideBindingClick(owner, true, "MOUSEWHEELUP", "CraftingBuddyWheelButton")
+		SetOverrideBindingClick(owner, true, "MOUSEWHEELDOWN", "CraftingBuddyWheelButton")
+	end
+end
+
+do
+	local b = UI.Button(win, "CraftingBuddyCraftButton", "Craft", 120, function() C.Press() end)
+	b:SetPoint("TOPLEFT", 12, -30)
+	b:SetHeight(30)
+	UI.Tip(b, function()
+		local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CRAFT")
+		return "Makes the next craft: as many as are still to make and the bags allow. "
+			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy, or /cb craftkey <key>.")
+			.. (CB.S().craftWheel and " The scroll wheel does it too while a profession window is open." or "")
+	end)
+	cui.craft = b
+	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
+	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
+	for _, fs in ipairs({ cui.next, cui.sub }) do
+		fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+	end
+	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 } }
+	C.COLS = heads
+	for _, h in ipairs(heads) do
+		local l = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
+		l:SetWidth(h[3]); l:SetJustifyH(h[4] or "LEFT")
+	end
+end
+
+local function Row(i)
+	if cui.rows[i] then return cui.rows[i] end
+	local row = CreateFrame("Button", "CraftingBuddyCrafterRow" .. i, win)
+	row:SetSize(CW - 24, ROW_H)
+	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.cells = {}
+	for k, h in ipairs(C.COLS) do
+		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		fs:SetPoint("LEFT", h[2], 0)
+		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+		row.cells[k] = fs
+	end
+	row:SetScript("OnEnter", function(self)
+		local t = self.task
+		if not t then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(t.rec.name)
+		GameTooltip:AddLine(t.first and "Made first: the queue's recipes use it, and making it is cheaper than buying it (or its materials are held)."
+			or "On the queue.", 0.8, 0.8, 0.8, true)
+		for _, r in ipairs(t.rec.reagents or {}) do
+			if not r.opt then
+				local have = CB.InBags(r.id)
+				GameTooltip:AddDoubleLine(("%d x %s"):format(r.n, CB.ItemLabel(r.id)), ("%d in bags"):format(have), 1, 1, 1, have >= r.n and 0.5 or 1, have >= r.n and 1 or 0.4, 0.4)
+			end
+		end
+		local cost = t.rec.out and L.GetCost(t.rec.out)
+		if cost then GameTooltip:AddLine(("Made ones cost %s each (first in, first out)."):format(Money(cost)), 0.8, 0.8, 0.8, true) end
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	cui.rows[i] = row
+	return row
+end
+
+function C.Draw()
+	if not (CB.db and win:IsShown()) then return end
+	local t0, why = C.Next()
+	local tasks = C.tasks
+	cui.offset = math.max(0, math.min(cui.offset, #tasks - ROWS))
+	for i = 1, ROWS do
+		local t = tasks[cui.offset + i]
+		local row = cui.rows[i] or (t and Row(i))
+		if t then
+			row.task = t
+			local c = row.cells
+			c[1]:SetText((t == t0 and "|cff00ff00> |r" or "") .. t.rec.name .. (t.first and " |cffffd100(first)|r" or ""))
+			c[2]:SetText(tostring(t.left))
+			c[3]:SetText(t.can > 0 and tostring(math.min(t.can, t.left)) or "|cffff60600|r")
+			if t.can <= 0 then
+				c[4]:SetText(("|cffff6060needs %d more %s|r"):format(t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?"))
+			elseif not t.open then
+				c[4]:SetText(("|cffffd100open %s|r"):format(t.prof))
+			else
+				c[4]:SetText("|cff00ff00ready|r")
+			end
+			row:Show()
+		elseif row then
+			row.task = nil
+			row:Hide()
+		end
+	end
+	if t0 then
+		cui.next:SetText(("Next: |cffffffff%d x %s|r"):format(why, t0.rec.name))
+	else
+		cui.next:SetText("Nothing to craft now: " .. why .. ".")
+	end
+	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CRAFT")
+	cui.sub:SetText(key and ("Craft key: " .. key .. ".") or "No key bound: Options > Key Bindings > AddOns, or /cb craftkey <key>.")
+	cui.craft:SetEnabled(t0 ~= nil)
+end
+C.Redraw = UI.Throttled(function() C.Draw() end, 0.15)
+CB.On("CB_RECIPES", function() C.Redraw() end)
+CB.On("CB_PRICES", function() C.Redraw() end)
+CB.On("CB_OPTIONS", function() C.ApplyWheel() end)
+CB.On("BAG_UPDATE_DELAYED", function() C.Redraw() end)
+CB.On("PLAYER_REGEN_ENABLED", function() C.ApplyWheel() end)
+CB.On("TRADE_SKILL_SHOW", function()
+	-- (Recipes.lua sets R.open on the same event; a moment later, so the list is read)
+	CB.After(0.6, function()
+		if CB.S().craftAuto and not win:IsShown() then
+			local prof = C.OpenProf()
+			for _, t in ipairs(C.Build()) do if t.prof == prof then win:Show() break end end
+		end
+		C.ApplyWheel(); C.Redraw()
+	end)
+end)
+CB.On("TRADE_SKILL_CLOSE", function() CB.After(0, function() C.ApplyWheel(); C.Redraw() end) end)
+win:SetScript("OnShow", function() C.ApplyWheel(); C.Draw() end)
+win:SetScript("OnHide", function() C.ApplyWheel() end)
+win:SetScript("OnMouseWheel", function(_, delta) cui.offset = math.max(0, cui.offset - delta * 3); C.Draw() end)
+
+function C.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
+CB.Window.AddButton("CraftingBuddyCraftingButton", "Crafting", 90, function() C.Toggle() end, "The crafting window: make what the queue needs, one key press at a time.")
+
+CB.Command("craft", function() C.Toggle() end, "craft - the crafting window")
+CB.Command("craftkey", function(rest)
+	local key = CB.Trim(rest):upper()
+	if key == "" then Print("/cb craftkey <key>: binds the next-craft key (e.g. /cb craftkey F10).") return end
+	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return end
+	SetBinding(key, "CRAFTINGBUDDY_CRAFT")
+	if SaveBindings then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1) end
+	Print("%s makes the next craft.", key)
+end, "craftkey <key> - the key that makes the next craft")

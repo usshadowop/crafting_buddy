@@ -57,6 +57,23 @@ C_TradeSkillUI = {
 	IsTradeSkillGuild = function() return false end,
 	IsNPCCrafting = function() return false end,
 	IsTradeSkillReady = function() return W.trade ~= nil end,
+	GetCraftableCount = function(id) return W.craftable and W.craftable[id] or 0 end,
+	-- (CB) a craft: logged to W.crafted; unless W.craftFails, each cast takes its reagents out of the bags, puts the
+	-- output in and fires UNIT_SPELLCAST_SUCCEEDED for the player at once (no cast time in the stub)
+	CraftRecipe = function(id, n)
+		n = n or 1
+		W.crafted[#W.crafted + 1] = { id = id, n = n, hw = W.hw }
+		local r = W.trade and W.trade.recipes[id]
+		if not r or W.craftFails then return end
+		for i = 1, n do
+			for _, slot in ipairs(r.sch.reagentSlotSchematics) do
+				if slot.required then W.takeFromBags(slot.reagents[1].itemID, slot.quantityRequired) end
+			end
+			W.giveToBags(r.sch.outputItemID, r.sch.quantityMin or 1)
+			W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-" .. id .. "-" .. i, id)
+		end
+		W.fire("BAG_UPDATE_DELAYED")
+	end,
 }
 -- (CB) helpers that build a recipe as the game hands it over
 function W.recipe(id, name, out, make, slots, extra)

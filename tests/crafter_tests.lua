@@ -1,0 +1,70 @@
+-- Crafter.lua: the crafting window, the next craft, counting crafts and their cost.
+local T = ...
+local W, check, lastChat = T.W, T.check, T.lastChat
+local CB = CraftingBuddy
+local C, L, R = CB.Crafter, CB.Ledger, CB.Recipes
+
+local function tailoring()
+	return { name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", 4339, 1, { { 4338, 5 } }),
+		[12053] = W.recipe(12053, "Black Mageweave Gloves", 10024, 1, { { 4339, 2 }, { 2321, 2 } }),
+	} }
+end
+
+print("== the crafting window: bolts first, then the gloves")
+do
+	R.ClearQueue()
+	for _, id in ipairs({ 4338, 4339, 2321, 10024 }) do W.setBag(id, 0); CB.db.ledger.lots[id] = nil; CB.db.ledger.unknown[id] = nil end
+	CB.Char().inMail = {}
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	W.tsm.DBMarket[4338] = 1000; W.tsm.DBMarket[4339] = 9000
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	local tasks = C.Build()
+	check(#tasks == 2 and tasks[1].id == 3865 and tasks[1].first and tasks[1].left == 4 and tasks[2].id == 12053 and tasks[2].left == 2,
+		"two lines: 4 bolts first, then 2 gloves")
+	local t, why = C.Next()
+	check(t == nil and why:find("Mageweave Cloth"), "nothing in the bags: it says which reagent is short (" .. tostring(why) .. ")")
+	W.setBag(4338, 20); W.setBag(2321, 4)
+	L.Add(4338, 20, 1000, "ah"); L.Add(2321, 4, 100, "vendor")
+	t, why = C.Next()
+	check(t == nil and why == "open Tailoring to make Bolt of Mageweave", "reagents held, the profession closed: open Tailoring")
+	W.chat = {}
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == 0 and lastChat("open Tailoring") ~= nil, "a press with the window closed crafts nothing and says why")
+end
+
+print("== a press makes the next craft; every craft is counted, its cost into the ledger")
+do
+	W.chat = {}
+	W.openTrade(tailoring())
+	W.run(1)
+	check(C.frame:IsShown(), "the crafting window opens with the profession that has something to make")
+	check(W.overrides.MOUSEWHEELUP == "CraftingBuddyWheelButton", "the scroll wheel crafts while both windows are open")
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == 1 and W.crafted[1].id == 3865 and W.crafted[1].n == 4, "one press: 4 bolts in one CraftRecipe")
+	check(W.bagCount(4339) == 4 and W.bagCount(4338) == 0, "bags: 4 bolts, the cloth used")
+	check(L.GetCost(4339) == 5000, "each bolt cost 5 x 10s of cloth, first in, first out")
+	W.run(1)
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == 2 and W.crafted[2].id == 12053 and W.crafted[2].n == 2, "the next press: 2 gloves")
+	check(L.GetCost(10024) == 2 * 5000 + 2 * 100, "a glove cost 2 bolts and 2 thread: 1g2s")
+	check(R.Queued(12053) == nil and lastChat("all 2 crafts") ~= nil, "both made: off the queue")
+	local t, why = C.Next()
+	check(t == nil and why:find("nothing queued"), "nothing left to craft")
+end
+
+print("== a craft by hand in the game's window counts too; a reagent with no lot is valued at today's price")
+do
+	R.Pick(12053, true); R.SetCrafts(12053, "3")
+	W.setBag(4339, 2); W.setBag(2321, 2)
+	CB.db.ledger.lots[10024] = nil
+	C_TradeSkillUI.CraftRecipe(12053, 1) -- (the game's own Create button)
+	check(R.Queued(12053).made == 1, "the queue counts it")
+	local lots = CB.db.ledger.lots[10024]
+	check(lots and lots[1].s == "craft?" and lots[1].c == 2 * 9000 + 2 * 100, "bolts with no lot at TSM's 90s: the lot says it is partly a guess")
+	W.closeTrade()
+	W.run(1)
+	check(next(W.overrides) == nil, "the wheel is given back when the profession window closes")
+	C.frame:Hide()
+	R.ClearQueue()
+end
