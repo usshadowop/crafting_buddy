@@ -237,7 +237,7 @@ end
 
 function St.ReadOwned()
 	if not (C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions) then return false end
-	if next(Targets()) == nil then return false end
+	-- (0.31.0: read whether or not you keep stock targets: the sale rate and the On AH column need it too)
 	if G.Busy() then St.wantOwned = true return false end
 	St.wantOwned = nil
 	return G.Send(function() C_AuctionHouse.QueryOwnedAuctions({}) end)
@@ -246,9 +246,15 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	if not (CB.db and C_AuctionHouse.GetNumOwnedAuctions) then return end
 	local counts, soldN = {}, {}
 	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+	local Sa = CB.Sales
+	if Sa then Sa.owned = {} end
 	for i = 1, C_AuctionHouse.GetNumOwnedAuctions() or 0 do
 		local a = C_AuctionHouse.GetOwnedAuctionInfo(i)
 		local id = a and a.itemKey and a.itemKey.itemID
+		if id and not CB.Secret(id) and Sa and a.auctionID then
+			if a.status == sold then Sa.SeenSold(a.auctionID, id, a.quantity or 1)
+			else Sa.owned[a.auctionID] = { id = id, n = a.quantity or 1 } end
+		end
 		if id and not CB.Secret(id) then
 			if a.status ~= sold then counts[id] = (counts[id] or 0) + (a.quantity or 1)
 			else soldN[id] = (soldN[id] or 0) + (a.quantity or 1) end

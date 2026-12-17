@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.31.0
+
+- **My rate now follows sales and cancels as they happen.** It used to count a sale only after you took the gold from the mailbox. Your saved data showed 3 recorded sales against many "Sold" rows, so it read 0.00.
+  - A sale counts the moment the Auctions tab shows it as Sold. Taking its mail later doesn't count it twice.
+  - A cancel counts when it's made, by Crafting Buddy, Item Sniper or the game's own button. Its "Auction canceled" mail doesn't count it twice.
+- **What My rate measures now:** of your auctions of that item that ended in the last 30 days, the share that sold (sold divided by sold + expired + cancelled). Auctions still up don't count either way, and an item with no ended auctions shows "-".
+- **Rate changes go into the log** under the new "rate" kind, for example "A cancellation changed Greater Magic Wand's sale rate to 0.50 (was 1.00)".
+- Your own auctions are read every time you open the auction house, even with no stock targets set.
+- **Auctions run 2 hours by default.** The Selling window has 2h, 8h and 24h buttons, and the one in use is green. The same setting appears in the options.
+- Saved settings: an auction length left at the old 24-hour default moves to 2 hours once. The sales data gains two small tables.
+- Not tested in game yet.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.30.0
 
 - A queued craft whose item now sells at a loss, or under your Selling minimum, is **held**: Crafting Buddy will not make it, and the Crafting window shows "held" with the reason. This catches a price drop between buying the materials and crafting (the Runecloth Belt case).
@@ -13,7 +27,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Make-first parts such as bolts are still made for the crafts that pay.
 - Not tested in game yet. Saved settings are unchanged apart from the new option.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/ea17ba2ee0946739b6b0245c7cb7050b9efab227.zip
 
 ## 0.29.0
 

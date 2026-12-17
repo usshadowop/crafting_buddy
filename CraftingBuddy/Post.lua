@@ -42,12 +42,12 @@ CB.AddOption({ key = "postLiquidate", kind = "check", label = "Liquidate: post a
 	help = "Ticked: posts everything at any price, the lowest listing less the cut below, to sell fast. No minimum, no cost needed. Untick it when you are done." })
 CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 0, min = 0, max = 90, width = 50,
 	help = "While liquidating: how far under the lowest listing to post, in percent. 0 (to start with): a copper under the lowest. 10: 10% under it." })
-CB.AddOption({ key = "postHours", kind = "number", label = "Auction length (hours: 2, 8 or 24)", default = 24, min = 2, max = 24, width = 40,
-	help = "How long each auction runs: 2, 8 or 24 hours (other numbers take the nearest). The deposit is larger for longer auctions." })
+CB.AddOption({ key = "postHours", kind = "number", label = "Auction length (hours: 2, 8 or 24)", default = 2, min = 2, max = 24, width = 40,
+	help = "How long each auction runs: 2 (the shortest, to start with), 8 or 24 hours; other numbers take the nearest. The deposit is larger for longer auctions. The Selling window's 2h / 8h / 24h buttons set it too." })
 
 -- the duration index the game wants: 1, 2, 3 = 2, 8, 24 hours
 function Po.Duration()
-	local h = tonumber(CB.S().postHours) or 24
+	local h = tonumber(CB.S().postHours) or 2
 	if h <= 5 then return 1 elseif h <= 16 then return 2 end
 	return 3
 end
@@ -376,6 +376,18 @@ do
 		"Ticked: every crafted item is posted at the lowest price on the auction house (a copper under it), whatever it cost, and so are the leftover materials Crafting Buddy bought or made for the queue (wool, bolts) that the queue no longer needs. Never vendor goods. Untick it when you are done. Each row's L box liquidates just that item.")
 	la:SetPoint("TOPRIGHT", -140, -28)
 	pui.liqAll = la
+	-- (0.31.0, Jon) the auction length, 2 hours to start with: three buttons, the one in use lit
+	pui.hours = {}
+	local prev
+	for k, h in ipairs({ 24, 8, 2 }) do
+		local b = UI.Button(win, "CraftingBuddyPostHours" .. h, h .. "h", 40, function() CB.Options.Set("postHours", h); Po.Redraw() end,
+			("Auctions run %d hours. The deposit is larger for longer auctions; 2 hours sells fastest or comes back soonest."):format(h))
+		if prev then b:SetPoint("RIGHT", prev, "LEFT", -2, 0) else b:SetPoint("TOPRIGHT", -12, -52) end
+		prev = b
+		pui.hours[h] = b
+	end
+	local hl = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 0, 0, "Length:")
+	hl:ClearAllPoints(); hl:SetPoint("RIGHT", prev, "LEFT", -4, 0)
 	local heads = { { "Item", 0, 200 }, { "In bags", 205, 50, "RIGHT" }, { "Cost", 260, 80, "RIGHT" }, { "Lowest", 345, 80, "RIGHT" },
 		{ "Post at", 430, 80, "RIGHT" }, { "Minimum", 515, 80, "RIGHT" }, { "", 605, 85 } }
 	Po.COLS = heads
@@ -434,6 +446,12 @@ local function m(v) return v and Money(v) or "|cff888888-|r" end
 
 function Po.Draw()
 	if not (CB.db and win:IsShown()) then return end
+	local d = Po.Duration()
+	for h, b in pairs(pui.hours or {}) do
+		local on = (h == 2 and d == 1) or (h == 8 and d == 2) or (h == 24 and d == 3)
+		if b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
+		b:SetText(on and ("|cff00ff00%dh|r"):format(h) or (h .. "h"))
+	end
 	local lines = Po.Build()
 	pui.offset = math.max(0, math.min(pui.offset, #lines - ROWS))
 	for i = 1, ROWS do

@@ -257,3 +257,12 @@ do
 	check(CB.Ledger.Crafted(BOLT, nil, false) == 0, "parts: made lots do not")
 	CB.db.ledger.lots[PANTS] = nil; CB.db.ledger.lots[BOLT] = nil
 end
+
+print("== auctions run 2 hours to start with; the 2h / 8h / 24h buttons change it")
+do
+	check(CB.Post.Duration and CB.Post.Duration() == 1, "2 hours (the game's index 1)")
+	W.click(_G.CraftingBuddyPostHours24)
+	check(CB.S().postHours == 24 and CB.Post.Duration() == 3, "24h pressed: 24 hours")
+	W.click(_G.CraftingBuddyPostHours2)
+	check(CB.S().postHours == 2, "back to 2")
+end

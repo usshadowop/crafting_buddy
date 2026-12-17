@@ -377,3 +377,27 @@ do
 	O.Set("vendorFind", true); O.Set("vendorAuto", true)
 	R.ClearQueue()
 end
+
+print("== My rate: a Sold row counts at once (once, not again with its mail); a cancel counts when made; each change is logged")
+do
+	local St2 = CB.Stats
+	local CANCELLED = 0
+	S.DB().sold, S.DB().returned, S.DB().soldWaiting, S.DB().rates = {}, {}, {}, {}
+	ah.owned = { { auctionID = 9201, itemID = BOLT, quantity = 1, sold = true, incoming = 8000 },
+		{ auctionID = 9202, itemID = BOLT, quantity = 1, unitPrice = 8000, timeLeftSeconds = 80000 } }
+	C_AuctionHouse.QueryOwnedAuctions({}); W.run(1)
+	check(St2.MyRate(BOLT) == 1, "the Sold row: 1 of 1 ended sold, before any mail: " .. tostring(St2.MyRate(BOLT)))
+	C_AuctionHouse.QueryOwnedAuctions({}); W.run(1)
+	check(S.WaitingUnits(BOLT) == 1, "read again: still counted once")
+	S.Record("Bolt of Mageweave", 1, 8000, 400)
+	check(S.WaitingUnits(BOLT) == 0 and St2.MyRate(BOLT) == 1, "its mail taken: a sale, not two")
+	W.press(function() C_AuctionHouse.CancelAuction(9202) end)
+	check(math.abs(St2.MyRate(BOLT) - 0.5) < 0.001, "a cancel: 1 of 2")
+	local found
+	for _, e in ipairs(CB.db.log or {}) do if e.m:find("A cancellation changed") and e.m:find("0.50") then found = true end end
+	check(found, "the log: a cancellation changed the sale rate to 0.50")
+	W.inbox = { { sender = "Auction House", subject = "Auction canceled: Bolt of Mageweave", items = { { name = "Bolt of Mageweave", itemID = BOLT, count = 1 } } } }
+	TakeInboxItem(1, 1); W.run(1)
+	check(#S.DB().returned == 1, "the cancel's mail is not counted again")
+	W.fire("AUCTION_HOUSE_CLOSED"); ah.owned = {}
+end

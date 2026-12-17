@@ -34,7 +34,7 @@ local function DB()
 	local db = CB.db
 	db.sales = type(db.sales) == "table" and db.sales or {}
 	local s = db.sales
-	for _, k in ipairs({ "sold", "made", "posted", "returned", "names", "spent" }) do
+	for _, k in ipairs({ "sold", "made", "posted", "returned", "names", "spent", "soldWaiting", "rates" }) do
 		if type(s[k]) ~= "table" then s[k] = {} end
 	end
 	return s
@@ -110,12 +110,51 @@ function S.Record(name, n, gross, cut, t)
 	sale.cost = cost
 	if unknown > 0 then sale.unknown = unknown end
 	table.insert(DB().sold, sale)
+	S.TakeWaiting(id, n)
 	local profit = S.Profit(sale)
 	Print("sold %d %s for %s%s.", n, CB.ItemLabel(id), Money(gross - (cut or 0)),
 		profit and (": profit " .. Money(profit)) or " (cost unknown: /cb cost)")
 	if CB.Log then CB.Log("sale", "sold %d %s for %s after the cut%s", n, CB.ItemLabel(id), Money(gross - (cut or 0)), profit and (", profit " .. Money(profit)) or ", cost unknown") end
-	CB.Fire("CB_SALES", id)
+	CB.Fire("CB_SALES", id, "a sale")
 	return sale
+end
+
+-- (0.31.0, Jon) a sale counts for the sale rate the moment the Auctions tab shows it Sold, before its mail comes:
+-- soldWaiting[auctionID] = { id, n, t } until the mail's gold is taken (then it is a sale) or 31 days pass
+function S.SeenSold(auctionID, id, n)
+	if not (auctionID and id) or S.Known and not S.Known(id) then return end
+	local w = DB().soldWaiting
+	if w[auctionID] then return end
+	w[auctionID] = { id = id, n = n or 1, t = time() }
+	CB.Fire("CB_SALES", id, "a sale")
+end
+function S.TakeWaiting(id, n)
+	local w, best, bk = DB().soldWaiting, nil, nil
+	for k, e in pairs(w) do
+		if e.id == id and (not best or (e.n == n) and best.n ~= n or (e.n == n) == (best.n == n) and e.t < best.t) then best, bk = e, k end
+	end
+	if bk then w[bk] = nil end
+end
+function S.WaitingUnits(id, since)
+	local n = 0
+	for k, e in pairs(DB().soldWaiting) do
+		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
+		elseif e.id == id and e.t >= (since or 0) then n = n + e.n end
+	end
+	return n
+end
+-- the auctions you have up, as last read (auctionID -> { id, n }): for cancels made by any addon or by hand
+S.owned = {}
+if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.CancelAuction then
+	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
+		if CB.paused or not CB.db then return end
+		local a = S.owned[auctionID]
+		if not (a and S.Known(a.id)) then return end
+		S.owned[auctionID] = nil
+		-- counted now; its "Auction canceled" mail, when taken, is then not counted again
+		table.insert(DB().returned, { t = time(), id = a.id, n = a.n, lost = 0, ch = CB.CharKey(), cancel = true, mail = true })
+		CB.Fire("CB_SALES", a.id, "a cancellation")
+	end)
 end
 
 -- a sale's profit after the cut and the cost; nil while part of the cost is unknown
@@ -152,6 +191,7 @@ local function Patterns()
 		if fmt ~= "" then
 			local pat = "^" .. fmt:lower():gsub("[%%%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%%%s", "(.+)") .. "$"
 			out[#out + 1] = pat
+			if fmt == AUCTION_REMOVED_MAIL_SUBJECT then out.cancel = pat end
 		end
 	end
 	return out
@@ -174,6 +214,11 @@ local function OnTakeItem(i)
 				if it and CB.ItemName(it) then id = it; DB().names[CB.ItemName(it)] = it end
 			end
 			if id and S.Known(id) then
+				if pat == Patterns().cancel then
+					for _, e in ipairs(DB().returned) do
+						if e.mail and e.id == id then e.mail = nil; return end
+					end
+				end
 				local key = i .. "|" .. subject
 				if S.lastReturn and S.lastReturn.key == key and GetTime() - S.lastReturn.at < 2 then return end
 				S.lastReturn = { key = key, at = GetTime() }
@@ -182,7 +227,7 @@ local function OnTakeItem(i)
 				for _, p in ipairs(DB().posted) do if p.id == id then deposits = deposits + (p.deposit or 0) end end
 				local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
 				table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
-				CB.Fire("CB_SALES", id)
+				CB.Fire("CB_SALES", id, "an expired auction")
 			end
 			return
 		end

@@ -6,8 +6,8 @@
 	what the units sold cost (first in, first out), deposits lost, and the profit. The heading row sorts. Export
 	shows one line per sale in an edit box to copy (ctrl-A, ctrl-C). Ctrl-click a line: the item's price history.
 
-	Stats.MyRate(itemID) is the main window's "My rate" column: units sold / units posted over the last 30 days
-	(nil when nothing was posted).
+	Stats.MyRate(itemID) is the main window's "My rate" column: of the auctions that ended in the last 30 days, the
+	share that sold (sold / (sold + expired + cancelled)); nil when none ended. Each change goes into the log.
 ]]
 
 local CB = _G.CraftingBuddy
@@ -20,15 +20,33 @@ CB.Stats = St
 St.RANGES = { 7, 30, 90, 0 } -- days; 0: all
 St.RATE_DAYS = 30
 
+-- (0.31.0, Jon) of your auctions of the item that ended in the last 30 days, the share that sold: sales (counted
+-- as soon as the Auctions tab shows them Sold, before the mail), against expired and cancelled ones (a cancel
+-- counts when it is made). Auctions still up do not count either way. nil when none has ended.
 function St.MyRate(id)
 	if not CB.db or not id then return nil end
 	local since = time() - St.RATE_DAYS * 86400
-	local posted = S.PostedUnits(id, since)
-	if posted <= 0 then return nil end
-	local sold = 0
-	for _, s in ipairs(S.DB().sold) do if s.id == id and s.t >= since then sold = sold + s.n end end
-	return math.min(1, sold / posted)
+	local db = S.DB()
+	local sold = S.WaitingUnits(id, since)
+	for _, s in ipairs(db.sold) do if s.id == id and s.t >= since then sold = sold + s.n end end
+	local gone = 0
+	for _, r in ipairs(db.returned) do if r.id == id and r.t >= since then gone = gone + r.n end end
+	if sold + gone <= 0 then return nil end
+	return sold / (sold + gone)
 end
+CB.On("CB_SALES", function(id, why)
+	if CB.paused or not (CB.db and id and why) then return end
+	local rate = St.MyRate(id)
+	if not rate then return end
+	local rates = S.DB().rates
+	local was = rates[id]
+	rates[id] = rate
+	if was and math.abs(was - rate) < 0.005 then return end
+	if CB.Log then
+		CB.Log("rate", "%s changed %s's sale rate to %.2f%s", (why:gsub("^%l", string.upper)), CB.ItemLabel(id), rate,
+			was and (" (was %.2f)"):format(was) or "")
+	end
+end)
 
 -- the lines of the table over the last `days` days (0: all): { id, made, posted, sold, returned, gross, net, cost,
 -- unknown (units sold with no cost), lost, profit (nil while unknown units remain) }; and the totals

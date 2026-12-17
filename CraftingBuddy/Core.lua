@@ -65,7 +65,9 @@ function CB.InitDB()
 	-- (3, 0.29.0, Jon: liquidate "at whatever the lowest price is") the liquidation cut was 10% to start with; left
 	-- at that, it becomes 0: a copper under the lowest
 	if db.settingsVersion < 3 and s.postLiqPct == 10 then s.postLiqPct = 0 end
-	db.settingsVersion = math.max(db.settingsVersion, 3)
+	-- (0.31.0, Jon) auctions run 2 hours to start with: a length left at the old 24-hour default moves to 2
+	if db.settingsVersion < 4 and (tonumber(s.postHours) or 24) == 24 then s.postHours = 2 end
+	db.settingsVersion = math.max(db.settingsVersion, 4)
 	CB.db = db
 	CB.prices = CraftingBuddyPricesDB
 	return db

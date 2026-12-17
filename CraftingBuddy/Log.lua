@@ -15,8 +15,8 @@ local Log = { KEEP = 3000 }
 CB.ActivityLog = Log
 
 Log.KINDS = { buy = "|cff00ff00buy|r", vendor = "|cff00ff00vendor|r", craft = "|cffffd100craft|r", post = "|cff66ccffpost|r",
-	sale = "|cff00ff00sale|r", cancel = "|cffff8800cancel|r", restock = "|cffffd100restock|r", info = "|cff888888note|r" }
-Log.ORDER = { "all", "buy", "vendor", "craft", "post", "sale", "cancel", "restock", "info" }
+	sale = "|cff00ff00sale|r", cancel = "|cffff8800cancel|r", restock = "|cffffd100restock|r", rate = "|cff66ccffrate|r", info = "|cff888888note|r" }
+Log.ORDER = { "all", "buy", "vendor", "craft", "post", "sale", "cancel", "restock", "rate", "info" }
 
 local function DB()
 	CB.db.log = type(CB.db.log) == "table" and CB.db.log or {}
