@@ -545,3 +545,34 @@ do
 	CB.prices.faction.now[BOLT], CB.prices.faction.now[4338] = nil, nil
 	R.ClearQueue()
 end
+
+print("== Auto mode: a recipe's own Crafts number is its stock count, in place of Auto keeps")
+do
+	R.ClearQueue()
+	CB.Char().stock = {}
+	CB.Char().autoOff = {}
+	CB.Char().autoCount = {}
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { 4338, 5 } }) } })
+	W.closeTrade()
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 30, t = time() }
+	CB.prices.faction.now[4338] = { low = 100, qty = 300, t = time() }
+	W.setBag(BOLT, 0)
+	O.Set("autoStock", 3)
+	O.Set("autoOn", true)
+	local mk = R.Makers()
+	check(St.AutoTargets(mk)[BOLT] == 3, "no number of its own: Auto keeps (3)")
+	R.SetCrafts(3865, "7")
+	check(R.Queued(3865) == nil, "typing a number in Auto mode does not tick it")
+	check(St.AutoTargets(mk)[BOLT] == 7, "its own number: 7")
+	local n, own = R.Crafts(3865)
+	check(n == 7 and own, "the Crafts box shows 7")
+	R.SetCrafts(3865, "")
+	check(St.AutoTargets(mk)[BOLT] == 3, "emptied: back to Auto keeps")
+	_G.CraftingBuddyAutoKeeps:SetText("5"); _G.CraftingBuddyAutoKeeps:GetScript("OnEnterPressed")(_G.CraftingBuddyAutoKeeps)
+	check(CB.S().autoStock == 5 and St.AutoTargets(mk)[BOLT] == 5, "the Auto keeps box on the main window sets the default")
+	O.Set("autoOn", false); O.Set("autoStock", 3)
+	CB.Char().autoCount = {}
+	CB.prices.faction.now[BOLT], CB.prices.faction.now[4338] = nil, nil
+	R.ClearQueue()
+end

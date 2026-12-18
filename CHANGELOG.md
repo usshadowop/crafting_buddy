@@ -4,12 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.47.0
+
+- Auto mode: a number typed in a recipe's Crafts box is now that recipe's own stock count, in place of the default.
+  It does not tick the recipe. Empty the box and press Enter to go back to the default.
+- The default ("Auto keeps", 3 to start with) is now on the main window, bottom left, next to Crafts of each. It is
+  the same setting as "Auto mode: keep this many of each" in the settings.
+- Outside Auto mode the Crafts box works as before (how many times to make a ticked recipe).
+- Saved settings: a new per-character table `autoCount`; nothing old changes. Not tried in game yet.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.46.1
 
 - **Auto mode no longer ticks again what you untick.** A recipe you untick in the main window (or with Untick all)
   is left out of Auto mode until you tick it again yourself. Chat says so when you untick, and its tooltip too.
 - Not tested in game. Saved settings: a new per-character list (`autoOff`) of the recipes left out.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/2b09a340b938c0ada6392f757c76da5b65b3deef.zip
 
 ## 0.46.0
 

@@ -370,6 +370,10 @@ local function Row(i)
 		if not (d and d.recipeID) then return nil end
 		local n, own = R.Crafts(d.recipeID)
 		local q = R.Queued(d.recipeID)
+		if S().autoOn and not q then
+			return ("Auto mode keeps %d of %s%s. Type a number and press Enter to keep that many of this one; empty and Enter: Auto keeps again (%d).")
+				:format(own and n or math.max(1, math.floor(tonumber(S().autoStock) or 3)), d.rec.name or "this recipe", own and " (its own number)" or " (Auto keeps)", math.max(1, math.floor(tonumber(S().autoStock) or 3)))
+		end
 		return ("How many times to make %s: %d%s%s. Type a number and press Enter (it ticks the recipe); empty and Enter: Crafts of each again (%d).")
 			:format(d.rec.name or "this recipe", n, own and " (its own number)" or " (Crafts of each)", q and ((", %d made so far"):format(q.made or 0)) or "", S().makeEach)
 	end)
@@ -672,6 +676,17 @@ do
 	each:SetPoint("BOTTOMLEFT", 100, 12)
 	UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 18, 16, "Crafts of each")
 	ui.each = each
+	-- (0.47.0, Jon) Auto mode's default stock count, on the window; a recipe's own Crafts number wins over it
+	local auto = UI.Edit(win, "CraftingBuddyAutoKeeps", 40, function(t)
+		local n = math.floor(tonumber(t) or 0)
+		if n < 1 then Print("Auto keeps: a whole number, 1 or more.") else CB.Options.Set("autoStock", n) end
+		Changed()
+	end, function() return tostring(S().autoStock or 3) end,
+		"Auto keeps: how many of each recipe Auto mode stocks, unless the recipe has a number of its own in its Crafts box. Enter keeps it.")
+	if auto.SetNumeric then auto:SetNumeric(true) end
+	auto:SetPoint("BOTTOMLEFT", 230, 12)
+	UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 160, 16, "Auto keeps")
+	ui.autoKeeps = auto
 end
 
 -- other files add their buttons at the bottom right (Shopping, Crafting, Stats, ...), right to left in the order added
@@ -767,6 +782,7 @@ function W.Draw()
 	if not ui.maxCost:HasFocus() then ui.maxCost:SetText(s.maxCost and CB.PlainMoney(s.maxCost) or "") end
 	if not ui.maxStock:HasFocus() then ui.maxStock:SetText(s.stockMaxValue and CB.PlainMoney(s.stockMaxValue) or "") end
 	if not ui.each:HasFocus() then ui.each:SetText(tostring(s.makeEach)) end
+	if ui.autoKeeps and not ui.autoKeeps:HasFocus() then ui.autoKeeps:SetText(tostring(s.autoStock or 3)) end
 	local n, crafts = R.QueueCount()
 	local shown = 0
 	for _, d in ipairs(ui.list) do if d.recipeID then shown = shown + 1 end end

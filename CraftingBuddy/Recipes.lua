@@ -380,8 +380,11 @@ function R.Held(id)
 end
 -- how many crafts a queued recipe is for: its own number, else Crafts of each; and whether it has its own
 function R.Crafts(id)
-	local q = CB.Char().queue[id]
+	local ch = CB.Char()
+	local q = ch.queue[id]
 	local own = q and tonumber(q.crafts)
+	-- (0.47.0, Jon) the number typed in the Crafts box stays with the recipe, ticked or not
+	if not own and not q and ch.autoCount and CB.S().autoOn then own = tonumber(ch.autoCount[id]) end
 	if own and own >= 1 then return math.floor(own), true end
 	return math.max(1, math.floor(tonumber(CB.S().makeEach) or 1)), false
 end
@@ -430,13 +433,20 @@ end
 function R.SetCrafts(id, text)
 	local ch = CB.Char()
 	local n = math.floor(tonumber(CB.Trim(text)) or 0)
+	ch.autoCount = ch.autoCount or {}
 	if n >= 1 and R.BoP(id) then
 		Print("%s %s.", CB.ItemLabel(R.Get(id).out), R.BOP_WHY)
+	elseif n >= 1 and CB.S().autoOn and not ch.queue[id] then
+		-- (0.47.0, Jon) Auto mode: the number is this recipe's own stock count, in place of "Auto keeps"; nothing is ticked
+		ch.autoCount[id] = n
+		if ch.autoOff then ch.autoOff[id] = nil end
+		Print("Auto mode keeps %d of %s.", n, CB.ItemLabel(R.Get(id).out))
 	elseif n >= 1 then
 		ch.queue[id] = ch.queue[id] or { made = 0, at = time() }
 		ch.queue[id].crafts = n
-	elseif ch.queue[id] then
-		ch.queue[id].crafts = nil
+	else
+		ch.autoCount[id] = nil
+		if ch.queue[id] then ch.queue[id].crafts = nil end
 	end
 	R.Changed()
 end

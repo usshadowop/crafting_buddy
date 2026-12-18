@@ -33,7 +33,8 @@ CB.AddOption({ key = "stockMaxValue", kind = "money", label = "Max stock value (
 CB.AddOption({ key = "autoOn", kind = "check", label = "Auto mode: stock every recipe that passes the filters", default = false,
 	help = "Ticked: every recipe the main window shows with its filters as they are now (station, Min rate, Min profit, Max cost, Can make now, Skill-ups only, I hold the output; hidden recipes left out) gets the stock count below as its target. As prices move and one starts to pay under your Selling minimum, its crafts go on the queue by themselves; the next step (key or scroll wheel) then buys, crafts and posts them. A target you set for an item by hand wins over this count." })
 CB.AddOption({ key = "autoStock", kind = "number", label = "Auto mode: keep this many of each", default = 3, min = 1, max = 200, width = 40,
-	help = "The stock count Auto mode gives every recipe that passes the filters." })
+	help = "The stock count Auto mode gives every recipe that passes the filters. Also on the main window, bottom left (Auto keeps). A recipe with a number of its own in its Crafts box keeps that many instead.",
+	onChange = function() if CB.Window and CB.Window.Refresh then CB.Window.Refresh() end; St.Run() end })
 -- (0.26.0, Jon) what the automation (the next-step key and the scroll wheel) may do: tick as much or as little as you like
 CB.AddOption({ header = "Automation: what the next-step key and wheel do" })
 CB.AddOption({ key = "autoBuy", kind = "check", label = "Buy", default = true,
@@ -110,7 +111,9 @@ function St.AutoTargets(makers)
 		if rec.out and not hidden[id] and not R.AutoOff(id) and makers[rec.out] and makers[rec.out].recipeID == id then
 			local d = { recipeID = id, rec = rec, prof = pname, picked = false, makers = makers }
 			d.p = P.Profit(rec, makers)
-			if CB.Window.Passes(d) then out[rec.out] = n end
+			-- (0.47.0, Jon) a number of its own in the Crafts box wins over Auto keeps
+			local own = CB.Char().autoCount and tonumber(CB.Char().autoCount[id])
+			if CB.Window.Passes(d) then out[rec.out] = (own and own >= 1) and math.floor(own) or n end
 		end
 	end)
 	return out
