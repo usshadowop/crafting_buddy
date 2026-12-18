@@ -24,7 +24,7 @@ local Print, Money = CB.Print, CB.Money
 local Cn = { own = {}, readAt = {}, due = {}, sent = {} }
 CB.Cancel = Cn
 
-Cn.EVERY = 300    -- seconds between reads of one item's listings
+Cn.EVERY = 60     -- seconds between reads of one item's listings
 Cn.FRESH = 120    -- a verdict this young may be acted on
 Cn.LEFT = 3600    -- an auction with less time left than this is left to run out
 Cn.TIMEOUT = 6
@@ -53,6 +53,13 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 				secs = tonumber(a.timeLeftSeconds) }
 		end
 	end
+	-- (0.45.4) keep each auction's last verdict across the refresh of the list (it was lost at every refresh)
+	local before = {}
+	for _, a in ipairs(Cn.own or {}) do before[a.auctionID] = a end
+	for _, a in ipairs(own) do
+		local b = before[a.auctionID]
+		if b then a.ahead, a.judged = b.ahead, b.judged end
+	end
 	Cn.own = own
 	-- (an auction no longer on the list: sold, cancelled or run out; nothing is due for it any more)
 	local live = {}
@@ -76,6 +83,9 @@ function Cn.Judge(id, rows, commodity)
 					ahead = ahead + math.max(0, theirs)
 				end
 			end
+			if CB.Log and (a.ahead ~= ahead or not a.judged) then
+				CB.Log("cancel", "checked %s at %s: %d of others' at or under it (%d rows read)", CB.ItemLabel(id), Money(a.unit), ahead, #rows)
+			end
 			a.ahead, a.judged = ahead, now
 			if ahead > limit and (a.secs == nil or a.secs > Cn.LEFT) then
 				Cn.due[a.auctionID] = { a = a, ahead = ahead, at = now }
@@ -94,7 +104,12 @@ function Cn.Read(id, press)
 	if why then Cn.waiting = why return false end
 	Cn.waiting = nil
 	local commodity = IsCommodity(id)
-	local key = commodity and (CB.Reader and CB.Reader.Key(id)) or C_AuctionHouse.MakeItemKey(id)
+	-- (0.45.4) gear: the auction's own item key (item level and suffix), the one the game filed it under. A key built
+	-- from the item's ID may not match it; seen in game (0.45.3): a Dreamweave Circlet with 13 others at its price
+	-- was never counted as having any ahead [game; the key is the likeliest cause, unconfirmed]
+	local key
+	if not commodity then for _, a in ipairs(Cn.own) do if a.id == id and type(a.key) == "table" then key = a.key break end end end
+	key = key or (CB.Reader and CB.Reader.Key(id)) or C_AuctionHouse.MakeItemKey(id)
 	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }
 	Cn.reading = { id = id, key = key, commodity = commodity, at = GetTime() }
 	if not G.Send(function() C_AuctionHouse.SendSearchQuery(key, sorts, false) end) then Cn.reading = nil return false end
@@ -112,7 +127,11 @@ local function OnRows(itemID, isItemKey)
 		if n == 0 and itemID ~= nil then return end -- (UPDATED can come while the rows are still empty: wait for RECEIVED)
 		for i = 1, n do rows[#rows + 1] = C_AuctionHouse.GetCommoditySearchResultInfo(rd.id, i) end
 	else
-		for i = 1, C_AuctionHouse.GetNumItemSearchResults(rd.key) or 0 do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(rd.key, i) end
+		-- (0.45.4) gear that does not stack is answered with no rows first; they follow with ITEM_SEARCH_RESULTS_ADDED
+		-- [sim, from Item Sniper's fake client]. Judging the empty first answer counted nobody ahead, ever.
+		local n = C_AuctionHouse.GetNumItemSearchResults(rd.key) or 0
+		if n == 0 and GetTime() - rd.at < Cn.TIMEOUT - 1 then return end
+		for i = 1, n do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(rd.key, i) end
 	end
 	Cn.reading = nil
 	Cn.readAt[rd.id] = time()
@@ -121,6 +140,7 @@ end
 CB.On("COMMODITY_SEARCH_RESULTS_RECEIVED", function() if CB.paused then return end OnRows(nil) end)
 CB.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) if CB.paused then return end OnRows(itemID) end)
 CB.On("ITEM_SEARCH_RESULTS_UPDATED", function(key) if CB.paused then return end OnRows(key, true) end)
+CB.On("ITEM_SEARCH_RESULTS_ADDED", function(key) if CB.paused then return end OnRows(key, true) end)
 CB.On("AUCTION_HOUSE_CLOSED", function() if CB.paused then return end Cn.reading = nil end)
 
 -- the next item whose listings are older than `age` seconds

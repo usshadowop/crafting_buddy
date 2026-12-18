@@ -472,3 +472,33 @@ do
 	check(stops[1].v.name == "AllOfIt" and #stops[1].items == 2 and stops[2].v.name == "Far" and #stops[2].items == 1,
 		"no one has all: the most first, then the one for what is left")
 end
+
+print("== cancel, end to end for gear: others at your price are read and counted; the verdict survives a list refresh")
+do
+	local Cn = CB.Cancel
+	local BELT = 14131
+	R.ClearQueue()
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { 4338, 5 } }),
+		[99131] = W.recipe(99131, "Ritual Belt", BELT, 1, { { BOLT, 2 } }) } })
+	W.closeTrade()
+	O.Set("sellOn", true)
+	W.fire("AUCTION_HOUSE_SHOW")
+	ah.owned = { { auctionID = 9301, itemID = BELT, quantity = 1, unitPrice = 30097, timeLeftSeconds = 80000 } }
+	ah.ownedView = ah.owned
+	ah.listings[BELT] = {}
+	for i = 1, 13 do ah.listings[BELT][i] = { auctionID = 9400 + i, buyout = 30097, quantity = 1 } end
+	ah.listings[BELT][14] = { auctionID = 9301, buyout = 30097, quantity = 1, own = true }
+	ah.itemRowsLate = 1 -- (gear: the first answer has no rows; they follow a second later)
+	Cn.own, Cn.due, Cn.sent, Cn.readAt = {}, {}, {}, {}
+	W.fire("OWNED_AUCTIONS_UPDATED")
+	W.run(15)
+	check(Cn.Count() == 1 and Cn.Next().ahead == 13, "13 others at the same price: due (" .. tostring(Cn.own[1] and Cn.own[1].ahead) .. ")")
+	W.fire("OWNED_AUCTIONS_UPDATED")
+	check(Cn.own[1].ahead == 13 and Cn.own[1].judged, "a refresh of the list keeps the verdict")
+	W.fire("AUCTION_HOUSE_CLOSED")
+	O.Set("sellOn", false)
+	Cn.own, Cn.due, Cn.sent = {}, {}, {}
+	ah.owned, ah.ownedView, ah.listings[BELT], ah.itemRowsLate = {}, nil, nil, nil
+	R.ClearQueue()
+end

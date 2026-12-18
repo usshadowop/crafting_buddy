@@ -593,7 +593,13 @@ function Po.Draw()
 	local Cn = CB.Cancel
 	local ct = Cn and Cn.Text() or ""
 	if ct == "" and G.open and Cn and #Cn.own > 0 then
-		ct = ("%d auction(s) of yours up; none has more than %d ahead of it."):format(#Cn.own, tonumber(CB.S().cancelAhead) or 2)
+		-- (0.45.4) say how many were checked, and what holds up the rest
+		local checked = 0
+		for _, a in ipairs(Cn.own) do if a.judged then checked = checked + 1 end end
+		ct = ("%d auction(s) of yours up, %d checked; none has more than %d ahead of it."):format(#Cn.own, checked, tonumber(CB.S().cancelAhead) or 2)
+		if checked < #Cn.own then
+			ct = ct .. (Cn.waiting and (" The rest wait: " .. G.Why(Cn.waiting) .. ".") or (Cn.reading and " Checking now." or ""))
+		end
 	end
 	pui.cancelText:SetText(ct)
 	pui.cancel:SetEnabled(G.open and Cn and Cn.Count() > 0 or false)

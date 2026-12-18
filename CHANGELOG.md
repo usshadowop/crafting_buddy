@@ -4,12 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.4
+
+- **Cancel now sees the listings of gear** (the Dreamweave Circlet). For an item that does not stack, the auction
+  house first answers with no rows and sends them a moment later. Cancel judged that empty first answer, so it
+  counted nobody ahead of your gear auctions, ever. It now waits for the rows, and reads with the key your own
+  auction is filed under.
+- A refresh of your auctions list no longer forgets what was last counted ahead of each one.
+- Each item is checked every minute (was every 5 minutes). The Selling footer says how many of your auctions have
+  been checked, and what holds up the rest; the activity log has a "checked ... N at or under it" line per check.
+- Not tested in game. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.3
 
 - **Selling: "tied: cancel" instead of "yours lowest"** when more than your Cancel limit of other sellers' units are
   listed at your price. The Cancel button takes yours down, and it is posted again a copper under.
 - Not tested in game. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/fb7c290a18fda777c4e0cb9fe8b5c1541b0c98df.zip
 
 ## 0.45.2
 
