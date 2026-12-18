@@ -99,27 +99,167 @@ function C.Build()
 	return tasks
 end
 
+-- (0.45.0, Jon) Crafts that need a station (a Spinning Wheel, an Anvil) come last, by station. A station's crafts are
+-- offered only once the bags hold every reagent for all of them together (shared reagents counted once); then a
+-- pop-up says where to go and lists them. At the station they are made; away from it they are passed over.
+function C.StationGroups(tasks)
+	local groups, order = {}, {}
+	for _, t in ipairs(tasks) do
+		local st = t.rec.station
+		if st and not t.held then
+			local g = groups[st]
+			if not g then g = { station = st, tasks = {}, need = {} }; groups[st] = g; order[#order + 1] = g end
+			g.tasks[#g.tasks + 1] = t
+			for _, r in ipairs(t.rec.reagents or {}) do
+				if not r.opt and (r.n or 0) > 0 then g.need[r.id] = (g.need[r.id] or 0) + r.n * t.left end
+			end
+		end
+	end
+	for _, g in ipairs(order) do
+		g.ready, g.short = true, {}
+		for id, n in pairs(g.need) do
+			local have = CB.InBags(id)
+			if have < n then g.ready = false; g.short[id] = n - have end
+		end
+		-- at the station: the game says so for any of its crafts (nil: it cannot tell)
+		for _, t in ipairs(g.tasks) do
+			local met = R.StationMet(t.id)
+			if met ~= nil then g.met = met break end
+		end
+	end
+	return order
+end
+
+-- a station's craft that failed for want of the station is passed over for a minute
+C.NO_STATION_WAIT = 60
+local function Skipped(t)
+	return C.noStation and C.noStation[t.id] and GetTime() - C.noStation[t.id] < C.NO_STATION_WAIT
+end
+
+-- (0.45.0, Jon) a make-first part is made only as far as the next queued craft that waits on it needs, so a bag or a
+-- robe is made as soon as its bolts are there; then the bolts go on
+local function PartLimit(t, tasks)
+	local out = t.rec.out
+	if not out then return nil end
+	for _, q in ipairs(tasks) do
+		if not q.first and not q.held and not q.rec.station and q.left > 0 and q.can <= 0 then
+			for _, r in ipairs(q.rec.reagents or {}) do
+				if r.id == out and (r.n or 0) > 0 then
+					local short = r.n - CB.InBags(out)
+					if short > 0 then return math.ceil(short / math.max(1, t.rec.make or 1)) end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- the next craft: the task and how many; or nil and why not
 function C.Next()
 	local tasks = C.Build()
 	if #tasks == 0 then return nil, "nothing queued: tick recipes in the main window" end
 	-- (0.20.0, Jon) what is sold first: a queued recipe that can be made now goes before the make-first parts
-	-- (bolts) for the others; then the parts, then the crafts they allow
+	-- (bolts) for the others; then the parts, then the crafts they allow. Crafts at a station come last.
 	local closed
 	for pass = 1, 2 do
 		for _, t in ipairs(tasks) do
-			if t.can > 0 and not t.held and ((pass == 1) == not t.first) then
-				if t.open then return t, math.min(t.left, t.can) end
+			if t.can > 0 and not t.held and not t.rec.station and ((pass == 1) == not t.first) then
+				local n = math.min(t.left, t.can)
+				if t.first then local lim = PartLimit(t, tasks); if lim then n = math.min(n, lim) end end
+				if t.open then return t, n end
 				closed = closed or t
 			end
 		end
 	end
+	-- the stations
+	local groups = C.StationGroups(tasks)
+	local away
+	for _, g in ipairs(groups) do
+		if g.ready then
+			if g.met ~= false then
+				for _, t in ipairs(g.tasks) do
+					if t.can > 0 and not Skipped(t) then
+						if t.open then return t, math.min(t.left, t.can) end
+						closed = closed or t
+					end
+				end
+			end
+			away = away or g
+		end
+	end
 	if closed then return nil, ("open %s to make %s"):format(closed.prof, closed.rec.name), closed end
+	if away then
+		C.ShowStation(away)
+		return nil, ("head to a %s to make %s"):format(away.station, #away.tasks == 1 and away.tasks[1].rec.name or (#away.tasks .. " crafts"))
+	end
 	local t
-	for _, x in ipairs(tasks) do if not x.held then t = x break end end
+	for _, x in ipairs(tasks) do if not x.held and not x.rec.station then t = x break end end
+	if not t then
+		for _, g in ipairs(groups) do
+			local id, n = next(g.short)
+			if id then return nil, ("before the %s: %d more %s in the bags"):format(g.station, n, CB.ItemLabel(id)) end
+		end
+		for _, x in ipairs(tasks) do if not x.held then t = x break end end
+	end
 	if not t then return nil, "every queued craft is held: it does not pay now" end
 	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
 end
+
+-- a craft refused for want of its station ("Requires Spinning Wheel"): pass it over and go on with the next
+CB.On("UI_ERROR_MESSAGE", function(_, msg)
+	if CB.paused then return end
+	local b = C.last
+	if not (b and b.done == 0 and GetTime() - b.at < 2) then return end
+	local rec = R.Get(b.id)
+	if not (rec and rec.station and type(msg) == "string") then return end
+	if msg:lower():find(rec.station:lower(), 1, true) or msg:find("^Requires") then
+		C.noStation = C.noStation or {}
+		C.noStation[b.id] = GetTime()
+		C.last = nil
+		Print("%s needs a %s; going on with the next craft.", rec.name, rec.station)
+		if CB.Log then CB.Log("craft", "%s skipped: no %s here", rec.name, rec.station) end
+		C.Redraw()
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- (0.45.0, Jon) The station pop-up: where to go, and the crafts waiting there with their reagents checked
+-------------------------------------------------------------------------------
+local sw = UI.Window("CraftingBuddyStation", { title = "Head to a station", width = 420, height = 220, x = 0, y = 160 })
+local swText = UI.Text(sw, "GameFontHighlight", "TOPLEFT", 14, -34, "")
+swText:SetPoint("RIGHT", sw, "RIGHT", -14, 0)
+swText:SetJustifyH("LEFT")
+swText:SetJustifyV("TOP")
+C.stationFrame = sw
+sw:Hide()
+function C.StationText(g)
+	local lines = { ("|cffffd100Head to a %s|r to craft:"):format(g.station), " " }
+	for _, t in ipairs(g.tasks) do
+		local ok = true
+		for _, r in ipairs(t.rec.reagents or {}) do if not r.opt and g.short[r.id] then ok = false end end
+		lines[#lines + 1] = ("%d x %s  %s"):format(t.left, t.rec.name, ok and "|cff00ff00all reagents in your bags|r" or "|cffff4040reagents missing|r")
+	end
+	lines[#lines + 1] = " "
+	lines[#lines + 1] = g.ready and "|cff00ff00Every reagent for these is in your bags.|r" or "|cffff8800Some reagents are not in your bags yet.|r"
+	return table.concat(lines, "\n")
+end
+function C.ShowStation(g)
+	local sig = g.station
+	for _, t in ipairs(g.tasks) do sig = sig .. ":" .. t.id .. "x" .. t.left end
+	swText:SetText(C.StationText(g))
+	if sw.title then sw.title:SetText("Head to a " .. g.station) end
+	if C.stationSig == sig then return end
+	C.stationSig = sig
+	sw:Show()
+	if CB.Log then CB.Log("craft", "ready for the %s: %d craft(s)", g.station, #g.tasks) end
+end
+-- at the station the pop-up goes away by itself
+CB.Every(1, function()
+	if CB.paused or not sw:IsShown() then return end
+	for _, g in ipairs(C.StationGroups(C.tasks or {})) do
+		if g.met == true then sw:Hide() return end
+	end
+end)
 
 -- casting now, or a batch of ours still going: no new craft (one at a time: the wheel ticks fast)
 function C.Busy()

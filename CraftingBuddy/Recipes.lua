@@ -42,6 +42,19 @@ function R.StationFromGame(id)
 	return nil
 end
 
+-- (0.45.0) Is the player at the recipe's station now? The requirement's "met" [doc]: true or false; nil when the
+-- game says nothing (no profession window open, or the call is missing).
+function R.StationMet(id)
+	local T = C_TradeSkillUI
+	if not (T and T.GetRecipeRequirements) then return nil end
+	local ok, reqs = pcall(T.GetRecipeRequirements, id)
+	if not ok or type(reqs) ~= "table" then return nil end
+	for _, r in ipairs(reqs) do
+		if type(r) == "table" and (r.type == 0 or r.type == nil) and type(r.name) == "string" and r.name ~= "" and r.met ~= nil then return r.met and true or false end
+	end
+	return nil
+end
+
 -- The shipped fallback: a guess by profession and recipe name [unverified: built from what the vanilla-era
 -- professions are generally known to need, not read from Forever; the game's own answer wins when it has one].
 R.STATION_RULES = {

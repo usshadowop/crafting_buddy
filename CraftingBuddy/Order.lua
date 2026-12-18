@@ -139,6 +139,8 @@ function O.IsReagent(id)
 	return yes
 end
 
+O.NO_CAP = 1e12 -- (a forced line's cap: any price; the purchase is still checked against what was read)
+
 -- status: "buy" (buyable now: a listing at or under the cap), "wait" (listed only over the cap), "vendor" (nothing
 -- under the vendor's price: buy it there), "none" (none listed), "noprice" (no cap), "done"
 function O.Build()
@@ -149,9 +151,13 @@ function O.Build()
 		local left = math.max(0, need[id] - all)
 		local cap, vendorCapped = O.Cap(id)
 		local low = O.Lowest(id)
+		-- (0.45.0, Jon) the row's Buy button buys this one over its cap: no cap for it until it is bought or 5 minutes pass
+		local forced = O.forced and O.forced[id] and GetTime() - O.forced[id] < 300
+		if O.forced and O.forced[id] and not forced then O.forced[id] = nil end
 		local r = P.Reading(id)
 		local status
-		if left <= 0 then status = "done"
+		if left <= 0 then status = "done"; if O.forced then O.forced[id] = nil end; forced = false
+		elseif forced then status = "buy"; cap, vendorCapped = O.NO_CAP, false
 		elseif not cap then status = "noprice"
 		elseif r and not r.low and (r.qty or 0) == 0 and time() - (r.t or 0) < P.LIVE then status = vendorCapped and "vendor" or "none"
 		elseif low and low <= cap then status = "buy"
@@ -162,7 +168,7 @@ function O.Build()
 		-- bags lacked them: say where they are
 		local bags = CB.InBags(id)
 		if status == "done" and bags < need[id] then status = "fetch" end
-		lines[#lines + 1] = { id = id, need = need[id], have = all, held = held, mail = mail, bags = bags, left = left, cap = cap, vendorCapped = vendorCapped, low = low, status = status }
+		lines[#lines + 1] = { id = id, need = need[id], have = all, held = held, mail = mail, bags = bags, left = left, cap = cap, vendorCapped = vendorCapped, low = low, status = status, forced = forced or nil }
 	end
 	O.lines = lines
 	O.plan = plan
@@ -259,11 +265,12 @@ function O.Decide(line, rows, commodity)
 		if avail <= 0 then return nil, "nothing listed at or under " .. Money(cap) end
 		local qty = want
 		if avail < want * 1.1 then qty = math.max(1, math.min(want, math.floor(avail * 0.9))) end
-		local left = qty
+		local left, top = qty, 0
 		for _, p in ipairs(priced) do
 			if left <= 0 then break end
 			local take = math.min(left, p.n)
 			total, left = total + take * p.unit, left - take
+			if p.unit > top then top = p.unit end
 		end
 		-- partial gold: what it covers
 		local money = GetMoney and GetMoney() or math.huge
@@ -276,6 +283,10 @@ function O.Decide(line, rows, commodity)
 			end
 			if afford <= 0 then return nil, "not enough gold" end
 			qty, total = afford, spend
+		end
+		if line.forced then
+			-- over the cap by hand: the cap is the dearest unit read, and the total may move 5% before it is refused
+			return { id = line.id, qty = qty, expect = total, maxTotal = math.ceil(total * 1.05), cap = top, commodity = true, forced = true, at = GetTime() }
 		end
 		return { id = line.id, qty = qty, expect = total, maxTotal = qty * cap, cap = cap, commodity = true, at = GetTime() }
 	end
@@ -334,6 +345,9 @@ CB.On("ITEM_SEARCH_RESULTS_ADDED", function(key) OnRows(key, true) end)
 -- the next line to read for: the first buyable one not skipped in the last minute (nothing under its cap then)
 function O.NextToRead()
 	for _, l in ipairs(O.lines) do
+		if l.forced and l.left > 0 and not (O.skip and O.skip[l.id] and GetTime() - O.skip[l.id] < 60) then return l end
+	end
+	for _, l in ipairs(O.lines) do
 		if l.left > 0 and l.cap and (l.status == "buy" or l.status == "wait") and not (O.skip and O.skip[l.id] and GetTime() - O.skip[l.id] < 60) then return l end
 	end
 	return nil
@@ -357,6 +371,29 @@ CB.Every(0.25, function() O.Step() end)
 -- nothing new is queued (no restock, no Auto mode) until it is unticked.
 -- The press. Runs the restricted call at once from what was read; never searches inside it.
 function O.Paused() return CB.db and CB.S().buyPaused and true or false end
+
+-- (0.45.0, Jon) the Buy button on a Shopping row: buys that item even over its cap (or the vendor's price). The first
+-- click reads its listings; the next click (or the Buy button or key) buys from what was read.
+function O.ForceBuy(id)
+	O.forced = O.forced or {}
+	if not O.forced[id] then O.forced[id] = GetTime() end
+	local p = O.prep
+	if p and p.id == id and p.forced and GetTime() - p.at < O.PREP_FRESH then return O.Press() end
+	if O.prep and O.prep.id ~= id then O.prep = nil end
+	if O.skip then O.skip[id] = nil end
+	O.Build()
+	if not G.open then Print("open the auction house to buy (the order window lists what to buy).") O.Redraw() return false end
+	local line
+	for _, l in ipairs(O.lines) do if l.id == id then line = l end end
+	if not line or line.left <= 0 then Print("nothing left to buy of %s.", CB.ItemLabel(id)) return false end
+	if O.reading and O.reading.id == id then Print("still reading the listings of %s; click again in a moment.", CB.ItemLabel(id)) return false end
+	O.pressing = true
+	local sent = O.Read(line)
+	O.pressing = false
+	Print(sent and ("reading the listings of %s (over the cap); click Buy on its row again in a moment."):format(CB.ItemLabel(id)) or ("waiting: %s."):format(G.Why(O.waiting)))
+	O.Redraw()
+	return false
+end
 function O.Press()
 	if not G.open then Print("open the auction house to buy (the order window lists what to buy).") return false end
 	if O.inflight then Print("a purchase is still on its way.") return false end
@@ -563,7 +600,7 @@ end)
 -- The order window
 -------------------------------------------------------------------------------
 
-local OW, OROWS, OROW_H, OROWS_Y = 720, 14, 18, -112
+local OW, OROWS, OROW_H, OROWS_Y = 770, 14, 18, -112
 local win = UI.Window("CraftingBuddyOrder", { title = "Shopping: what the queue needs", width = OW, height = -OROWS_Y + OROWS * OROW_H + 116, x = -200, y = 60 })
 win:EnableMouseWheel(true)
 O.frame = win
@@ -652,6 +689,13 @@ local function ORow(i)
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	local fb = CreateFrame("Button", "CraftingBuddyOrderRow" .. i .. "Buy", row, "UIPanelButtonTemplate")
+	fb:SetSize(44, OROW_H)
+	fb:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	fb:SetText("Buy")
+	fb:SetScript("OnClick", function() if row.line then O.ForceBuy(row.line.id) end end)
+	UI.Tip(fb, "Buys this one now, even over its cap (or the vendor's price): the first click reads its listings, the next buys the cheapest of them.")
+	row.forceButton = fb
 	row:SetScript("OnClick", function(self) if self.line and IsControlKeyDown and IsControlKeyDown() and CB.History then CB.History.Show(self.line.id) end end)
 	oui.rows[i] = row
 	return row
@@ -673,13 +717,16 @@ function O.Draw()
 			c[3]:SetText(l.have > 0 and tostring(l.have) or "|cff888888-|r")
 			c[4]:SetText(l.left > 0 and ("|cffffffff%d|r"):format(l.left) or "|cff888888-|r")
 			c[5]:SetText(l.low and Money(l.low) or "|cff888888?|r")
-			c[6]:SetText(l.cap and Money(l.cap) or "|cff888888?|r")
+			c[6]:SetText(l.forced and "|cffff8800none|r" or (l.cap and Money(l.cap)) or "|cff888888?|r")
+			if row.forceButton then if l.left > 0 then row.forceButton:Show() else row.forceButton:Hide() end end
 			if l.status == "fetch" then
 				local bank = math.max(0, (l.held or 0) - (l.bags or 0))
 				local where = {}
 				if bank > 0 then where[#where + 1] = bank .. " in the bank" end
 				if (l.mail or 0) > 0 then where[#where + 1] = l.mail .. " in the mail" end
 				c[7]:SetText(("|cffff8800have it: %s|r"):format(#where > 0 and table.concat(where, ", ") or "not in the bags"))
+			elseif l.forced then
+				c[7]:SetText("|cffff8800buy (over the cap)|r")
 			else
 				c[7]:SetText(O.STATUS_TEXT[l.status] or l.status)
 			end

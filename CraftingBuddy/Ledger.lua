@@ -3,7 +3,7 @@
 	first out, 2026-12-16).
 
 	Lots in, per item: CraftingBuddyDB.ledger.lots[itemID] = { { q, c, s, t, ch }, ... } oldest first: q units at c
-	copper each (nil: unknown), s the source ("ah" bought at the auction house, "vendor", "craft" made for the queue (for sale), "made" any other craft, "typed"; a "?" after craft or made: partly guessed), t when,
+	copper each (nil: unknown), s the source ("ah" bought at the auction house, "vendor", "craft" made for the queue (for sale), "made" any other craft, "typed", "added" (0.45.0: dragged into "Add an item to sell"); a "?" after craft or made: partly guessed), t when,
 	ch the character. In: every purchase at the Buy button (Order.lua), every purchase at a vendor (the game's
 	BuyMerchantItem, hooked), every craft (Crafter.lua: a lot of the output at what its reagents cost). Out, first in
 	first out: a craft takes its reagents' lots (this character's first), a sale takes the sold item's lots (Sales.lua).
@@ -122,7 +122,7 @@ function L.Crafted(id, charKey, goods)
 	if not CB.db then return 0 end
 	local me, n = charKey or CB.CharKey(), 0
 	for _, lot in ipairs(DB().lots[id] or {}) do
-		if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or (goods and lot.s:find("^made"))) then
+		if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s == "added" or (goods and lot.s:find("^made"))) then
 			n = n + (lot.q or 0)
 		end
 	end

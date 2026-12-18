@@ -488,7 +488,7 @@ function S.Unsold()
 		if not part[id] then
 			local n, c = 0, 0
 			for _, lot in ipairs(list) do
-				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made")) then
+				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then
 					n = n + (lot.q or 0); c = c + (lot.c or 0) * (lot.q or 0)
 				end
 			end

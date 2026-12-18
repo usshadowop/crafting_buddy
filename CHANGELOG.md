@@ -4,6 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.0
+
+- **A Buy button on every Shopping row.** It buys that item now, even over its cap or the vendor's price: the first
+  click reads its listings, the next click buys the cheapest of them (the total may move 5% before it is refused).
+  The row shows "buy (over the cap)" until it is bought, or for 5 minutes.
+- **A big craft as soon as it can be made.** Make-first parts (bolts) are made only as far as the next queued craft
+  needs, so a bag or a robe is crafted the moment its bolts are there; then the bolts go on. More presses than
+  before, one batch per craft.
+- **Crafts at a station come last.** Everything else is made first. A station's crafts (a Spinning Wheel, an Anvil)
+  are offered only once your bags hold every reagent for all of them together; then a pop-up says "Head to a
+  Spinning Wheel" and lists them with their reagents checked. It closes by itself at the station.
+- **No station there: the next craft.** When the game refuses a craft for want of its station, Crafting Buddy says
+  so and goes on with the next one (that craft is passed over for a minute).
+- **Add an item to sell.** The Selling window's "Add item" button (or /cb add) opens a box: drag an item from your
+  bags in, give what its materials cost each and how many, and Selling posts it like a craft.
+- Not tested in game: the station pop-up relies on the game saying whether you stand at the station, and the
+  "Requires ..." error when you don't. Saved settings: the ledger has a new kind of lot ("added").
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.44.0
 
 - **"This session" is the time between logouts.** A /reload no longer starts a new session in the Shopping
@@ -15,7 +34,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   tie), so one vendor with everything beats a nearer one with part of it; then the next for what is left. The other
   sellers follow for "Next vendor".
 - Not tested in game. Saved settings: one new value per character (`sessionAt`, when the session began).
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/8268d3367d471ebf8e25f1b977869715eb381ace.zip
 
 ## 0.43.0
 

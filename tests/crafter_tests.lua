@@ -41,13 +41,19 @@ do
 	check(C.frame:IsShown(), "the crafting window opens with the profession that has something to make")
 	check(W.overrides.MOUSEWHEELUP == "CraftingBuddyWheelButton", "the scroll wheel crafts while both windows are open")
 	W.press(function() CraftingBuddy_CraftPressed("down") end)
-	check(#W.crafted == 1 and W.crafted[1].id == 3865 and W.crafted[1].n == 4, "one press: 4 bolts in one CraftRecipe")
-	check(W.bagCount(4339) == 4 and W.bagCount(4338) == 0, "bags: 4 bolts, the cloth used")
+	check(#W.crafted == 1 and W.crafted[1].id == 3865 and W.crafted[1].n == 2, "one press: 2 bolts, as many as the first glove needs (0.45.0)")
+	check(W.bagCount(4339) == 2 and W.bagCount(4338) == 10, "bags: 2 bolts, the cloth used")
 	check(L.GetCost(4339) == 5000, "each bolt cost 5 x 10s of cloth, first in, first out")
 	W.run(1)
 	W.press(function() CraftingBuddy_CraftPressed("down") end)
-	check(#W.crafted == 2 and W.crafted[2].id == 12053 and W.crafted[2].n == 2, "the next press: 2 gloves")
+	check(#W.crafted == 2 and W.crafted[2].id == 12053 and W.crafted[2].n == 1, "the next press: the glove, as soon as its bolts are there")
 	check(L.GetCost(10024) == 2 * 5000 + 2 * 100, "a glove cost 2 bolts and 2 thread: 1g2s")
+	W.run(1)
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == 3 and W.crafted[3].id == 3865 and W.crafted[3].n == 2, "then back to the bolts: 2 more")
+	W.run(1)
+	W.press(function() CraftingBuddy_CraftPressed("down") end)
+	check(#W.crafted == 4 and W.crafted[4].id == 12053 and W.crafted[4].n == 1, "and the second glove")
 	check(R.Queued(12053) == nil and lastChat("all 2 crafts") ~= nil, "both made: off the queue")
 	local t, why = C.Next()
 	check(t == nil and why:find("nothing queued"), "nothing left to craft")
@@ -115,7 +121,7 @@ print("== a ding when a batch is done and the next craft is ready")
 do
 	W.openTrade(tailoring()); W.run(1)
 	W.setBag(4338, 20); W.setBag(2321, 4); W.setBag(4339, 0)
-	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	R.Pick(12053, true); R.SetCrafts(12053, "1")
 	C.last, C.dingAt = nil, nil
 	local before = W.sounds or 0
 	W.press(function() CraftingBuddy_CraftPressed("down") end)
@@ -252,4 +258,55 @@ do
 	check(not plan.crafts[3865] and not need[4338], "all 18 held: nothing more to make or buy")
 	CB.S().makeSub = false
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+end
+
+print("== crafts at a station come last; its reagents first; a pop-up says where to go; away from it they are passed over")
+do
+	local wheel = { { name = "Spinning Wheel", type = 0, met = false } }
+	local function prof()
+		local t = tailoring()
+		t.recipes[12055] = W.recipe(12055, "Red Mageweave Bag", 10051, 1, { { 4339, 4 } }, { reqs = wheel })
+		t.recipes[12056] = W.recipe(12056, "Red Mageweave Vest", 10052, 1, { { 4339, 3 } }, { reqs = wheel })
+		return t
+	end
+	W.openTrade(prof()); W.run(1)
+	R.ClearQueue()
+	CB.S().makeSub = true
+	for _, id in ipairs({ 4339, 10024, 10051, 10052 }) do W.setBag(id, 0) end
+	W.setBag(4338, 100); W.setBag(2321, 10)
+	R.Pick(12055, true); R.SetCrafts(12055, "1")
+	R.Pick(12056, true); R.SetCrafts(12056, "1")
+	R.Pick(12053, true); R.SetCrafts(12053, "1")
+	check(R.Get(12055).station == "Spinning Wheel", "the game names the bag's station")
+	local t, n = C.Next()
+	check(t and t.id == 3865 and n == 2, "first the bolts for the gloves (no station): " .. tostring(t and t.rec.name) .. " x" .. tostring(n))
+	W.setBag(4339, 2)
+	t = C.Next()
+	check(t and t.id == 12053, "then the gloves, before anything at the wheel")
+	W.setBag(4339, 0); W.setBag(10024, 1); R.Made(12053, 1)
+	t, n = C.Next()
+	check(t and t.id == 3865 and n == 7, "then every bolt the wheel's two crafts need together: 7 (" .. tostring(n) .. ")")
+	W.setBag(4339, 7)
+	C.stationSig = nil
+	C.stationFrame:Hide()
+	local why
+	t, why = C.Next()
+	check(t == nil and why:find("head to a Spinning Wheel", 1, true), "all reagents in the bags, away from the wheel: " .. tostring(why))
+	check(C.stationFrame:IsShown(), "a pop-up says to head to a Spinning Wheel")
+	local txt = C.StationText(C.StationGroups(C.tasks)[1])
+	check(txt:find("1 x Red Mageweave Bag", 1, true) and txt:find("all reagents in your bags", 1, true), "and lists the crafts with their reagents checked")
+	wheel[1].met = true
+	t = C.Next()
+	check(t and (t.id == 12055 or t.id == 12056), "at the wheel: its crafts are made")
+	W.run(1.5)
+	check(not C.stationFrame:IsShown(), "the pop-up goes away at the wheel")
+	-- the game refuses a craft for want of its station: the next one is made
+	wheel[1].met = nil
+	C.last = { id = t.id, n = 1, at = GetTime(), done = 0 }
+	W.fire("UI_ERROR_MESSAGE", 0, "Requires Spinning Wheel")
+	local t2 = C.Next()
+	check(C.noStation and C.noStation[t.id] and t2 and t2.id ~= t.id, "a craft refused for want of its station is passed over for the next")
+	C.noStation = nil
+	CB.S().makeSub = false
+	W.closeTrade(); W.run(1); C.frame:Hide(); C.stationFrame:Hide(); R.ClearQueue()
 end

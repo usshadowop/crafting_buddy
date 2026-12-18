@@ -147,6 +147,18 @@ function Po.Build()
 		if n <= 0 then return end
 		candidates[#candidates + 1] = Line(id, n, false)
 	end)
+	-- (0.45.0, Jon) items added by hand ("Add an item to sell"), whatever made them
+	do
+		local me = CB.CharKey()
+		for id, list in pairs(CB.db.ledger and CB.db.ledger.lots or {}) do
+			if not seen[id] and not CB.BoP(id) then
+				local added = 0
+				for _, lot in ipairs(list) do if lot.ch == me and lot.s == "added" then added = added + (lot.q or 0) end end
+				local n = math.min(added, CB.InBags(id))
+				if n > 0 then seen[id] = true; candidates[#candidates + 1] = Line(id, n, false) end
+			end
+		end
+	end
 	-- (0.29.0, Jon) liquidating everything also sells the leftover materials Crafting Buddy bought or made for the
 	-- queue (wool, bolts): what the bags hold over what the queue still needs, up to what the ledger says it bought
 	-- at the auction house or crafted; never vendor goods (thread, dye)
@@ -380,8 +392,12 @@ do
 			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy.")
 	end)
 	pui.cancel = cb
+	-- (0.45.0, Jon) an item to sell that Crafting Buddy did not craft: AddItem.lua
+	local ad = UI.Button(win, "CraftingBuddyAddItemOpen", "Add item", 90, function() if CB.AddItem then CB.AddItem.Toggle() end end,
+		"Opens a box to drag an item from your bags into, give what its materials cost, and sell it here like a craft.")
+	ad:SetPoint("RIGHT", cb, "LEFT", -6, 0)
 	pui.cancelText = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
-	pui.cancelText:SetPoint("RIGHT", cb, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
+	pui.cancelText:SetPoint("RIGHT", ad, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
 	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end

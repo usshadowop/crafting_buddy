@@ -380,3 +380,28 @@ do
 	local row = _G.CraftingBuddyPostRow1
 	if row and row.line then check(row.cells[11]:GetText() ~= nil, "a row fills it") end
 end
+
+print("== Add an item to sell: drag it in, give its cost, and Selling posts it")
+do
+	O.Set("sellOn", true)
+	local BELT = 14131 -- (no recipe of this character makes it)
+	W.setBag(BELT, 3)
+	CB.db.ledger.lots[BELT] = nil
+	check(line(BELT) == nil, "an item no recipe made is not offered")
+	local A = CB.AddItem
+	W.slash("add")
+	check(A.frame:IsShown(), "/cb add opens the box")
+	W.cursor = { kind = "item", id = BELT }
+	CraftingBuddyAddItemSlot:GetScript("OnReceiveDrag")(CraftingBuddyAddItemSlot)
+	check(A.id == BELT and W.cursor == nil and A.count:GetText() == "3", "dropped in: the item, all 3 in the bags")
+	A.cost:SetText("1g 50s")
+	A.count:SetText("2")
+	W.chat = {}
+	check(A.Add() and lastChat("added 2 Ritual Belt") ~= nil, "added: 2 at 1g50s each")
+	local l = line(BELT)
+	check(l and l.n == 2 and l.matCost == 15000, "Selling offers the 2, at what was given as their cost")
+	W.setBag(BELT, 0)
+	CB.db.ledger.lots[BELT] = nil
+	A.frame:Hide()
+	O.Set("sellOn", false)
+end

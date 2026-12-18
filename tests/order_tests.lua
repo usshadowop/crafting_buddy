@@ -240,3 +240,48 @@ do
 	CB.db.ledger.lots[2321], CB.db.vendorBuy[2321], CB.prices.faction.now[2321] = keepLots, keepVendor, nil
 	R.ClearQueue()
 end
+
+print("== the Buy button on a row buys that item over its cap (or the vendor's price)")
+do
+	R.ClearQueue()
+	W.profs = { { name = "Tailoring", rank = 200, max = 225, line = 197 } }
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[12053] = W.recipe(12053, "Black Mageweave Gloves", 10024, 1, { { 4339, 2 }, { 2321, 2 } }),
+	} })
+	W.closeTrade()
+	W.bags = {}
+	local keepLots, keepVendor, keepMail = CB.db.ledger.lots[2321], CB.db.vendorBuy[2321], CB.Char().inMail[2321]
+	CB.Char().inMail[2321] = nil
+	CB.Char().inMail[4339] = { n = 10, t = time() }
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	ah.listings[2321] = { { unitPrice = 150, quantity = 3 }, { unitPrice = 180, quantity = 20 } }
+	CB.prices.faction.now[2321] = { low = 150, qty = 23, t = time() }
+	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	W.fire("AUCTION_HOUSE_SHOW")
+	O.frame:Show()
+	O.Build()
+	local by = {}
+	for _, l in ipairs(O.lines) do by[l.id] = l end
+	check(by[2321] and by[2321].status == "vendor", "Fine Thread at 1s50c is over the vendor's 1s: buy it there")
+	W.run(6)
+	check(not (O.prep and O.prep.id == 2321), "the Buy button and key leave it alone")
+	W.chat = {}
+	local before = #(ah.bought or {})
+	W.press(function() O.ForceBuy(2321) end)
+	check(lastChat("over the cap") ~= nil, "its row's Buy reads its listings first")
+	W.run(2)
+	check(O.prep and O.prep.id == 2321 and O.prep.qty == 4 and O.prep.expect == 3 * 150 + 180, "4 to buy, from the cheapest listings")
+	W.press(function() O.ForceBuy(2321) end)
+	W.run(3)
+	check(#(ah.bought or {}) == before + 1 and ah.bought[#ah.bought].qty == 4, "the second click buys the 4 over the cap")
+	check(CB.Char().inMail[2321] and CB.Char().inMail[2321].n == 4, "and they count as in the mail")
+	O.Build()
+	for _, l in ipairs(O.lines) do if l.id == 2321 then check(not l.forced and (l.status == "done" or l.status == "fetch"), "bought: the line is back to normal") end end
+	check(#W.violations == 0, "the purchase ran only inside the click")
+	W.fire("AUCTION_HOUSE_CLOSED")
+	CB.db.ledger.lots[2321], CB.db.vendorBuy[2321], CB.Char().inMail[2321] = keepLots, keepVendor, keepMail
+	CB.Char().inMail[4339] = nil
+	CB.prices.faction.now[2321] = nil
+	ah.listings[2321] = nil
+	R.ClearQueue()
+end
