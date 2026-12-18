@@ -400,6 +400,32 @@ function R.Pick(id, on)
 	R.Changed()
 	return on
 end
+-- (0.46.1, Jon: "when auto is enabled I can't untick stuff, it just gets re-ticked") a tick or untick by hand in the
+-- main window. Unticked by hand, a recipe is left out of Auto mode until it is ticked by hand again.
+function R.UserPick(id)
+	local ch = CB.Char()
+	ch.autoOff = type(ch.autoOff) == "table" and ch.autoOff or {}
+	local on = R.Pick(id)
+	if on then ch.autoOff[id] = nil
+	elseif CB.S().autoOn then
+		ch.autoOff[id] = true
+		local rec = R.Get(id)
+		Print("%s unticked: Auto mode leaves it out until you tick it again.", rec and rec.name or "?")
+	end
+	return on
+end
+function R.AutoOff(id) local t = CB.Char().autoOff; return type(t) == "table" and t[id] or false end
+-- Untick all by hand: with Auto mode on, every recipe it unticks is left out of Auto mode too
+function R.UserClearQueue()
+	local ch = CB.Char()
+	if CB.S().autoOn then
+		ch.autoOff = type(ch.autoOff) == "table" and ch.autoOff or {}
+		for id in pairs(ch.queue) do ch.autoOff[id] = true end
+		Print("every recipe unticked: Auto mode leaves them out until you tick them again.")
+	end
+	R.ClearQueue()
+end
+
 -- a recipe's own number of crafts (ticks it); empty or 0 goes back to Crafts of each
 function R.SetCrafts(id, text)
 	local ch = CB.Char()

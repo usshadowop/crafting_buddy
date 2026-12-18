@@ -138,7 +138,7 @@ do
 	UI.Text(win, "GameFontDisableSmall", "TOPLEFT", 182, -72, "search")
 	ui.search = search
 
-	local none = UI.Button(win, "CraftingBuddyUntick", "Untick all", 80, function() R.ClearQueue() end, "Untick every recipe: the queue is emptied.")
+	local none = UI.Button(win, "CraftingBuddyUntick", "Untick all", 80, function() R.UserClearQueue() end, "Untick every recipe: the queue is emptied. With Auto mode on, they are left out of it until ticked again.")
 	none:SetPoint("TOPLEFT", 226, -68)
 
 	local opt = UI.Check(win, "CraftingBuddyOptional", "Count optional reagents", function(on) CB.Options.Set("optional", on) end,
@@ -337,7 +337,7 @@ local function Row(i)
 	row.check:SetPoint("LEFT", 2, 0)
 	row.check:SetScript("OnClick", function(self)
 		local d = self:GetParent().data
-		if d and d.recipeID then R.Pick(d.recipeID) end
+		if d and d.recipeID then R.UserPick(d.recipeID) end
 	end)
 	row.skill = row:CreateTexture(nil, "ARTWORK")
 	row.skill:SetSize(14, 14)
@@ -381,7 +381,7 @@ local function Row(i)
 			Print("%s is %s.", d.rec.name or "?", on and "hidden (Show hidden lists it; right-click it there to bring it back)" or "back on the list")
 		elseif d and d.recipeID and IsControlKeyDown and IsControlKeyDown() and CB.History and d.rec.out then
 			CB.History.Show(d.rec.out)
-		elseif d and d.recipeID then R.Pick(d.recipeID)
+		elseif d and d.recipeID then R.UserPick(d.recipeID)
 		elseif d and d.head then
 			if IsShiftKeyDown and IsShiftKeyDown() then W.CollapseAll(not d.collapsed) else W.Collapse(d.head) end
 		end
@@ -407,6 +407,7 @@ function W.RowTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	local link = rec.out and select(2, CB.ItemName(rec.out))
 	if link and link:find("|H", 1, true) then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(rec.name or "?") end
+	if CB.S().autoOn and R.AutoOff(d.recipeID) then GameTooltip:AddLine("Left out of Auto mode: you unticked it. Tick it to bring it back.", 1, 0.82, 0, true) end
 	if d.outside then GameTooltip:AddLine("Ticked, but outside your filters (Min profit, Min rate, Max cost, ...): it stays listed because it is on the queue. Untick it to drop it.", 1, 0.55, 0.1, true) end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(("%s (%s). Makes %d."):format(rec.name or "?", d.prof, rec.make or 1), 1, 1, 1, true)

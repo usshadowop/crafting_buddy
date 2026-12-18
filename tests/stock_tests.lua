@@ -516,3 +516,32 @@ do
 	ah.owned, ah.ownedView, ah.listings[BELT], ah.itemRowsLate = {}, nil, nil, nil
 	R.ClearQueue()
 end
+
+print("== Auto mode: a recipe unticked by hand stays unticked, until it is ticked by hand again")
+do
+	R.ClearQueue()
+	CB.Char().stock = {}
+	CB.Char().autoOff = {}
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { 4338, 5 } }) } })
+	W.closeTrade()
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 30, t = time() }
+	CB.prices.faction.now[4338] = { low = 100, qty = 300, t = time() }
+	W.setBag(BOLT, 0)
+	O.Set("autoOn", true)
+	St.Restock()
+	check(R.Queued(3865) ~= nil, "Auto mode ticks the bolt")
+	W.chat = {}
+	R.UserPick(3865)
+	St.Restock()
+	check(R.Queued(3865) == nil and lastChat("Auto mode leaves it out") ~= nil, "unticked by hand: Auto mode does not tick it again")
+	R.UserPick(3865)
+	check(R.Queued(3865) ~= nil and not R.AutoOff(3865), "ticked by hand: back in Auto mode")
+	R.UserClearQueue()
+	St.Restock()
+	check(R.Queued(3865) == nil, "Untick all: they stay unticked too")
+	O.Set("autoOn", false)
+	CB.Char().autoOff = {}
+	CB.prices.faction.now[BOLT], CB.prices.faction.now[4338] = nil, nil
+	R.ClearQueue()
+end

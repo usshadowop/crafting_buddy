@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.46.1
+
+- **Auto mode no longer ticks again what you untick.** A recipe you untick in the main window (or with Untick all)
+  is left out of Auto mode until you tick it again yourself. Chat says so when you untick, and its tooltip too.
+- Not tested in game. Saved settings: a new per-character list (`autoOff`) of the recipes left out.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.46.0
 
 - **Two new cost columns in the main window: Buy mats and Craft mats.** Buy mats is a craft's cost with its reagents
@@ -16,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   reagents when cheaper" and the new "Always craft reagents").
 - The main window is wider for the two columns.
 - Not tested in game. Saved settings: one new setting (`makeAlways`, off).
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/c1e34aaf88bae882edd1ad8b7aa7e0ab02bef358.zip
 
 ## 0.45.5
 

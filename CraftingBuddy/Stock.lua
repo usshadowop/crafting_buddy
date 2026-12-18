@@ -107,7 +107,7 @@ function St.AutoTargets(makers)
 	local n = math.max(1, math.floor(tonumber(CB.S().autoStock) or 3))
 	local hidden = CB.Char().hidden
 	R.Each(function(id, rec, pname)
-		if rec.out and not hidden[id] and makers[rec.out] and makers[rec.out].recipeID == id then
+		if rec.out and not hidden[id] and not R.AutoOff(id) and makers[rec.out] and makers[rec.out].recipeID == id then
 			local d = { recipeID = id, rec = rec, prof = pname, picked = false, makers = makers }
 			d.p = P.Profit(rec, makers)
 			if CB.Window.Passes(d) then out[rec.out] = n end
