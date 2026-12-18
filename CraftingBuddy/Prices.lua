@@ -113,8 +113,35 @@ function P.UnitCost(id, depth, makers)
 	makers = makers or R.Makers()
 	local m = makers[id]
 	local make = m and P.MakeCost(m.rec, depth, makers)
+	-- (0.46.0, Jon) "Always craft reagents": made whenever its own reagents have a price, cheaper or not
+	if make and CB.S().makeAlways then return make, "make", m end
 	if make and buy and make < buy then return make, "make", m end
 	return buy, buy and "buy" or nil
+end
+
+-- (0.46.0, Jon) the cost of one craft both ways, for the main window's two columns: buy = every reagent bought as it
+-- is (the bolts); make = each reagent one of your recipes makes made from its own reagents (the cloth), the rest
+-- bought. make is nil when no reagent is one you can make. Both include the posting cost, as Cost does.
+function P.CostWays(rec, makers)
+	if not (rec and rec.out) then return nil end
+	makers = makers or R.Makers()
+	local optional = CB.S().optional
+	local buy, make, any = 0, 0, false
+	for _, g in ipairs(rec.reagents or {}) do
+		if not g.opt or optional then
+			local b = P.UnitPrice(g.id)
+			local m = makers[g.id]
+			local mk = m and P.MakeCost(m.rec, 2, makers)
+			if m then any = true end
+			if buy then buy = b and (buy + b * (g.n or 0)) or nil end
+			if make then
+				local u = mk or (not m and b) or nil
+				make = u and (make + u * (g.n or 0)) or nil
+			end
+		end
+	end
+	local listing = CB.Sales and CB.Sales.ListingCost and CB.Sales.ListingCost(rec.out) * (rec.make or 1) or 0
+	return buy and (buy + listing) or nil, (any and make) and (make + listing) or nil, any
 end
 
 -- What one craft earns: value = output at UnitPrice x how many it makes, after the cut; cost = reagents at
@@ -356,4 +383,6 @@ CB.AddOption({ key = "makeEach", kind = "number", label = "Crafts of each", defa
 CB.AddOption({ key = "optional", kind = "check", label = "Count optional reagents", default = false,
 	help = "The game's optional reagent slots count towards the cost and the shopping order too. Unticked, only what a recipe needs is counted." })
 CB.AddOption({ key = "makeSub", kind = "check", label = "Craft reagents when cheaper", default = true,
-	help = "A reagent one of your own recipes makes (a bolt from cloth) is costed both ways, bought at today's price or made from its own reagents, and made when that is cheaper. Only when both prices are known, so a thin reading never switches it by itself." })
+	help = "A reagent one of your own recipes makes (a bolt from cloth) is costed both ways, bought at today's price or made from its own reagents, and made when that is cheaper. Only when both prices are known, so a thin reading never switches it by itself. Untick it (and Always craft reagents) to buy the reagents as they are: the bolts, not the cloth." })
+CB.AddOption({ key = "makeAlways", kind = "check", label = "Always craft reagents", default = false,
+	help = "A reagent one of your own recipes makes (a bolt from cloth) is always made from its own reagents, even when buying it is cheaper: the cloth is bought, not the bolts. Needs Craft reagents when cheaper ticked too. The main window's Reagents button switches between the three: cheaper, always buy, always craft." })

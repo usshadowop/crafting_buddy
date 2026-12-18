@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.46.0
+
+- **Two new cost columns in the main window: Buy mats and Craft mats.** Buy mats is a craft's cost with its reagents
+  bought as they are (the bolts); Craft mats is the cost with the reagents you can make crafted from their own (the
+  cloth). The cheaper one is white, the dearer grey; "-" when none of its reagents is one you can make. Cost stays
+  what Crafting Buddy will actually do. Both sort.
+- **The "Craft reagents when cheaper" box is now a Reagents button with three settings:** craft if cheaper (as
+  before), buy them (always buy the bolts), craft them (always buy the cloth and make the bolts, even when dearer).
+  The shopping list, the cost and the crafting follow it. The settings window has the same as two boxes ("Craft
+  reagents when cheaper" and the new "Always craft reagents").
+- The main window is wider for the two columns.
+- Not tested in game. Saved settings: one new setting (`makeAlways`, off).
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.5
 
 - **No more emptied Circlet list and Lua error at the auction house.** While the game's own window showed an item's
@@ -12,7 +26,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   Blizzard_AuctionHouseUtil.lua. Now, while the game's window shows listings it already holds, Cancel reads those
   as they are and sends no search of its own.
 - Not tested in game. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/448c83d83c780291e5d2bc25e56cd7d4a9cf3712.zip
 
 ## 0.45.4
 

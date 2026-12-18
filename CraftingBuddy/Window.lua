@@ -19,7 +19,7 @@ local Print, Money = CB.Print, CB.Money
 local W = {}
 CB.Window = W
 
-local CW, ROWS, ROW_H, ROWS_Y = 1050, 18, 18, -136
+local CW, ROWS, ROW_H, ROWS_Y = 1194, 18, 18, -136
 local win = UI.Window("CraftingBuddyFrame", { title = "Crafting Buddy", width = CW, height = -ROWS_Y + ROWS * ROW_H + 70, cog = true })
 UI.AddMinimizeAll(win) -- (0.33.0, S16)
 win:EnableMouseWheel(true)
@@ -34,13 +34,16 @@ W.COLS = {
 	{ key = "reagents", text = "Reagents, per craft", x = 312, w = 268, nosort = true },
 	{ key = "station", text = "Station", x = 584, w = 80 },
 	{ key = "cost", text = "Cost", x = 666, w = 70, j = "RIGHT" },
-	{ key = "profit", text = "Profit", x = 738, w = 72, j = "RIGHT" },
-	{ key = "margin", text = "Margin", x = 812, w = 46, j = "RIGHT" },
-	{ key = "rate", text = "TSM rate", x = 860, w = 50, j = "RIGHT" },
-	{ key = "myRate", text = "My rate", x = 912, w = 50, j = "RIGHT" },
-	{ key = "onAH", text = "On AH", x = 966, w = 44, j = "RIGHT" },
+	{ key = "costBuy", text = "Buy mats", x = 738, w = 70, j = "RIGHT" },
+	{ key = "costMake", text = "Craft mats", x = 810, w = 70, j = "RIGHT" },
+	{ key = "profit", text = "Profit", x = 882, w = 72, j = "RIGHT" },
+	{ key = "margin", text = "Margin", x = 956, w = 46, j = "RIGHT" },
+	{ key = "rate", text = "TSM rate", x = 1004, w = 50, j = "RIGHT" },
+	{ key = "myRate", text = "My rate", x = 1056, w = 50, j = "RIGHT" },
+	{ key = "onAH", text = "On AH", x = 1110, w = 44, j = "RIGHT" },
 }
-W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craft", profit = "profit a craft",
+W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craft", costBuy = "cost a craft, its reagents bought as they are",
+	costMake = "cost a craft, the reagents you can make made from their own", profit = "profit a craft",
 	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate", onAH = "how many of yours are up at the auction house" }
 
 -- how many of yours are up at the auction house (Stock.lua: the last list of your auctions, with posts and sales since)
@@ -142,9 +145,12 @@ do
 		"Count optional reagents: the game's optional reagent slots count towards the cost and the shopping order too. Unticked, only what a recipe needs.")
 	opt:SetPoint("TOPLEFT", 316, -67)
 	ui.optional = opt
-	local mk = UI.Check(win, "CraftingBuddyMakeSub", "Craft reagents when cheaper", function(on) CB.Options.Set("makeSub", on) end,
-		"Craft reagents when cheaper: a reagent one of your own recipes makes (a bolt from cloth) is costed both ways, bought at today's price or made from its own reagents, and made when that is cheaper (only when both prices are known).")
-	mk:SetPoint("TOPLEFT", 470, -67)
+	-- (0.46.0, Jon) which reagents to buy: the ones you can craft made when cheaper (the default), always bought as
+	-- they are (the bolts), or always made from their own (the cloth). The settings hold the same two boxes.
+	local mk = UI.Button(win, "CraftingBuddyMakeSub", "", 170, function() W.CycleParts() end, function()
+		return "Reagents your own recipes make (a bolt from cloth). A click switches: crafted when cheaper (both prices known), always bought as they are (buy the bolts), always crafted (buy the cloth). The Buy mats and Craft mats columns show a craft's cost both ways."
+	end)
+	mk:SetPoint("TOPLEFT", 470, -64)
 	ui.makeSub = mk
 	local flat = UI.Check(win, "CraftingBuddyFlat", "All professions in one list", function(on) S().flat = on; ui.offset = 0; Changed() end,
 		"One list over every profession, so that the sort compares recipes of different professions. Unticked: a heading per profession.")
@@ -236,6 +242,25 @@ do
 		end
 		ui.heads[#ui.heads + 1] = b
 	end
+end
+
+-- (0.46.0) the reagents mode: "cheaper", "buy" or "make", from the two settings
+function W.PartsMode()
+	local s = S()
+	if not s.makeSub then return "buy" end
+	return s.makeAlways and "make" or "cheaper"
+end
+function W.PartsText()
+	local m = W.PartsMode()
+	return m == "buy" and "Reagents: buy them" or m == "make" and "Reagents: craft them" or "Reagents: craft if cheaper"
+end
+function W.CycleParts()
+	local m = W.PartsMode()
+	if m == "cheaper" then CB.Options.Set("makeSub", false); CB.Options.Set("makeAlways", false)
+	elseif m == "buy" then CB.Options.Set("makeSub", true); CB.Options.Set("makeAlways", true)
+	else CB.Options.Set("makeSub", true); CB.Options.Set("makeAlways", false) end
+	if ui.makeSub then ui.makeSub:SetText(W.PartsText()) end
+	Print("reagents you can craft: %s.", W.PartsMode() == "buy" and "bought as they are" or W.PartsMode() == "make" and "always crafted from their own reagents" or "crafted when that is cheaper")
 end
 
 -- the stations known among this character's recipes, sorted; "none" for those that need none
@@ -464,6 +489,10 @@ local function SortValue(d, key)
 	if key == "name" then return (d.rec.name or ""):lower() end
 	if key == "station" then return d.rec.station and d.rec.station:lower() or nil end
 	if key == "cost" then return d.p and d.p.cost end
+	if key == "costBuy" or key == "costMake" then
+		local b, m = P.CostWays(d.rec, d.makers)
+		return key == "costBuy" and b or m
+	end
 	if key == "profit" then return d.p and d.p.profit end
 	if key == "margin" then return d.p and d.p.margin end
 	if key == "rate" then return P.SaleRate(d.rec.out) end
@@ -595,6 +624,12 @@ local function DrawRecipe(row, d)
 	c.station:SetText(rec.station and (rec.stationSrc == "table" and ("|cff999999" .. rec.station .. "|r") or rec.station) or "")
 	local p = d.p
 	c.cost:SetText(p and p.cost and Money(p.cost) or "|cff888888?|r")
+	-- (0.46.0, Jon) the cost both ways: reagents bought as they are (bolts), or the ones you can make made (cloth);
+	-- the cheaper of the two is white, the dearer grey
+	local cb, cm, can = P.CostWays(rec, d.makers)
+	local function tone(v, other) if not v then return "|cff888888?|r" end; return ((other and v > other) and "|cff888888" or "|cffffffff") .. Money(v) .. "|r" end
+	c.costBuy:SetText(tone(cb, cm))
+	c.costMake:SetText(can and tone(cm, cb) or "|cff888888-|r")
 	c.profit:SetText(P.ProfitText(p))
 	c.margin:SetText(p and p.margin and (("%s%d%%|r"):format(p.margin >= 0 and "|cff00ff00" or "|cffff4040", math.floor(p.margin * 100 + 0.5))) or "|cff888888-|r")
 	local rate, mine = P.SaleRate(rec.out), MyRate(rec.out)
@@ -717,7 +752,7 @@ function W.Draw()
 		b.text:SetText((s.sort == col.key and "|cffffffff" or "") .. col.text .. arrow .. (s.sort == col.key and "|r" or ""))
 	end
 	ui.optional:SetChecked(s.optional and true or false)
-	ui.makeSub:SetChecked(s.makeSub and true or false)
+	ui.makeSub:SetText(W.PartsText())
 	ui.flat:SetChecked(s.flat and true or false)
 	ui.canMake:SetChecked(s.canMake and true or false)
 	ui.skillUp:SetChecked(s.skillUp and true or false)

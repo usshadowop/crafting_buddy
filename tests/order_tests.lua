@@ -285,3 +285,34 @@ do
 	ah.listings[2321] = nil
 	R.ClearQueue()
 end
+
+print("== a craft's cost both ways (buy the bolts, or craft them from cloth), and the Reagents button's three modes")
+do
+	R.ClearQueue()
+	W.profs = { { name = "Tailoring", rank = 200, max = 225, line = 197 } }
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", 4339, 1, { { 4338, 5 } }),
+		[12053] = W.recipe(12053, "Black Mageweave Gloves", 10024, 1, { { 4339, 2 }, { 2321, 2 } }),
+	} })
+	W.closeTrade()
+	local now = CB.prices.faction.now
+	now[4338] = { low = 1000, qty = 500, t = time() }
+	now[4339] = { low = 9000, qty = 50, t = time() }
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	local rec = R.Get(12053)
+	local listing = CB.Sales.ListingCost(10024)
+	local b, m = P.CostWays(rec)
+	check(b == 2 * 9000 + 2 * 100 + listing and m == 2 * 5000 + 2 * 100 + listing, "buy the bolts: 1g82s; craft them from cloth: 1g2s (" .. tostring(b) .. ", " .. tostring(m) .. ")")
+	local W2 = CB.Window
+	CB.Options.Set("makeSub", true); CB.Options.Set("makeAlways", false)
+	check(W2.PartsMode() == "cheaper" and select(2, P.UnitCost(4339, 2)) == "make", "craft if cheaper: the bolts are made")
+	W2.CycleParts()
+	check(W2.PartsMode() == "buy" and select(2, P.UnitCost(4339, 2)) == "buy", "one click: buy them (the bolts)")
+	now[4338] = { low = 3000, qty = 500, t = time() } -- (cloth dearer: a bolt from cloth 1g50s, bought 90s)
+	W2.CycleParts()
+	check(W2.PartsMode() == "make" and select(2, P.UnitCost(4339, 2)) == "make", "another: craft them, even when dearer")
+	W2.CycleParts()
+	check(W2.PartsMode() == "cheaper" and select(2, P.UnitCost(4339, 2)) == "buy", "and back: craft if cheaper (buying is, now)")
+	now[4338], now[4339] = nil, nil
+	R.ClearQueue()
+end
