@@ -247,8 +247,10 @@ do
 	ah.owned = { { auctionID = 9101, itemID = BOLT, quantity = 1, unitPrice = 1000, timeLeftSeconds = 80000 } }
 	Cn.own = { { auctionID = 9101, id = BOLT, unit = 1000, qty = 1, secs = 80000 } }
 	Cn.due, Cn.sent = {}, {}
-	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 2, numOwnerItems = 0 }, { unitPrice = 1000, quantity = 5 } }, true)
-	check(Cn.Count() == 0, "2 ahead (the ones at the same price not counted): not due")
+	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 2, numOwnerItems = 0 }, { unitPrice = 1100, quantity = 5, numOwnerItems = 0 } }, true)
+	check(Cn.Count() == 0, "2 ahead (dearer ones not counted): not due")
+	Cn.Judge(BOLT, { { unitPrice = 1000, quantity = 13, numOwnerItems = 1 } }, true)
+	check(Cn.Count() == 1 and Cn.Next().ahead == 12, "12 of others' at the same price as yours: ahead, due (0.45.2)")
 	Cn.Judge(BOLT, { { unitPrice = 900, quantity = 2, numOwnerItems = 0 }, { unitPrice = 950, quantity = 1, numOwnerItems = 0 } }, true)
 	check(Cn.Count() == 1 and Cn.Next().ahead == 3, "3 ahead: due")
 	Cn.own[1].secs = 1200

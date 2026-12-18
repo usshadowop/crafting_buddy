@@ -4,13 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.2
+
+- **Cancel: other sellers at your price count as ahead.** Until now only cheaper units counted, so an auction tied
+  with a dozen others at the same price (Phoenix Pants at 87s98) was never due. Now more than 2 of others' units at
+  or under your price make it due; it is cancelled, and Selling posts it again a copper under the lowest.
+- Not tested in game. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.1
 
 - **The Station filter is back in the main window.** 0.45.0's "Head to a station" pop-up took the same frame name as
   the Station button, so pressing Escape hid the button instead of the pop-up. The pop-up has its own name now, and
   the tests fail if two frames ever share a name again.
 - Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/d140ee4fa9679a86ba9d99a521e7e5fdf06a8be3.zip
 
 ## 0.45.0
 

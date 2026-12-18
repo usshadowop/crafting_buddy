@@ -8,7 +8,8 @@
 	  recipes make, with more than an hour left (one about to run out comes back by mail soon anyway, and its deposit
 	  is lost either way).
 	* The check: at the auction house, with the Selling window switched on, each such item's listings are read every
-	  Cn.EVERY seconds (one request through the gate). Units of other sellers listed under your price are "ahead".
+	  Cn.EVERY seconds (one request through the gate). Units of other sellers listed at or under your price are "ahead" (0.45.2, Jon: a tie counts, as
+	  the auction house may show theirs first).
 	  More than "Cancel when more than N are ahead" (2) makes the auction due.
 	* The cancel: C_AuctionHouse.CancelAuction is restricted, so it goes only from a press: the Cancel button in the
 	  Selling window, /cb cancel, the Cancel key, or (with "Auto cancel" ticked) the next-step key or scroll wheel
@@ -29,7 +30,7 @@ Cn.LEFT = 3600    -- an auction with less time left than this is left to run out
 Cn.TIMEOUT = 6
 
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
-	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed cheaper than it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
+	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first). 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
 -- the items a recipe of yours makes
 local function Made()
 	local out = {}
@@ -70,7 +71,7 @@ function Cn.Judge(id, rows, commodity)
 			local ahead = 0
 			for _, r in ipairs(rows) do
 				local p = r.unitPrice or r.buyoutAmount
-				if p and not CB.Secret(p) and p < a.unit then
+				if p and not CB.Secret(p) and p <= a.unit then -- (0.45.2, Jon: the same price counts as ahead)
 					local theirs = (r.quantity or 1) - (commodity and (r.numOwnerItems or 0) or (r.containsOwnerItem and (r.quantity or 1) or 0))
 					ahead = ahead + math.max(0, theirs)
 				end
@@ -178,8 +179,8 @@ function Cn.Press()
 	local m = ch.inMail[a.id] or { n = 0 }
 	m.n, m.t = (m.n or 0) + a.qty, time()
 	ch.inMail[a.id] = m
-	Print("cancelling %d %s at %s: %d of others' are cheaper. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
-	if CB.Log then CB.Log("cancel", "cancelled %d %s at %s: %d of others' units were cheaper", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead) end
+	Print("cancelling %d %s at %s: %d of others' are at or under it. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
+	if CB.Log then CB.Log("cancel", "cancelled %d %s at %s: %d of others' units were at or under it", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead) end
 	CB.After(1, function() if CB.Stock then CB.Stock.wantOwned = true end end)
 	Cn.Redraw()
 	return true
