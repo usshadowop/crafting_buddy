@@ -316,3 +316,49 @@ do
 	now[4338], now[4339] = nil, nil
 	R.ClearQueue()
 end
+
+print("== a lowest listing over 30% off TSM's region sale average: a yellow ! and a buy waits for Accept")
+do
+	R.ClearQueue()
+	CB.Char().inMail = {}
+	W.setBag(4339, 0); W.setBag(4339, 0)
+	local was = CB.S().buyEq
+	CB.Options.Set("buyEq", "50s")
+	W.tsm.DBRegionSaleAvg = { [4339] = 1000 }
+	ah.listings[4339] = { { unitPrice = 2000, quantity = 50 } }
+	CB.prices.faction.now[4339] = { low = 2000, qty = 50, t = time() }
+	R.Pick(12053, true); R.SetCrafts(12053, "1")
+	O.accepted = {}
+	O.prep = nil
+	G.lastOther = -100
+	O.Build()
+	local line
+	for _, l in ipairs(O.lines) do if l.id == 4339 then line = l end end
+	local pct = O.Odd(4339, line and line.low)
+	check(pct and math.floor(pct + 0.5) == 100, "20s against a 10s average: 100% over")
+	O.frame:Show(); O.Draw()
+	check(_G.CraftingBuddyOrderRow1 and _G.CraftingBuddyOrderRow1.cells[1]:GetText():find("!", 1, true) ~= nil, "a yellow ! on its row")
+	local opened = not G.open
+	if opened then W.fire("AUCTION_HOUSE_SHOW") end
+	W.run(6)
+	if not O.prep then W.press(function() CraftingBuddy_BuyPressed("down") end); W.run(3) end
+	check(O.prep and O.prep.id == 4339, "listings read")
+	local n = #(ah.bought or {})
+	W.press(function() CraftingBuddy_BuyPressed("down") end)
+	W.run(3)
+	check(#(ah.bought or {}) == n and O.check:IsShown(), "the press does not buy: the pop-up asks")
+	W.press(function() _G.CraftingBuddyPriceCheckAccept:GetScript("OnClick")(_G.CraftingBuddyPriceCheckAccept) end)
+	W.run(3)
+	check(#(ah.bought or {}) == n + 1, "Accept buys it")
+	check(#W.violations == 0, "the buy ran inside the Accept click")
+	W.tsm.DBRegionSaleAvg = { [4339] = 1800 }
+	check(O.Odd(4339, 2000) == nil, "11% over: no warning")
+	W.tsm.DBRegionSaleAvg = {}
+	CB.Options.Set("buyEq", was)
+	CB.prices.faction.now[4339] = nil
+	ah.listings[4339] = nil
+	CB.Char().inMail = {}
+	R.ClearQueue()
+	O.frame:Hide()
+	if opened then W.fire("AUCTION_HOUSE_CLOSED"); W.run(1) end
+end

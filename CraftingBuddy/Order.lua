@@ -394,6 +394,40 @@ function O.ForceBuy(id)
 	O.Redraw()
 	return false
 end
+-- (0.48.0, Jon) the lowest listing is more than 30% over or under TSM's region sale average: a yellow "!" on its row,
+-- and a buy waits for Accept on a pop-up
+O.ODD_PCT = 30
+O.ACCEPT_FOR = 600 -- (an Accept holds for this item for ten minutes)
+O.accepted = {}
+function O.Odd(id, low)
+	if not (id and low) or CB.Secret(low) then return nil end
+	local avg = CB.TSM("DBRegionSaleAvg", id)
+	if not (avg and avg > 0) then return nil end
+	local pct = (low / avg - 1) * 100
+	if math.abs(pct) > O.ODD_PCT then return pct, avg end
+end
+local function OddText(id, low, pct, avg)
+	return ("%s's lowest listing, %s, is %d%% %s TSM's region sale average (%s)."):format(CB.ItemLabel(id), Money(low),
+		math.floor(math.abs(pct) + 0.5), pct > 0 and "over" or "under", Money(avg))
+end
+O.OddText = OddText
+local check = UI.Window("CraftingBuddyPriceCheck", { title = "Crafting Buddy: check this price", width = 420, height = 120, strata = "DIALOG" })
+check:Hide()
+O.check = check
+do
+	local t = UI.Text(check, "GameFontHighlight", "TOPLEFT", 14, -34, "")
+	t:SetWidth(392); t:SetJustifyH("LEFT")
+	check.text = t
+	local ok = UI.Button(check, "CraftingBuddyPriceCheckAccept", "Accept", 100, function()
+		local id = check.id
+		check:Hide()
+		if id then O.accepted[id] = GetTime(); O.Press() end
+	end, "Buys it at this price. You are not asked again for this item for ten minutes.")
+	ok:SetPoint("BOTTOMLEFT", 14, 12)
+	local no = UI.Button(check, "CraftingBuddyPriceCheckCancel", "Cancel", 100, function() check:Hide(); O.prep = nil end, "Does not buy it.")
+	no:SetPoint("BOTTOMRIGHT", -14, 12)
+end
+
 function O.Press()
 	if not G.open then Print("open the auction house to buy (the order window lists what to buy).") return false end
 	if O.inflight then Print("a purchase is still on its way.") return false end
@@ -411,6 +445,18 @@ function O.Press()
 		local sent = O.Read(line)
 		O.pressing = false
 		Print(sent and ("reading the listings of %s; press again in a moment."):format(CB.ItemLabel(line.id)) or ("waiting: %s."):format(G.Why(O.waiting)))
+		return false
+	end
+	-- (0.48.0, Jon) an odd price waits for Accept on the pop-up
+	local low = O.Lowest(p.id)
+	local pct, avg = O.Odd(p.id, low)
+	if pct and not (O.accepted[p.id] and GetTime() - O.accepted[p.id] < O.ACCEPT_FOR) then
+		if not check:IsShown() or check.id ~= p.id then
+			check.id = p.id
+			check.text:SetText(OddText(p.id, low, pct, avg) .. "\n\nBuy it anyway?")
+			check:Show()
+			Print("|cffffd100check the price:|r %s Accept on the pop-up to buy it.", OddText(p.id, low, pct, avg))
+		end
 		return false
 	end
 	local why = G.Busy({ press = true })
@@ -683,6 +729,8 @@ local function ORow(i)
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(("The queue needs %d; you have %d (%d in bags and bank, %d bought and in the mail)."):format(l.need, l.have, l.held, l.mail), 1, 1, 1, true)
 		if l.cap then GameTooltip:AddLine(("Bought at up to %s each%s."):format(Money(l.cap), l.vendorCapped and (CB.S().vendorOver and (" (up to " .. (tonumber(CB.S().vendorOverPct) or 0) .. "% over the vendor's price)") or " (one copper under the vendor's price)") or (" (Buy at most: " .. (CB.S().buyEq or O.DEFAULT_EQ) .. ")")), 0.8, 0.8, 0.8, true) end
+		local pct, avg = O.Odd(l.id, l.low)
+		if pct then GameTooltip:AddLine("! " .. OddText(l.id, l.low, pct, avg) .. " A buy asks you first.", 1, 0.82, 0, true) end
 		local best = CB.History and CB.History.BestText(l.id)
 		if best then GameTooltip:AddLine("Price history: " .. best, 0.8, 0.8, 0.8, true) end
 		GameTooltip:AddLine("Ctrl-click: its price history.", 0.6, 0.6, 0.6, true)
@@ -712,7 +760,7 @@ function O.Draw()
 		if l then
 			row.line = l
 			local c = row.cells
-			c[1]:SetText(CB.ItemLabel(l.id))
+			c[1]:SetText((O.Odd(l.id, l.low) and "|cffffd100!|r " or "") .. CB.ItemLabel(l.id))
 			c[2]:SetText(tostring(l.need))
 			c[3]:SetText(l.have > 0 and tostring(l.have) or "|cff888888-|r")
 			c[4]:SetText(l.left > 0 and ("|cffffffff%d|r"):format(l.left) or "|cff888888-|r")

@@ -30,7 +30,7 @@ L.PLACES = {
 function L.PlaceInfo(key) for _, p in ipairs(L.PLACES) do if p.key == key then return p end end end
 
 local SKIP = { CraftingBuddySettings = true, CraftingBuddyLayouts = true, CraftingBuddyExport = true,
-	CraftingBuddyNoListing = true, CraftingBuddyLogExportWin = true } -- (pop-ups are not part of a layout)
+	CraftingBuddyNoListing = true, CraftingBuddyLogExportWin = true, CraftingBuddyPriceCheck = true } -- (pop-ups are not part of a layout)
 
 local function Store() return CB.db and CB.Table(CB.db, "layouts") end
 function L.Defaults() return CB.db and CB.Table(CB.db, "defaultLayouts") or {} end

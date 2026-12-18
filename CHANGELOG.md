@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.48.0
+
+- Shopping: a yellow "!" in front of a reagent whose lowest listing now is more than 30% over or under TSM's
+  region sale average (DBRegionSaleAvg). Its tooltip gives both prices.
+- Buying such a reagent (Buy key, scroll or next step) now opens a pop-up, "check this price", and buys only when
+  you press Accept. One Accept covers that item for ten minutes. Cancel buys nothing.
+- No TSM value for an item: no warning. Not tried in game yet. Saved settings unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.47.1
 
 - Ctrl+scroll at the auction house (and with a profession window open) is now always Crafting Buddy's next step.
@@ -11,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   so plain scroll could go to Item Sniper. Item Sniper's Shift+scroll is left alone.
 - Not tried in game yet. Saved settings unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/535d951a3a55edf0e0f16b85e064f738557aaf93.zip
 
 ## 0.47.0
 
