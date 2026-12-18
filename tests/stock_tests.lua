@@ -496,6 +496,20 @@ do
 	check(Cn.Count() == 1 and Cn.Next().ahead == 13, "13 others at the same price: due (" .. tostring(Cn.own[1] and Cn.own[1].ahead) .. ")")
 	W.fire("OWNED_AUCTIONS_UPDATED")
 	check(Cn.own[1].ahead == 13 and Cn.own[1].judged, "a refresh of the list keeps the verdict")
+	-- (0.45.5) the game's Auctions tab shows these listings: read as they are, no search that would empty its list
+	local hf = AuctionHouseFrame
+	check(Cn.WindowShowsListings(), "the game's window shows listings (its Auctions tab)")
+	Cn.due = {}
+	local sends = ah.sends or 0
+	W.run(1)
+	Cn.readAt = {}
+	Cn.Read(BELT)
+	check((ah.sends or 0) == sends and Cn.reading == nil and Cn.Count() == 1, "held rows read with no search sent: still due")
+	hf.AuctionsFrame:Hide(); hf.ItemBuyFrame:Hide()
+	Cn.readAt = {}
+	W.run(2)
+	check(Cn.reading ~= nil or (ah.sends or 0) > sends, "the game's window shows no listings: a search is sent")
+	hf.AuctionsFrame:Show(); hf.ItemBuyFrame:Show()
 	W.fire("AUCTION_HOUSE_CLOSED")
 	O.Set("sellOn", false)
 	Cn.own, Cn.due, Cn.sent = {}, {}, {}

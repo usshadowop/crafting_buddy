@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.5
+
+- **No more emptied Circlet list and Lua error at the auction house.** While the game's own window showed an item's
+  listings (the Auctions tab, or the Buy tab on one item), Cancel searched the same item itself; the first answer
+  of a gear search is empty, so the game's list went blank under your mouse and its tooltip raised the error in
+  Blizzard_AuctionHouseUtil.lua. Now, while the game's window shows listings it already holds, Cancel reads those
+  as they are and sends no search of its own.
+- Not tested in game. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.4
 
 - **Cancel now sees the listings of gear** (the Dreamweave Circlet). For an item that does not stack, the auction
@@ -14,7 +24,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Each item is checked every minute (was every 5 minutes). The Selling footer says how many of your auctions have
   been checked, and what holds up the rest; the activity log has a "checked ... N at or under it" line per check.
 - Not tested in game. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/e35235c1836fb64fdf40db57805fbfd9d2e13c30.zip
 
 ## 0.45.3
 

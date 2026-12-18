@@ -110,10 +110,35 @@ function Cn.Read(id, press)
 	local key
 	if not commodity then for _, a in ipairs(Cn.own) do if a.id == id and type(a.key) == "table" then key = a.key break end end end
 	key = key or (CB.Reader and CB.Reader.Key(id)) or C_AuctionHouse.MakeItemKey(id)
+	-- (0.45.5, Jon) seen in game: while the game's Auctions tab showed the Circlet's listings, Cancel's own search of
+	-- the same key emptied that list (its first answer has no rows) and a tooltip on it raised a Lua error in
+	-- Blizzard_AuctionHouseUtil.lua:53. So while the game's window shows an item's listings and the client holds the
+	-- rows of this key, they are read as they are, with no search sent.
+	if not press and Cn.WindowShowsListings() and C_AuctionHouse.HasSearchResults and C_AuctionHouse.HasSearchResults(key) then
+		local rows = {}
+		if commodity then
+			for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(id) or 0 do rows[#rows + 1] = C_AuctionHouse.GetCommoditySearchResultInfo(id, i) end
+		else
+			for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) or 0 do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(key, i) end
+		end
+		Cn.readAt[id] = time()
+		if #rows > 0 then Cn.Judge(id, rows, commodity) end
+		return true
+	end
 	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }
 	Cn.reading = { id = id, key = key, commodity = commodity, at = GetTime() }
 	if not G.Send(function() C_AuctionHouse.SendSearchQuery(key, sorts, false) end) then Cn.reading = nil return false end
 	return true
+end
+-- the game's auction house window shows an item's listings now (its Auctions tab, or the Buy tab on one item)
+function Cn.WindowShowsListings()
+	local f = _G.AuctionHouseFrame
+	if not (f and f.IsShown and f:IsShown()) then return false end
+	for _, k in ipairs({ "AuctionsFrame", "ItemBuyFrame", "CommoditiesBuyFrame" }) do
+		local sub = f[k]
+		if type(sub) == "table" and sub.IsShown and sub:IsShown() then return true end
+	end
+	return false
 end
 local function OnRows(itemID, isItemKey)
 	local rd = Cn.reading
