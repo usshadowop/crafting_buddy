@@ -199,7 +199,13 @@ function Po.Build()
 		if not l.liq and l.vendor then l.floor = Gross(l.vendor + 1) end
 		local net = l.price and Hs.Net(l.price)
 		if not l.fresh then l.status = "read"
-		elseif l.mine and l.low and l.mine <= l.low then l.status = "lowest"
+		elseif l.mine and l.low and l.mine <= l.low then
+			l.status = "lowest"
+			-- (0.45.3, Jon) tied with others at the same price: not "yours lowest" when Cancel counts them ahead
+			local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
+			for _, a in ipairs(Cn and Cn.own or {}) do
+				if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim then l.status = "tied"; l.ahead = a.ahead end
+			end
 		elseif not l.price then l.status = "noprice"
 		elseif l.liq then l.status = "post"
 		elseif l.vendor and net and net <= l.vendor then l.status = "vendor"
@@ -358,11 +364,12 @@ Po.frame = win
 local pui = { rows = {}, offset = 0 }
 Po.ui = pui
 
-Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
+Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", tied = "|cffff8800tied: cancel|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
 	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r" }
 Po.STATUS_HELP = {
 	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
+	tied = "others are listed at your price (or under it), more than your Cancel limit: the Cancel button takes yours down, and it is posted again a copper under",
 	lowest = "yours are up at the lowest price: nothing more goes up until someone lists it for less, or yours sell",
 	loss = "after the auction house's cut it would bring no more than it cost: not posted",
 	vendor = "after the cut it would bring no more than a vendor pays: sell it to a vendor instead",

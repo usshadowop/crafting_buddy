@@ -4,13 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.3
+
+- **Selling: "tied: cancel" instead of "yours lowest"** when more than your Cancel limit of other sellers' units are
+  listed at your price. The Cancel button takes yours down, and it is posted again a copper under.
+- Not tested in game. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.2
 
 - **Cancel: other sellers at your price count as ahead.** Until now only cheaper units counted, so an auction tied
   with a dozen others at the same price (Phoenix Pants at 87s98) was never due. Now more than 2 of others' units at
   or under your price make it due; it is cancelled, and Selling posts it again a copper under the lowest.
 - Not tested in game. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/a029e18b05939b39186066810f68883f95d7ef2b.zip
 
 ## 0.45.1
 

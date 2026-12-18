@@ -94,6 +94,12 @@ do
 	O.Set("postLiquidate", false)
 	ah.postWarnBelow = nil
 	check(line(BOLT).status == "lowest", "yours just went up at 54s, under the lowest 60s: yours lowest, nothing more goes up")
+	do
+		local keep = CB.Cancel.own
+		CB.Cancel.own = { { auctionID = 1, id = BOLT, unit = line(BOLT).mine, qty = 1, ahead = 12 } }
+		check(line(BOLT).status == "tied", "12 of others' at the same price as yours: tied, to cancel (0.45.3)")
+		CB.Cancel.own = keep
+	end
 	Po.own = {}
 	check(line(BOLT).status == "post" and not line(BOLT).underPaid, "not liquidating, no cost known: posted at the market price all the same")
 end
