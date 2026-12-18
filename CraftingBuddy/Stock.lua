@@ -46,7 +46,7 @@ CB.AddOption({ key = "autoPost", kind = "check", label = "Sell (post)", default 
 CB.AddOption({ key = "cancelAuto", kind = "check", label = "Cancel", default = false,
 	help = "Off to start with. Ticked: when there is nothing to post, the next-step key and the scroll wheel cancel the next auction of yours that others have undercut (Settings > Selling: Cancel when more than N are ahead), one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
 CB.AddOption({ key = "stepWheel", kind = "check", label = "Scroll wheel does the next step", default = true,
-	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has it: untick this, or Item Sniper's, to choose." })
+	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has the plain wheel: Ctrl+scroll is always Crafting Buddy's (Item Sniper uses Shift+scroll)." })
 
 local function Ch() return CB.Char() end
 local function Targets()

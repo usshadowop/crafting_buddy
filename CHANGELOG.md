@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.47.1
+
+- Ctrl+scroll at the auction house (and with a profession window open) is now always Crafting Buddy's next step.
+  Item Sniper also takes the plain scroll wheel while its windows are open, and whichever addon set it last has it,
+  so plain scroll could go to Item Sniper. Item Sniper's Shift+scroll is left alone.
+- Not tried in game yet. Saved settings unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.47.0
 
 - Auto mode: a number typed in a recipe's Crafts box is now that recipe's own stock count, in place of the default.
@@ -13,7 +22,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Outside Auto mode the Crafts box works as before (how many times to make a ticked recipe).
 - Saved settings: a new per-character table `autoCount`; nothing old changes. Not tried in game yet.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/b17221dd5767a1f4d4480754bfbd05e32f8a3777.zip
 
 ## 0.46.1
 

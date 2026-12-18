@@ -438,6 +438,10 @@ function C.ApplyWheel()
 	if CB.db and ((CB.S().craftWheel and win:IsShown() and R.open) or (CB.Stock and CB.Stock.WheelWanted())) then
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELUP", "CraftingBuddyWheelButton")
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELDOWN", "CraftingBuddyWheelButton")
+		-- (0.47.1, Jon: "scrolling to sell" did nothing) Item Sniper override-binds the plain wheel at the auction house
+		-- too, and the binding set last wins: Ctrl+scroll is always Crafting Buddy's (Item Sniper uses Shift+scroll)
+		SetOverrideBindingClick(owner, true, "CTRL-MOUSEWHEELUP", "CraftingBuddyWheelButton")
+		SetOverrideBindingClick(owner, true, "CTRL-MOUSEWHEELDOWN", "CraftingBuddyWheelButton")
 	end
 end
 

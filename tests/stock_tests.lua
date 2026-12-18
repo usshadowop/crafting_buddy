@@ -75,6 +75,7 @@ do
 	W.fire("AUCTION_HOUSE_SHOW")
 	W.run(2)
 	check(W.overrides.MOUSEWHEELUP == "CraftingBuddyWheelButton", "the wheel is ours at the auction house")
+	check(W.overrides["CTRL-MOUSEWHEELUP"] == "CraftingBuddyWheelButton", "Ctrl+scroll is ours too (Item Sniper may take the plain wheel)")
 	local wheel = _G.CraftingBuddyWheelButton
 	local bought = #(ah.bought or {})
 	for _ = 1, 3 do
