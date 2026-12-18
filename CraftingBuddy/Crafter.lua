@@ -225,7 +225,7 @@ end)
 -------------------------------------------------------------------------------
 -- (0.45.0, Jon) The station pop-up: where to go, and the crafts waiting there with their reagents checked
 -------------------------------------------------------------------------------
-local sw = UI.Window("CraftingBuddyStation", { title = "Head to a station", width = 420, height = 220, x = 0, y = 160 })
+local sw = UI.Window("CraftingBuddyStationPopup", { title = "Head to a station", width = 420, height = 220, x = 0, y = 160 })
 local swText = UI.Text(sw, "GameFontHighlight", "TOPLEFT", 14, -34, "")
 swText:SetPoint("RIGHT", sw, "RIGHT", -14, 0)
 swText:SetJustifyH("LEFT")

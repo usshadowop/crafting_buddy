@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.45.1
+
+- **The Station filter is back in the main window.** 0.45.0's "Head to a station" pop-up took the same frame name as
+  the Station button, so pressing Escape hid the button instead of the pop-up. The pop-up has its own name now, and
+  the tests fail if two frames ever share a name again.
+- Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.45.0
 
 - **A Buy button on every Shopping row.** It buys that item now, even over its cap or the vendor's price: the first
@@ -21,7 +29,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   bags in, give what its materials cost each and how many, and Selling posts it like a craft.
 - Not tested in game: the station pop-up relies on the game saying whether you stand at the station, and the
   "Requires ..." error when you don't. Saved settings: the ledger has a new kind of lot ("added").
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/952570dc215792f0e8a8be709633739b8db325ce.zip
 
 ## 0.44.0
 

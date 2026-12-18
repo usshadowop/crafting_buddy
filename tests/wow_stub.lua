@@ -462,7 +462,11 @@ local function NewRegion(parent)
 end
 function CreateFrame(kind, name, parent, template)
 	local f = setmetatable({ _scripts = {}, _events = {}, _shown = true, _kind = kind, _name = name, _parent = parent, _text = "" }, Frame)
-	if name then _G[name] = f end
+	if name then
+		-- (0.45.1) two frames with one global name: the game's Escape (UISpecialFrames) hides whichever holds the name
+		if type(name) == "string" and name:find("^CraftingBuddy") and rawget(_G, name) ~= nil then W.dupNames = W.dupNames or {}; W.dupNames[#W.dupNames + 1] = name end
+		_G[name] = f
+	end
 	if type(template) == "string" and template:find("UIPanelButtonTemplate", 1, true) then
 		-- the game's red button: its art in three pieces, and its label (GameFontNormal: yellow)
 		f.Left, f.Middle, f.Right = NewRegion(f), NewRegion(f), NewRegion(f)

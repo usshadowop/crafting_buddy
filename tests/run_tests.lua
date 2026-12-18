@@ -79,6 +79,7 @@ for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.l
 end
 
 check((W.whisperSounds or 0) == 0, "no feature played the whisper sound")
+check(W.dupNames == nil, "every frame has a name of its own (" .. table.concat(W.dupNames or {}, ", ") .. ")")
 check(#W.violations == 0, "no restricted call outside a key press or click: " .. table.concat(W.violations, ", "))
 print(failures == 0 and "ALL TESTS PASSED" or (failures .. " TEST(S) FAILED"))
 return failures
