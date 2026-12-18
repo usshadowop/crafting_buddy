@@ -139,8 +139,14 @@ local listeners = {}
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, ...)
 	if CB.paused and not CB.PAUSE_OK[event] then return end -- (0.16.0) paused: nothing but loading and "closed" events
+	if CB.ASK_EVENT(event) then CB.Ask() end -- (0.49.0, S20) the player's own act: its lines show even asleep
 	for _, fn in ipairs(listeners[event] or {}) do fn(...) end
 end)
+-- (0.49.0, S20) events that follow the player's own act: mail, money, crafting, a vendor, the profession window
+function CB.ASK_EVENT(event)
+	return event:find("^MAIL_") or event:find("^MERCHANT_") or event:find("^TRADE_SKILL") or event:find("^UNIT_SPELLCAST")
+		or event == "PLAYER_MONEY" or event == "CLOSE_INBOX_ITEM" or event == "UI_ERROR_MESSAGE"
+end
 function CB.On(event, fn)
 	if not listeners[event] then
 		listeners[event] = {}
@@ -196,9 +202,14 @@ end
 -- Chat, money, small helpers
 -------------------------------------------------------------------------------
 
+-- (0.49.0, S20, Jon) asleep (no window of ours open): nothing in chat on its own. A line still shows when it answers
+-- the player's own act in this frame: a slash command, an option, a key, mail taken, a craft, a vendor (CB.Ask).
+function CB.Ask() CB.askAt = GetTime() end
+function CB.Asking() return CB.askAt == GetTime() end
 function CB.Print(fmt, ...)
 	local msg = select("#", ...) > 0 and fmt:format(...) or tostring(fmt)
-	if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffCrafting Buddy:|r " .. msg) end
+	local quiet = CB.Awake and not CB.Awake() and not CB.Asking()
+	if DEFAULT_CHAT_FRAME and not quiet then DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffCrafting Buddy:|r " .. msg) end
 	-- (0.32.0, Jon) every chat line goes into the log too (the "Chat messages" kind; a warning in orange or red: "Errors")
 	if CB.Log and not CB.logging then
 		CB.logging = true
@@ -437,6 +448,7 @@ end
 
 local PAUSED_OK_WORDS = { pause = true, options = true, version = true, help = true }
 function CB.Slash(msg)
+	CB.Ask()
 	local word, rest = CB.Trim(msg):match("^(%S*)%s*(.-)$")
 	word = (word or ""):lower()
 	if CB.paused and not PAUSED_OK_WORDS[word] then

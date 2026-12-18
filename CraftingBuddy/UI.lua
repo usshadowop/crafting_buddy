@@ -29,6 +29,24 @@ end
 -- A movable window that Escape closes. opts: { title, width, height, cog = true (the settings cog by the X) }
 -- every window, and where each was left: CraftingBuddyDB.windows[name] = { x, y (its top left corner), min }
 UI.windows = {}
+
+-- (0.49.0, S20, Jon) awake: a window of ours is open (folded counts; the settings and the Layouts windows do not).
+-- Asleep, nothing goes to the auction house (the gate says no), no wheel or AH key of ours, nothing in chat on its
+-- own (CB.Print); mail, money and sales are still recorded. The first window opened at the auction house starts what
+-- the house opening would have (CB_AWAKE).
+UI.NOT_AWAKE = { CraftingBuddySettings = true, CraftingBuddyLayouts = true }
+function CB.Awake()
+	if CB.testAwake ~= nil then return CB.testAwake end -- (the headless tests: awake unless a test says otherwise)
+	for _, w in ipairs(UI.windows) do
+		if w:IsShown() and not UI.NOT_AWAKE[w.cbName] then return true end
+	end
+	return false
+end
+CB.awake = false
+CB.Every(0.25, function()
+	local on = CB.Awake()
+	if on ~= CB.awake then CB.awake = on; CB.Fire("CB_AWAKE", on) end
+end)
 local function WinDB(name)
 	if not CB.db then return nil end
 	CB.db.windows = type(CB.db.windows) == "table" and CB.db.windows or {}
@@ -102,7 +120,25 @@ function UI.Window(name, opts)
 	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.SaveWindow(self) end)
 	win.cbName = name
 	UI.windows[#UI.windows + 1] = win
-	if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name) end
+	if opts.secure then
+		-- (0.49.0, S21) a window holding a secure button cannot be in UISpecialFrames (the game would hide it in combat
+		-- and refuse): a stand-in is, shown and hidden with it; Escape hides the stand-in, which hides the window out of
+		-- combat, and in combat shows itself again so the next Escape after the fight still works
+		local stand = CreateFrame("Frame", name .. "Escape", UIParent)
+		stand:SetSize(1, 1); stand:Hide()
+		win:HookScript("OnShow", function() stand:Show() end)
+		win:HookScript("OnHide", function() stand:Hide() end)
+		stand:SetScript("OnHide", function(self)
+			if not win:IsShown() then return end
+			if InCombatLockdown and InCombatLockdown() then
+				CB.After(0, function() if win:IsShown() then self:Show() end end)
+			else
+				win:Hide()
+			end
+		end)
+		win.escapeStandIn = stand
+		if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name .. "Escape") end
+	elseif type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, name) end
 	local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
 	title:SetText(opts.title or "")

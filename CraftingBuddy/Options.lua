@@ -15,6 +15,7 @@ local refreshers = {}
 
 -- write an option, tell whoever depends on it, and show it in both places
 function O.Set(key, value)
+	CB.Ask()
 	local s = CB.S()
 	if s[key] == value then return end
 	s[key] = value

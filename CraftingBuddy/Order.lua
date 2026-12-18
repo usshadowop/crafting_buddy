@@ -479,6 +479,8 @@ end
 function CraftingBuddy_BuyPressed(keystate)
 	if keystate == "up" then return end
 	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+	if not CB.Awake() then return end -- (0.49.0, S20) asleep: the key does nothing, quietly
+	CB.Ask()
 	O.Press()
 end
 BINDING_HEADER_CRAFTINGBUDDY = "Crafting Buddy"

@@ -4,6 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.49.0
+
+- Asleep (the shared rule S20): with every Crafting Buddy window closed (a folded window counts as open; the
+  settings window does not), it sends nothing to the auction house (no price reading, no check of your auctions, no
+  cancel check), the scroll wheel is the game's again, and the Buy, Post, Cancel and next-step keys do nothing at the
+  auction house. It says nothing in chat on its own then.
+- Still working while asleep: sales and returns are recorded when you take the mail (chat still says "sold ..."),
+  slash commands and settings answer, the Craft key still crafts.
+- Opening any Crafting Buddy window at the auction house wakes it: the wheel is bound again and it reads your
+  auctions, as when the house opens. Escape (closing every window) puts it to sleep.
+- This changes behaviour: price readings and the "Sold" rows of your auctions are only taken while a window is open.
+- Escape (S21): the Vendor finder now closes with Escape too, through a stand-in frame (its button is a protected
+  one); in combat it waits for the fight to end.
+- Not tried in game yet. Saved settings unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.48.0
 
 - Shopping: a yellow "!" in front of a reagent whose lowest listing now is more than 30% over or under TSM's
@@ -12,7 +29,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   you press Accept. One Accept covers that item for ten minutes. Cancel buys nothing.
 - No TSM value for an item: no warning. Not tried in game yet. Saved settings unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/95f48f2422eb664366b9c4bbdb63326dbccfa5cc.zip
 
 ## 0.47.1
 

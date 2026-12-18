@@ -290,6 +290,7 @@ end
 function CraftingBuddy_CraftPressed(keystate)
 	if keystate == "up" then return end
 	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+	CB.Ask() -- (crafting is not the auction house: the key works asleep too, S20)
 	C.Press()
 end
 BINDING_NAME_CRAFTINGBUDDY_CRAFT = "Crafting Buddy: make the next craft"

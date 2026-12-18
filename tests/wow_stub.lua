@@ -503,6 +503,10 @@ function Frame:SetScript(h, fn)
 		Enlist(W.updaters, self)
 	end
 end
+function Frame:HookScript(h, fn)
+	local old = self._scripts[h]
+	self:SetScript(h, old and function(...) old(...); fn(...) end or fn)
+end
 function Frame:GetFontString() return self._fs end
 function Frame:GetName() return self._name end
 function Frame:GetScript(h) return self._scripts[h] end

@@ -26,6 +26,7 @@ local function lastChat(pat)
 	for i = #W.chat, 1, -1 do if W.chat[i]:find(pat) then return W.chat[i] end end
 end
 
+CraftingBuddy.testAwake = true -- (S20: the tests run awake; asleep_tests.lua turns it off)
 W.fire("ADDON_LOADED", "CraftingBuddy")
 W.fire("PLAYER_LOGIN")
 check(CraftingBuddyDB and CraftingBuddyDB.settings, "saved variables made at ADDON_LOADED")
@@ -69,7 +70,7 @@ do
 	check(#bad == 0, "no addon file names SOUNDKIT.TELL_MESSAGE: " .. table.concat(bad, ", "))
 end
 
-for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "crafter_tests.lua", "sales_tests.lua", "post_tests.lua", "stock_tests.lua", "options_tests.lua", "pause_tests.lua", "layouts_tests.lua" }) do
+for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "crafter_tests.lua", "sales_tests.lua", "post_tests.lua", "stock_tests.lua", "options_tests.lua", "pause_tests.lua", "layouts_tests.lua", "asleep_tests.lua" }) do
 	local f = io.open(HARNESS .. "/" .. name)
 	if f then
 		f:close()

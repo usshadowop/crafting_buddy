@@ -389,6 +389,8 @@ end
 function CraftingBuddy_StepPressed(keystate)
 	if keystate == "up" then return end
 	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+	if G.open and not CB.Awake() then return end -- (0.49.0, S20) asleep at the auction house: quietly nothing
+	CB.Ask()
 	St.Step()
 end
 BINDING_NAME_CRAFTINGBUDDY_STEP = "Crafting Buddy: the next step (buy, craft or post)"
@@ -396,8 +398,15 @@ BINDING_NAME_CRAFTINGBUDDY_STEP = "Crafting Buddy: the next step (buy, craft or 
 -- the scroll wheel wants to step now: at the auction house, or with a profession window open
 function St.WheelWanted()
 	if not (CB.db and CB.S().stepWheel) then return false end
+	if G.open and not CB.Awake() then return R.open and CB.Crafter.frame:IsShown() or false end -- (0.49.0, S20)
 	return (G.open or R.open) and true or false
 end
+-- (0.49.0, S20) the first window opened at the auction house starts what the house opening would have; the last
+-- one closing gives the wheel back
+CB.On("CB_AWAKE", function(on)
+	CB.After(0, function() CB.Crafter.ApplyWheel() end)
+	if on and G.open then St.ReadOwned() end
+end)
 CB.On("AUCTION_HOUSE_SHOW", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
 CB.On("AUCTION_HOUSE_CLOSED", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
 

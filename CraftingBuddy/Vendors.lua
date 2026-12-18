@@ -222,7 +222,7 @@ end
 -------------------------------------------------------------------------------
 
 local VW, ROWS, ROW_H, ROWS_Y = 560, 10, 18, -96
-local win = UI.Window("CraftingBuddyVendors", { title = "Vendor finder: what to buy from vendors", width = VW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 300, y = 120 })
+local win = UI.Window("CraftingBuddyVendors", { title = "Vendor finder: what to buy from vendors", width = VW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 300, y = 120, secure = true })
 Vd.frame = win
 local vui = { rows = {} }
 

@@ -118,6 +118,7 @@ end
 -- why not to send now, or nil. opts.press: a key press or click of ours (your hand does not count)
 function G.Busy(opts)
 	if not G.open then return "closed" end
+	if CB.Awake and not CB.Awake() then return "asleep" end -- (0.49.0, S20)
 	if G.hold and GetTime() < G.hold then return "ours" end
 	if C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then return "gate" end
 	if G.ItemSniperScanning() then return "itemsniper" end
@@ -128,7 +129,7 @@ function G.Busy(opts)
 	return nil
 end
 
-G.REASON = { closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
+G.REASON = { asleep = "every Crafting Buddy window is closed", closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
 	others = "another addon is using the auction house", hand = "you are using the auction house window", ours = "a purchase is on its way" }
 
 -- the reason in words, naming the other addon when it is known
@@ -141,6 +142,7 @@ end
 
 -- send one of ours: fn makes the call; it is marked as ours so that it does not count as someone else's
 function G.Send(fn)
+	if CB.Awake and not CB.Awake() then return false end -- (0.49.0, S20) asleep: nothing to the auction house
 	G.mine = true
 	local ok, err = pcall(fn)
 	G.mine = false
