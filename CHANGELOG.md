@@ -4,13 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.44.0
+
+- **"This session" is the time between logouts.** A /reload no longer starts a new session in the Shopping
+  window's spent and profit lines; only logging in does.
+- **Selling: under what you paid only while the craft pays.** A made item whose market price is under what you paid
+  is posted only when making it pays at today's prices. Otherwise it shows "waiting for the market" and stays in
+  your bags until prices move. Its Liquidate box still sells it anyway.
+- **Vendor finder: fewest stops.** The first stop is the vendor who sells the most of what you need (nearest on a
+  tie), so one vendor with everything beats a nearer one with part of it; then the next for what is left. The other
+  sellers follow for "Next vendor".
+- Not tested in game. Saved settings: one new value per character (`sessionAt`, when the session began).
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.43.0
 
 - **Shift-click on the minimap button opens the Vendor finder** (again to close it); its tooltip says so. Opened by
   hand (this or /cb vendors), it always shows, saying "Nothing left to buy from vendors" when that is so.
 - The Vendor finder also opens after the auction house while Pause buying is ticked, since the queue is still
   finished in that mode (0.42.0). Not tested in game. Saved settings: unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/4f5537e2f059b6949fe71d2bde85c91f467f4943.zip
 
 ## 0.42.0
 

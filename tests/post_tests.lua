@@ -57,11 +57,16 @@ do
 	W.setBag(BOLT, 10)
 	ah.listings[BOLT] = { { unitPrice = 5000, quantity = 20 } }
 	CB.prices.faction.now[BOLT] = { low = 5000, qty = 20, t = time() }
+	local cloth = CB.prices.faction.now[4338]
+	CB.prices.faction.now[4338] = { low = 200, qty = 500, t = time() } -- (a bolt from 5 cloth at 2s: making it pays)
 	local l = line(BOLT)
-	check(l.price == 4999 and l.status == "post" and l.underPaid, "49s99c after the cut is under the 50s paid: due, marked under cost")
-	O.Set("postMinPct", 500); O.Set("postMinGold", 100000)
-	check(line(BOLT).status == "post", "the minimum profit settings do not hold made goods back")
-	O.Set("postMinPct", 20); O.Set("postMinGold", nil)
+	check(l.price == 4999 and l.status == "post" and l.underPaid, "49s99c after the cut is under the 50s paid, but the craft pays today: due, marked under cost")
+	CB.prices.faction.now[4338] = { low = 2000, qty = 500, t = time() } -- (10s cloth: a bolt costs 50s to make, sells for less)
+	check(line(BOLT).status == "hold", "under what you paid and the craft does not pay today: kept, waiting for the market")
+	Po.LiqDB()[BOLT] = true
+	check(line(BOLT).status == "post", "its Liquidate box sells it anyway")
+	Po.LiqDB()[BOLT] = nil
+	CB.prices.faction.now[4338] = { low = 200, qty = 500, t = time() }
 	local it = W.items[BOLT]
 	local was = it.sellPrice
 	it.sellPrice = 4900
@@ -132,7 +137,10 @@ do
 	check(line(BOLT).status == "post", "someone lists under yours: due again")
 	Po.own = {}
 	at(5200)
-	check(line(BOLT).status == "post" and line(BOLT).underPaid, "51s99c less the cut is under the 50s it cost: due, marked under cost")
+	local cl = CB.prices.faction.now[4338]
+	CB.prices.faction.now[4338] = { low = 200, qty = 500, t = time() }
+	check(line(BOLT).status == "post" and line(BOLT).underPaid, "51s99c less the cut is under the 50s it cost (the craft pays today): due, marked under cost")
+	CB.prices.faction.now[4338] = cl
 	local it = W.items[BOLT]
 	local was = it and it.sellPrice
 	if it then it.sellPrice = 6000 end

@@ -171,12 +171,37 @@ function Vd.Stops(needs)
 			st.items[#st.items + 1] = n.id
 		end
 	end
-	table.sort(list, function(a, b)
+	-- (0.44.0, Jon) fewest stops first: the vendor who sells the most of what is still needed (nearest on a tie),
+	-- then the next for what is left, and so on. One vendor with everything beats a nearer one with part of it.
+	local function nearer(a, b)
 		if (a.v.dist ~= nil) ~= (b.v.dist ~= nil) then return a.v.dist ~= nil end
 		if a.v.dist and b.v.dist and a.v.dist ~= b.v.dist then return a.v.dist < b.v.dist end
-		return #a.items > #b.items
-	end)
-	return list
+		return false
+	end
+	local left, route, used = {}, {}, {}
+	for _, n in ipairs(needs) do if #n.sellers > 0 then left[n.id] = true end end
+	while next(left) do
+		local best, bestItems
+		for _, st in ipairs(list) do
+			if not used[st] then
+				local items = {}
+				for _, id in ipairs(st.items) do if left[id] then items[#items + 1] = id end end
+				if #items > 0 and (not best or #items > #bestItems or (#items == #bestItems and nearer(st, best))) then
+					best, bestItems = st, items
+				end
+			end
+		end
+		if not best then break end
+		used[best] = true
+		for _, id in ipairs(bestItems) do left[id] = nil end
+		route[#route + 1] = { v = best.v, items = bestItems, all = best.items }
+	end
+	-- the others after the route, nearest first, for "Next vendor"
+	local rest = {}
+	for _, st in ipairs(list) do if not used[st] then rest[#rest + 1] = st end end
+	table.sort(rest, function(a, b) if nearer(a, b) then return true end if nearer(b, a) then return false end return #a.items > #b.items end)
+	for _, st in ipairs(rest) do route[#route + 1] = st end
+	return route
 end
 
 -- the map pin and the game's arrow to a vendor

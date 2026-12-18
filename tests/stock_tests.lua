@@ -450,3 +450,23 @@ do
 	check(m:find("/targetexact Daniel Bartlett", 1, true) and m:find("/ping", 1, true), "targets and pings")
 	check(not m:find("/tm", 1, true) and not m:find("/worldmarker", 1, true), "no marker")
 end
+
+print("== vendor finder: one vendor with every mat goes before a nearer one with part of them")
+do
+	local Vd = CB.Vendors
+	local near = { id = 1, name = "Near", dist = 0.02 }
+	local all = { id = 2, name = "AllOfIt", dist = 0.10 }
+	local far = { id = 3, name = "Far", dist = 0.30 }
+	local needs = {
+		{ id = 2321, left = 3, sellers = { near, all } },
+		{ id = 2604, left = 2, sellers = { all, far } },
+		{ id = 4340, left = 1, sellers = { all } },
+	}
+	local stops = Vd.Stops(needs)
+	check(stops[1].v.name == "AllOfIt" and #stops[1].items == 3, "the vendor with all three is the one stop: " .. stops[1].v.name)
+	check(stops[2] and stops[2].v.name == "Near", "the others follow for Next vendor, nearest first")
+	needs[3].sellers = { far }
+	stops = Vd.Stops(needs)
+	check(stops[1].v.name == "AllOfIt" and #stops[1].items == 2 and stops[2].v.name == "Far" and #stops[2].items == 1,
+		"no one has all: the most first, then the one for what is left")
+end

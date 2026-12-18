@@ -113,6 +113,7 @@ function Po.Build()
 	local lines, seen = {}, {}
 	if not CB.db then Po.lines = lines return lines end
 	local s = CB.S()
+	local makers = R.Makers and R.Makers() or {} -- (0.44.0) for "does the craft pay now"
 	-- (0.15.1, Jon) only what Crafting Buddy crafted is offered, and only as many as it crafted: not everything in
 	-- the bags that a known recipe makes, and not a make-first part the queue still needs (bolts for the boots)
 	local need, part = {}, {}
@@ -193,6 +194,13 @@ function Po.Build()
 		else
 			l.status = "post"
 			l.underPaid = l.cost and net <= l.cost or nil -- (posted all the same; shown, and the Profit columns say how much)
+			-- (0.44.0, Jon) under what you paid only while the craft pays at today's prices; else kept until the
+			-- market changes
+			if l.underPaid and not l.leftover then
+				local m = makers and makers[id]
+				local ok = m and CB.Stock and CB.Stock.Pays and CB.Stock.Pays(m.rec)
+				if m and not ok then l.status = "hold" end
+			end
 		end
 		lines[#lines + 1] = l
 	end
@@ -340,7 +348,7 @@ Po.ui = pui
 
 Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
-	read = "|cff888888checking...|r" }
+	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r" }
 Po.STATUS_HELP = {
 	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
 	lowest = "yours are up at the lowest price: nothing more goes up until someone lists it for less, or yours sell",
@@ -350,6 +358,7 @@ Po.STATUS_HELP = {
 	low = "above cost, but under your minimum profit (Settings > Selling): not posted",
 	nocost = "Crafting Buddy does not know what it cost (/cb cost sets it): not posted unless liquidating",
 	read = "its price is being read",
+	hold = "under what you paid, and the craft does not pay at today's prices either: kept until the market changes (tick its Liquidate box to sell it anyway)",
 }
 
 do

@@ -424,7 +424,15 @@ function S.Prune()
 		DB()[k] = keep
 	end
 end
-CB.On("CB_LOGIN", function() S.Prune(); lastMoney = GetMoney(); S.loginAt = time() end)
+CB.On("CB_LOGIN", function() S.Prune(); lastMoney = GetMoney(); S.loginAt = CB.Char().sessionAt or time() end)
+-- (0.44.0, Jon) a session is the time between logouts: a /reload does not start a new one. PLAYER_ENTERING_WORLD's
+-- first argument (isInitialLogin) is true only after a real login [doc]; the start is kept per character.
+CB.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
+	if not CB.db then return end
+	local ch = CB.Char()
+	if isInitialLogin or not ch.sessionAt then ch.sessionAt = time() end
+	S.loginAt = ch.sessionAt
+end)
 
 -------------------------------------------------------------------------------
 -- Money (0.21.0, Jon): what was spent on mats (auction house and vendor), profit, and unsold crafted goods, over
@@ -437,7 +445,7 @@ function S.Spent(id, qty, total, where)
 	CB.Fire("CB_SPENT")
 end
 
--- the start of each span: this session (since login), today (since local midnight), the last 7 days
+-- the start of each span: this session (since the last real login; a /reload keeps it), today (since local midnight), the last 7 days
 function S.Spans()
 	local now = time()
 	local d = date("*t", now)

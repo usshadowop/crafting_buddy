@@ -153,3 +153,16 @@ do
 	CB.Crafter.Crafted(12053, { name = "Black Mageweave Gloves", out = GLOVES, make = 1, reagents = {} })
 	check(#S.DB().made == before + 1 and S.DB().made[#S.DB().made].id == GLOVES, "a craft is recorded as made")
 end
+
+print("== a session is the time between logouts: a /reload keeps it")
+do
+	local S = CB.Sales
+	W.fire("PLAYER_ENTERING_WORLD", true, false)
+	local start = CB.Char().sessionAt
+	check(start and S.loginAt == start, "a login starts the session")
+	W.now = W.now + 600
+	W.fire("PLAYER_ENTERING_WORLD", false, true)
+	check(CB.Char().sessionAt == start and S.Spans().session == start, "a /reload 10 minutes later keeps it")
+	W.fire("PLAYER_ENTERING_WORLD", true, false)
+	check(CB.Char().sessionAt == time(), "the next login starts a new one")
+end
