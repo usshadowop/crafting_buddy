@@ -471,7 +471,9 @@ function CB.Slash(msg)
 end
 SLASH_CRAFTINGBUDDY1 = "/cb"
 SLASH_CRAFTINGBUDDY2 = "/craftingbuddy"
-SlashCmdList = SlashCmdList or {}
+-- (0.49.1) Never assign the global SlashCmdList itself (it was "SlashCmdList = SlashCmdList or {}"): that taints it,
+-- and every macro the game runs looks its commands up there, so any secure macro button (Ench Seller Helper's Find,
+-- our own Vendor finder) was blocked by the game "because of CraftingBuddy". Only add our key to the game's table.
 SlashCmdList.CRAFTINGBUDDY = function(msg) CB.Slash(msg) end
 
 CB.Command("version", function() CB.Print("version %s.", CB.Version()) end, "version - the version installed")

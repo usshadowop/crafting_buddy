@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.49.1
+
+- Fix: other add-ons' buttons that run a macro (Ench Seller Helper's Find button, for one) were blocked with
+  "CraftingBuddy has been blocked from an action only available to the Blizzard UI". Crafting Buddy re-set the game's
+  list of slash commands when it loaded, which made the game distrust every macro run afterwards. It now only adds
+  its own /cb to that list.
+- The same fault is likely why the raid star on a vendor was blocked in the Vendor finder (0.41.0). The star stays
+  off for now; say if you want it back.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.49.0
 
 - Asleep (the shared rule S20): with every Crafting Buddy window closed (a folded window counts as open; the
@@ -19,7 +30,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   one); in combat it waits for the fight to end.
 - Not tried in game yet. Saved settings unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/b7e2c5dd100d00d7c24d8c435342e003081edaee.zip
 
 ## 0.48.0
 

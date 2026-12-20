@@ -69,6 +69,18 @@ do
 	end
 	check(#bad == 0, "no addon file names SOUNDKIT.TELL_MESSAGE: " .. table.concat(bad, ", "))
 end
+do -- (0.49.1) assigning a Blizzard global (SlashCmdList = ...) taints it and blocks every macro the game runs
+	local bad = {}
+	for _, file in ipairs(tocFiles) do
+		local f = io.open(ADDON .. "/" .. file)
+		local text = f and f:read("*a") or ""
+		if f then f:close() end
+		for line in text:gmatch("[^\n]+") do
+			if line:match("^%s*SlashCmdList%s*=") or line:match("^%s*UISpecialFrames%s*=") or line:match("^%s*StaticPopupDialogs%s*=") then bad[#bad + 1] = file .. ": " .. line end
+		end
+	end
+	check(#bad == 0, "no addon file assigns a Blizzard table global: " .. table.concat(bad, ", "))
+end
 
 for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "crafter_tests.lua", "sales_tests.lua", "post_tests.lua", "stock_tests.lua", "options_tests.lua", "pause_tests.lua", "layouts_tests.lua", "asleep_tests.lua" }) do
 	local f = io.open(HARNESS .. "/" .. name)
