@@ -194,17 +194,66 @@ function C.Next()
 		C.ShowStation(away)
 		return nil, ("head to a %s to make %s"):format(away.station, #away.tasks == 1 and away.tasks[1].rec.name or (#away.tasks .. " crafts"))
 	end
+	-- (0.60.0, Jon) what is missing and sits in the bank (a reagent, or the station itself): a pop-up says to fetch it
+	local pick = C.BankPickups(tasks, groups)
+	if #pick > 0 then C.ShowBank(pick) end
 	local t
 	for _, x in ipairs(tasks) do if not x.held and not x.rec.station then t = x break end end
 	if not t then
 		for _, g in ipairs(groups) do
 			local id, n = next(g.short)
-			if id then return nil, ("before the %s: %d more %s in the bags"):format(g.station, n, CB.ItemLabel(id)) end
+			if id then return nil, ("before the %s: %d more %s in the bags%s"):format(g.station, n, CB.ItemLabel(id), C.BankNote(id)) end
 		end
 		for _, x in ipairs(tasks) do if not x.held then t = x break end end
 	end
 	if not t then return nil, "every queued craft is held: it does not pay now" end
-	return nil, ("the bags lack reagents: %s needs %d more %s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?")
+	return nil, ("the bags lack reagents: %s needs %d more %s%s"):format(t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "?", t.short and C.BankNote(t.short) or "")
+end
+
+-- (0.60.0) "; 12 in your bank" after a reagent the bags lack
+function C.BankNote(id)
+	local b = CB.Bank and CB.Bank.Count(id) or 0
+	if b > 0 then return (" (%d in your bank: pick them up)"):format(b) end
+	return ""
+end
+-- an item in the bank named like a station (a Spinning Wheel to carry along), or nil
+function C.BankStationItem(station)
+	local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if not (CB.db and station and info) then return nil end
+	local want = station:lower()
+	for _, bank in ipairs({ CB.Char().bank, CB.db.accountBank }) do
+		for id, n in pairs(bank and bank.items or {}) do
+			local name = info(id)
+			if n > 0 and type(name) == "string" and name:lower() == want then return id end
+		end
+	end
+	return nil
+end
+-- what the queue still needs that the bank holds: { { id, n, bank } } and { { station, id } }, the reagents of
+-- crafts not held summed over the queue
+function C.BankPickups(tasks, groups)
+	local need = {}
+	for _, x in ipairs(tasks or {}) do
+		if not x.held and (x.left or 0) > 0 then
+			for _, r in ipairs(x.rec.reagents or {}) do
+				if not r.opt and (r.n or 0) > 0 then need[r.id] = (need[r.id] or 0) + r.n * x.left end
+			end
+		end
+	end
+	local out = {}
+	for id, n in pairs(need) do
+		local short = n - CB.InBags(id)
+		local b = CB.Bank and CB.Bank.Count(id) or 0
+		if short > 0 and b > 0 then out[#out + 1] = { id = id, n = math.min(short, b), bank = b } end
+	end
+	table.sort(out, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
+	for _, g in ipairs(groups or {}) do
+		if g.met ~= true then
+			local item = C.BankStationItem(g.station)
+			if item and CB.InBags(item) == 0 then out[#out + 1] = { id = item, n = 1, station = g.station } end
+		end
+	end
+	return out
 end
 
 -- a craft refused for want of its station ("Requires Spinning Wheel"): pass it over and go on with the next
@@ -261,6 +310,41 @@ CB.Every(1, function()
 	for _, g in ipairs(C.StationGroups(C.tasks or {})) do
 		if g.met == true then sw:Hide() return end
 	end
+end)
+
+-------------------------------------------------------------------------------
+-- (0.60.0, Jon: "if the reagent I need or something like the spinning wheel is in my bank, make sure the pop-up
+-- tells me to go pick it up from the bank")
+-------------------------------------------------------------------------------
+local bw = UI.Window("CraftingBuddyBankPopup", { title = "Pick up from your bank", width = 420, height = 200, x = 0, y = 120 })
+local bwText = UI.Text(bw, "GameFontHighlight", "TOPLEFT", 14, -34, "")
+bwText:SetPoint("RIGHT", bw, "RIGHT", -14, 0)
+bwText:SetJustifyH("LEFT")
+bwText:SetJustifyV("TOP")
+C.bankFrame = bw
+bw:Hide()
+function C.BankText(pick)
+	local lines = { "|cffffd100Go to your bank|r and take out what the queue needs:", " " }
+	for _, p in ipairs(pick) do
+		if p.station then lines[#lines + 1] = ("%s  |cffaaaaaa(the %s its crafts need)|r"):format(CB.ItemLabel(p.id), p.station)
+		else lines[#lines + 1] = ("%d x %s  |cffaaaaaa(%d in the bank)|r"):format(p.n, CB.ItemLabel(p.id), p.bank) end
+	end
+	return table.concat(lines, "\n")
+end
+function C.ShowBank(pick)
+	local sig = ""
+	for _, p in ipairs(pick) do sig = sig .. p.id .. "x" .. p.n .. ";" end
+	bwText:SetText(C.BankText(pick))
+	if C.bankSig == sig then return end
+	C.bankSig = sig
+	if CB.Bank and CB.Bank.open then return end -- (at the bank already)
+	bw:Show()
+	if CB.Log then CB.Log("craft", "pick up from the bank: %d item(s)", #pick) end
+end
+-- once nothing is left to fetch, the pop-up goes away by itself
+CB.Every(1, function()
+	if CB.paused or not bw:IsShown() then return end
+	if #C.BankPickups(C.tasks or {}, C.StationGroups(C.tasks or {})) == 0 then bw:Hide(); C.bankSig = nil end
 end)
 
 -- casting now, or a batch of ours still going: no new craft (one at a time: the wheel ticks fast)

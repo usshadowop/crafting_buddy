@@ -318,6 +318,21 @@ do
 	t, why = C.Next()
 	check(t == nil and why:find("head to a Spinning Wheel", 1, true), "all reagents in the bags, away from the wheel: " .. tostring(why))
 	check(C.stationFrame:IsShown(), "a pop-up says to head to a Spinning Wheel")
+	-- (0.60.0) a reagent short and in the bank, and a Spinning Wheel item in the bank: the bank pop-up says to fetch them
+	W.items[99100] = { name = "Spinning Wheel" }
+	CB.Char().bank = { items = { [4339] = 20, [99100] = 1 }, at = time() }
+	W.setBag(4339, 4)
+	C.bankSig = nil; C.bankFrame:Hide()
+	t, why = C.Next()
+	check(C.bankFrame:IsShown(), "bolts short and in the bank: the bank pop-up shows")
+	local btxt = C.BankText(C.BankPickups(C.tasks, C.StationGroups(C.tasks)))
+	check(btxt:find("3 x Bolt of Mageweave", 1, true) and btxt:find("Spinning Wheel", 1, true), "it lists 3 bolts and the Spinning Wheel: " .. btxt)
+	check(why:find("in your bank", 1, true), "the reason says so too: " .. tostring(why))
+	W.setBag(4339, 7); W.setBag(99100, 1)
+	W.run(1.5)
+	check(not C.bankFrame:IsShown(), "taken out: the pop-up goes away")
+	W.setBag(99100, 0)
+	CB.Char().bank = { items = {}, at = time() }
 	local txt = C.StationText(C.StationGroups(C.tasks)[1])
 	check(txt:find("1 x Red Mageweave Bag", 1, true) and txt:find("all reagents in your bags", 1, true), "and lists the crafts with their reagents checked")
 	wheel[1].met = true

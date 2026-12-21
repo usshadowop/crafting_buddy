@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.60.0
+
+- New "Pick up from your bank" pop-up: when the queue needs reagents your bags lack and your bank has them, or a
+  station's crafts wait and an item named like the station (a Spinning Wheel) is in your bank, a pop-up lists what
+  to take out (how many, and how many the bank holds). It goes away once they are in your bags, and does not show
+  while you are at the bank. The Crafting window's "needs N more ..." line also says "(N in your bank)".
+- The bank is known from the last time you opened it.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.59.0
 
 - Posting no longer undercuts bait listings. When the lowest listing is more than 20% under the item's usual
@@ -13,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - With a bait below, one of yours at or under the usual price counts as "yours lowest", so no more go up.
 - Liquidating an item still sells under whatever is lowest, bait or not.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: a57f635, https://github.com/usshadowop/crafting_buddy/archive/a57f6356a9b5e392fee96d244ab99dc25f3f4005.zip
 
 ## 0.58.1
 
