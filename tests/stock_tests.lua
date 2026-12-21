@@ -120,8 +120,20 @@ do
 	for _, x in ipairs(St.lines) do if x.id == BOLT then l = x end end
 	check(l and l.auto and l.target == 3 and l.status == "nopay" and R.Queued(3865) == nil, "bolts at 60s do not pay: waiting, nothing queued")
 	CB.prices.faction.now[BOLT] = { low = 9000, qty = 30, t = time() }
+	St.autoSince = {}
 	St.Restock()
-	check(R.Queued(3865) and R.Left(3865) == 3, "bolts at 90s pay: 3 crafts on the queue by themselves")
+	for _, x in ipairs(St.lines) do if x.id == BOLT then l = x end end
+	check(l.status == "new" and R.Queued(3865) == nil, "(0.57.0) bolts at 90s pay, but new on the list: nothing bought for 30s")
+	W.run(15)
+	CB.prices.faction.now[BOLT] = { low = 9000, qty = 30, t = time() }
+	CB.prices.faction.now[CLOTH] = { low = 1000, qty = 300, t = time() }
+	St.Restock()
+	check(R.Queued(3865) == nil, "15s on: still waiting")
+	W.run(16)
+	CB.prices.faction.now[BOLT] = { low = 9000, qty = 30, t = time() }
+	CB.prices.faction.now[CLOTH] = { low = 1000, qty = 300, t = time() }
+	St.Restock()
+	check(R.Queued(3865) and R.Left(3865) == 3, "bolts at 90s pay for 30s: 3 crafts on the queue by themselves")
 	W.slash("stock Bolt of Mageweave 1")
 	check(R.Left(3865) == 1, "a target set by hand wins: 1")
 	W.slash("stock Bolt of Mageweave 0")
@@ -529,6 +541,7 @@ do
 	CB.prices.faction.now[BOLT] = { low = 6000, qty = 30, t = time() }
 	CB.prices.faction.now[4338] = { low = 100, qty = 300, t = time() }
 	W.setBag(BOLT, 0)
+	local wait = St.NEW_WAIT; St.NEW_WAIT = 0
 	O.Set("autoOn", true)
 	St.Restock()
 	check(R.Queued(3865) ~= nil, "Auto mode ticks the bolt")
@@ -541,6 +554,7 @@ do
 	R.UserClearQueue()
 	St.Restock()
 	check(R.Queued(3865) == nil, "Untick all: they stay unticked too")
+	St.NEW_WAIT = wait
 	O.Set("autoOn", false)
 	CB.Char().autoOff = {}
 	CB.prices.faction.now[BOLT], CB.prices.faction.now[4338] = nil, nil

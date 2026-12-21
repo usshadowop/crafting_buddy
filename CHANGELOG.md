@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.57.0
+
+- Auto mode waits 30 seconds before buying the mats for a recipe that has just come onto the profit list. If the
+  craft still pays after 30 seconds (on the list the whole time), it is queued as before; if it drops off, nothing
+  is bought. This keeps a seller who cancels and relists from tricking it. The Stock window shows such a line as
+  "new: waiting 30s".
+- Recipes already queued, stock targets you set by hand, and the Market profitable button are not delayed.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.56.0
 
 - At the mailbox, the scroll wheel (and the next-step key) now collects your auction house mail, one mail per
@@ -13,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - While the mailbox is open the wheel only collects mail; buying, crafting and posting go back to it when you
   close the mailbox.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: f77eafc, https://github.com/usshadowop/crafting_buddy/archive/f77eafce20b7ac24b71c88bddca2f151f6f954eb.zip
 
 ## 0.55.0
 

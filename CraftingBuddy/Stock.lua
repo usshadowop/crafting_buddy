@@ -120,6 +120,7 @@ function St.AutoTargets(makers)
 end
 
 -- the lines and the queue: { id, target, auto, have, held, ah, short, recipe, crafts, status, why }
+St.NEW_WAIT = 30
 function St.Restock()
 	if not CB.db then return {} end
 	local lines = {}
@@ -136,6 +137,18 @@ function St.Restock()
 		end
 	end
 	St.autoWas = autos
+	-- (0.57.0, Jon) a recipe new to Auto mode's list waits St.NEW_WAIT seconds, still on the list, before its mats
+	-- are bought: a seller who cancels and lists again can make a craft look profitable for a moment
+	St.autoSince = St.autoSince or {}
+	local now = GetTime()
+	for id in pairs(St.autoSince) do if not autos[id] then St.autoSince[id] = nil end end
+	local soonest
+	for id in pairs(autos) do
+		if not St.autoSince[id] then St.autoSince[id] = now end
+		local left = St.autoSince[id] + St.NEW_WAIT - now
+		if left > 0 and (not soonest or left < soonest) then soonest = left end
+	end
+	if soonest then CB.After(soonest + 0.5, function() if St.Run then St.Run() end end) end
 	-- (0.23.0, Jon) "Max stock value": the crafted goods held are worth that much already
 	local over
 	local cap = tonumber(CB.S().stockMaxValue)
@@ -187,6 +200,9 @@ function St.Restock()
 				l.status, l.why = "sellingdown", "Pause buying is ticked: no new crafts"
 			elseif CB.Order.Paused() then
 				l.status, l.crafts = "queued", R.Left(m.recipeID)
+			elseif t[2] and not q and now - (St.autoSince[id] or now) < St.NEW_WAIT then
+				l.status = "new"
+				l.why = ("new on the list: buying in %ds if the price holds"):format(math.ceil(St.autoSince[id] + St.NEW_WAIT - now))
 			else
 				l.status, l.crafts = "queued", want
 				-- (crafts made so far count: the queue's Left is what is still to make)
@@ -434,7 +450,7 @@ local sui = { rows = {}, offset = 0 }
 St.ui = sui
 
 St.STATUS_TEXT = { stocked = "|cff00ff00stocked|r", queued = "|cffffd100restocking|r", nopay = "|cffff6060does not pay|r",
-	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r", bop = "|cffff4040binds on pickup|r",
+	norecipe = "|cffff8800no recipe|r", off = "|cff888888restocking off|r", full = "|cffff8800stock value full|r", new = "|cffffd100new: waiting 30s|r", bop = "|cffff4040binds on pickup|r",
 	sellingdown = "|cffff8800paused: selling down|r" }
 
 do
