@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.51.1
+
+- Fix: the 0.51.0 build had an empty CraftingBuddy.toc, so the game would not load the add-on. This build is 0.51.0
+  with the .toc restored; nothing else changed. Use this one.
+- Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.51.0
 
 - New: click a line in the Crafting window to craft all of it that your bags allow (for example, every Bolt of
@@ -15,7 +22,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   off. The Market profitable button moved to the bottom right, so those lines get the whole width, and the second
   line wraps onto two rows if it needs to. The "no key bound" hint is shorter.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 18969d3 (broken: its .toc is empty, use 0.51.1), https://github.com/usshadowop/crafting_buddy/archive/18969d3430f4a290e825ef0083537f65c1739b80.zip
 
 ## 0.50.0
 
