@@ -91,6 +91,18 @@ local function Inside(frame, root)
 	return false
 end
 
+-- (0.60.1) is the mouse on the game's auction house window right now? A search of ours while it hovers the window's
+-- list refreshes that list under it, and the game's own tooltip code then errors (Blizzard_AuctionHouseUtil.lua:53,
+-- "attempt to index local 'rowData' (a nil value)") [game, 0.60.0]
+function G.MouseOnWindow()
+	local root = _G.AuctionHouseFrame
+	if not (root and root.IsShown and root:IsShown()) then return false end
+	local focus
+	if GetMouseFoci then local t = GetMouseFoci(); focus = type(t) == "table" and t[1] or nil
+	elseif GetMouseFocus then focus = GetMouseFocus() end
+	return (focus and Inside(focus, root)) and true or false
+end
+
 -- is your hand on the game's auction house window right now (or was it a moment ago)?
 function G.Hand()
 	if GetTime() - G.lastHand < G.HAND_QUIET then return true end
@@ -126,11 +138,12 @@ function G.Busy(opts)
 	-- Sniper's background reads, with its windows closed, kept the order on "another addon" for good)
 	if not (opts and (opts.press or opts.buy)) and GetTime() - G.lastOther < G.OTHERS_QUIET then return "others" end
 	if not (opts and opts.press) and G.Hand() then return "hand" end
+	if G.MouseOnWindow() then return "mouse" end -- (0.60.1: a press too)
 	return nil
 end
 
 G.REASON = { asleep = "every Crafting Buddy window is closed", closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
-	others = "another addon is using the auction house", hand = "you are using the auction house window", ours = "a purchase is on its way" }
+	others = "another addon is using the auction house", hand = "you are using the auction house window", mouse = "the mouse is over the auction house window; move it off Blizzard's window to go on", ours = "a purchase is on its way" }
 
 -- the reason in words, naming the other addon when it is known
 function G.Why(why)

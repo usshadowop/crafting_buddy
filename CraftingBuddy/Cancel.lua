@@ -30,7 +30,7 @@ Cn.LEFT = 3600    -- an auction with less time left than this is left to run out
 Cn.TIMEOUT = 6
 
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
-	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first). 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
+	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first), together with your own auctions of it priced under it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
 -- the items a recipe of yours makes
 local function Made()
 	local out = {}
@@ -83,8 +83,13 @@ function Cn.Judge(id, rows, commodity)
 					ahead = ahead + math.max(0, theirs)
 				end
 			end
+			-- (0.61.0, Jon: "include my own in the undercut") your own auctions of it priced under this one count too
+			-- (at the same price they do not: two of yours at one price would cancel each other)
+			for _, b in ipairs(Cn.own) do
+				if b ~= a and b.id == id and b.unit < a.unit then ahead = ahead + (b.qty or 1) end
+			end
 			if CB.Log and (a.ahead ~= ahead or not a.judged) then
-				CB.Log("cancel", "checked %s at %s: %d of others' at or under it (%d rows read)", CB.ItemLabel(id), Money(a.unit), ahead, #rows)
+				CB.Log("cancel", "checked %s at %s: %d ahead of it (others' at or under it, yours under it; %d rows read)", CB.ItemLabel(id), Money(a.unit), ahead, #rows)
 			end
 			a.ahead, a.judged = ahead, now
 			if ahead > limit and (a.secs == nil or a.secs > Cn.LEFT) then
@@ -224,8 +229,8 @@ function Cn.Press()
 	local m = ch.inMail[a.id] or { n = 0 }
 	m.n, m.t = (m.n or 0) + a.qty, time()
 	ch.inMail[a.id] = m
-	Print("cancelling %d %s at %s: %d of others' are at or under it. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
-	if CB.Log then CB.Log("cancel", "cancelled %d %s at %s: %d of others' units were at or under it", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead) end
+	Print("cancelling %d %s at %s: %d units are ahead of it. It comes back by mail; the deposit is lost.", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead)
+	if CB.Log then CB.Log("cancel", "cancelled %d %s at %s: %d units ahead of it", a.qty, CB.ItemLabel(a.id), Money(a.unit), d.ahead) end
 	CB.After(1, function() if CB.Stock then CB.Stock.wantOwned = true end end)
 	Cn.Redraw()
 	return true

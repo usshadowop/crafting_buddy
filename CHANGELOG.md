@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.61.0
+
+- Cancel counts your own auctions too (Jon: "include my own in the undercut"): an auction of yours is cancelled
+  when more than 2 units are ahead of it, counting other sellers' at or under its price **and your own priced under
+  it**. Your own at the same price do not count, so two of yours at one price do not cancel each other.
+- Fixed a Lua error from the game's auction house window (Blizzard_AuctionHouseUtil.lua:53, "rowData" nil) when you
+  scrolled with the mouse over its list: a press of Crafting Buddy's (the wheel) sent a search that emptied that list
+  under the mouse. Now nothing is sent to the auction house while the mouse is over Blizzard's window; move it off
+  (onto Crafting Buddy's windows or the game world) to go on, and chat says so.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.60.0
 
 - New "Pick up from your bank" pop-up: when the queue needs reagents your bags lack and your bank has them, or a
@@ -12,7 +24,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   while you are at the bank. The Crafting window's "needs N more ..." line also says "(N in your bank)".
 - The bank is known from the last time you opened it.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: e9eadad, https://github.com/usshadowop/crafting_buddy/archive/e9eadad8d0fee9020cf0506c396a39e37b73581e.zip
 
 ## 0.59.0
 

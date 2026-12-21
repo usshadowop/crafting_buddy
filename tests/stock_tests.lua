@@ -273,6 +273,16 @@ do
 	Cn.Judge(BOLT, { { buyoutAmount = 800, quantity = 1, containsOwnerItem = false }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false },
 		{ buyoutAmount = 800, quantity = 1, containsOwnerItem = true }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false } }, false)
 	check(Cn.Count() == 1, "gear: 3 of others' cheaper (yours left out): due")
+	-- (0.61.0, Jon) yours cheaper count too, yours at the same price do not
+	Cn.own = { { auctionID = 9101, id = BOLT, unit = 1000, qty = 1, secs = 80000 },
+		{ auctionID = 9102, id = BOLT, unit = 990, qty = 1, secs = 80000 }, { auctionID = 9103, id = BOLT, unit = 990, qty = 1, secs = 80000 } }
+	Cn.due = {}
+	Cn.Judge(BOLT, { { unitPrice = 980, quantity = 2, numOwnerItems = 0 }, { unitPrice = 990, quantity = 2, numOwnerItems = 2 }, { unitPrice = 1000, quantity = 1, numOwnerItems = 1 } }, true)
+	check(Cn.due[9101] and Cn.due[9101].ahead == 4, "others' 2 cheaper and 2 of yours cheaper: 4 ahead, due")
+	check(not Cn.due[9102] and not Cn.due[9103], "your two at 9s90c: only the 2 of others' cheaper (each other's tie not counted): kept")
+	Cn.own = { Cn.own[1] }
+	Cn.Judge(BOLT, { { buyoutAmount = 800, quantity = 1, containsOwnerItem = false }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false },
+		{ buyoutAmount = 800, quantity = 1, containsOwnerItem = true }, { buyoutAmount = 800, quantity = 1, containsOwnerItem = false } }, false)
 	W.press(function() Cn.Press() end)
 	check(#(ah.cancels or {}) >= 1 and ah.cancels[#ah.cancels] == 9101, "the press cancels it")
 	check(Cn.Count() == 0, "nothing more due")

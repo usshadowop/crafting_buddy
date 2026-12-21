@@ -364,3 +364,18 @@ do
 	O.frame:Hide()
 	if opened then W.fire("AUCTION_HOUSE_CLOSED"); W.run(1) end
 end
+
+print("== (0.60.1) a press with the mouse on the game's auction house window sends nothing")
+do
+	local G = CB.Gate
+	local wasOpen, wasShown = G.open, AuctionHouseFrame:IsShown()
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(0.1)
+	AuctionHouseFrame:Show()
+	local child = CreateFrame("Frame", nil, AuctionHouseFrame)
+	W.mouseFocus = child
+	check(G.Busy({ press = true }) == "mouse", "the mouse on its list: a press waits")
+	W.mouseFocus = nil
+	check(G.Busy({ press = true }) ~= "mouse", "moved off: free again")
+	if not wasShown then AuctionHouseFrame:Hide() end
+	if not wasOpen then W.fire("AUCTION_HOUSE_CLOSED"); W.run(0.1) end
+end
