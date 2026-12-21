@@ -353,6 +353,8 @@ do
 	check(#W.violations == 0, "the buy ran inside the Accept click")
 	W.tsm.DBRegionSaleAvg = { [4339] = 1800 }
 	check(O.Odd(4339, 2000) == nil, "11% over: no warning")
+	W.tsm.DBRegionSaleAvg = { [4339] = 5000 }
+	check(O.Odd(4339, 1750) == nil, "63% under the average: no warning, it is bought like any other (0.53.0)")
 	W.tsm.DBRegionSaleAvg = {}
 	CB.Options.Set("buyEq", was)
 	CB.prices.faction.now[4339] = nil

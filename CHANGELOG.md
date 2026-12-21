@@ -4,12 +4,20 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.53.0
+
+- Changed (your call): a listing far **under** TSM's region sale average no longer stops a buy with the "check this
+  price" pop-up, and its row has no yellow "!". It is bought like any other when the queue needs it. A listing more
+  than 30% **over** the average still asks first.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.52.1
 
 - Fix: the settings window (the cog) had no X to close it. Its scrolling list of options was drawn over the X. The
   X, the cog and the "-" button of every Crafting Buddy window are now kept above everything else in the window.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: ce14dd9, https://github.com/usshadowop/crafting_buddy/archive/ce14dd98a0ac32d4e34128d197416724ecc88a89.zip
 
 ## 0.52.0
 

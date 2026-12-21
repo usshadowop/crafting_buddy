@@ -394,7 +394,7 @@ function O.ForceBuy(id)
 	O.Redraw()
 	return false
 end
--- (0.48.0, Jon) the lowest listing is more than 30% over or under TSM's region sale average: a yellow "!" on its row,
+-- (0.48.0, Jon) the lowest listing is more than 30% over (0.53.0: no longer under) TSM's region sale average: a yellow "!" on its row,
 -- and a buy waits for Accept on a pop-up
 O.ODD_PCT = 30
 O.ACCEPT_FOR = 600 -- (an Accept holds for this item for ten minutes)
@@ -404,7 +404,9 @@ function O.Odd(id, low)
 	local avg = CB.TSM("DBRegionSaleAvg", id)
 	if not (avg and avg > 0) then return nil end
 	local pct = (low / avg - 1) * 100
-	if math.abs(pct) > O.ODD_PCT then return pct, avg end
+	-- (0.53.0, Jon: "don't worry about low buys, those are usually bait, just buy those if needed") only a price
+	-- over the average asks; one under it is bought like any other
+	if pct > O.ODD_PCT then return pct, avg end
 end
 local function OddText(id, low, pct, avg)
 	return ("%s's lowest listing, %s, is %d%% %s TSM's region sale average (%s)."):format(CB.ItemLabel(id), Money(low),
