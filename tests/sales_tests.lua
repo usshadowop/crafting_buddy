@@ -166,3 +166,79 @@ do
 	W.fire("PLAYER_ENTERING_WORLD", true, false)
 	check(CB.Char().sessionAt == time(), "the next login starts a new one")
 end
+
+print("== (0.54.0) every sale is caught, whoever takes the mail, each once")
+do
+	local GL = GLOVES
+	CB.db.ledger.lots[GL] = nil
+	L.Add(GL, 5, 10200, "craft")
+	local before = #S.DB().sold
+	local function inv(money) return { sender = "Auction House", subject = "Auction successful: Black Mageweave Gloves", money = money,
+		invoice = { kind = "seller", itemName = "Black Mageweave Gloves", buyer = "Someone", bid = 30000, deposit = 300, consignment = 1500, count = 1 } } end
+	W.fire("MAIL_SHOW"); W.inbox = { inv(28500), inv(28500), inv(28500) }
+	W.fire("MAIL_INBOX_UPDATE"); W.run(1)
+	-- another addon takes all three, one after another, without the hooked functions
+	for _ = 1, 3 do table.remove(W.inbox, 1); W.fire("MAIL_INBOX_UPDATE") end
+	check(#S.DB().sold == before + 3, "three sales taken by another addon: three counted (" .. (#S.DB().sold - before) .. ")")
+	-- three taken quickly with the game's functions: three, not more
+	W.inbox = { inv(28500), inv(28500), inv(28500) }
+	W.fire("MAIL_INBOX_UPDATE")
+	AutoLootMailItem(1); TakeInboxMoney(2); AutoLootMailItem(3)
+	W.run(2)
+	check(#S.DB().sold == before + 6, "three more taken quickly: three more (" .. (#S.DB().sold - before) .. ")")
+	W.fire("MAIL_CLOSED")
+end
+
+print("== (0.54.0) a commodity invoice with the count where the price should be: the price from the gold")
+do
+	local RC = 14047
+	W.items[RC] = W.items[RC] or { name = "Runecloth" }
+	S.DB().names["Runecloth"] = RC
+	L.Add(RC, 81, 400, "ah")
+	local before = #S.DB().sold
+	W.fire("MAIL_SHOW")
+	W.inbox = { { sender = "Auction House", subject = "Auction successful: Runecloth (81)", money = 40784,
+		invoice = { kind = "seller", itemName = "Runecloth", buyer = "Someone", bid = 81, deposit = 0, consignment = 2146, count = 81 } } }
+	W.fire("MAIL_INBOX_UPDATE")
+	TakeInboxMoney(1); W.run(1)
+	local e = S.DB().sold[#S.DB().sold]
+	check(#S.DB().sold == before + 1 and e.gross == 40784 + 2146, "81 Runecloth sold for 4g29s30c, not 81 copper (" .. tostring(e.gross) .. ")")
+	-- a sale saved wrong before is corrected from its cut
+	table.insert(S.DB().sold, { t = time(), id = RC, n = 81, gross = 81, cut = 2146, ch = CB.CharKey(), house = "faction" })
+	S.FixGross()
+	check(S.DB().sold[#S.DB().sold].gross == 42920, "an old one: 21s46c cut at 5% is 4g29s20c")
+	W.fire("MAIL_CLOSED")
+end
+
+print("== (0.54.0) a cancelled auction's mail is counted once, however it is taken")
+do
+	local before = #S.DB().returned
+	S.owned[7001] = { id = GLOVES, n = 1 }
+	W.press(function() C_AuctionHouse.CancelAuction(7001) end)
+	check(#S.DB().returned == before + 1 and S.DB().returned[before + 1].mail, "the cancel is counted when made")
+	W.fire("MAIL_SHOW")
+	W.inbox = { { sender = "Auction House", subject = "Auction canceled: Black Mageweave Gloves", items = { { name = "Black Mageweave Gloves", itemID = GLOVES, count = 1 } } } }
+	W.fire("MAIL_INBOX_UPDATE")
+	AutoLootMailItem(1); TakeInboxItem(1, 1)
+	W.run(2)
+	check(#S.DB().returned == before + 1 and not S.DB().returned[before + 1].mail, "its mail taken (two calls): still one return")
+	W.inbox = { { sender = "Auction House", subject = "Auction expired: Black Mageweave Gloves", items = { { name = "Black Mageweave Gloves", itemID = GLOVES, count = 1 } } } }
+	W.fire("MAIL_INBOX_UPDATE")
+	TakeInboxItem(1, 1); AutoLootMailItem(1)
+	W.run(2)
+	check(#S.DB().returned == before + 2, "an expired one taken with two calls: one more")
+	W.fire("MAIL_CLOSED")
+end
+
+print("== (0.54.0) the ledger's crafted goods are set right against what you hold")
+do
+	CB.db.ledger.lots[GLOVES] = nil
+	L.Add(GLOVES, 16, 10200, "craft")
+	W.setBag(GLOVES, 2)
+	CB.Char().bank = { items = {}, at = time() }
+	CB.Char().onAH = {}; CB.Char().onAHAt = time() + 1
+	S.DB().soldWaiting = {}
+	S.Reconcile()
+	check(L.Crafted(GLOVES) == 2, "16 in the ledger, 2 held: 14 taken off, 2 left (" .. L.Crafted(GLOVES) .. ")")
+	check(S.Reconcile() == 0, "again: nothing more")
+end

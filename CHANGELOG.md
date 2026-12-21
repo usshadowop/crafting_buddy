@@ -4,6 +4,33 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.54.0
+
+Fixes from the review of your log and TSM's records (your go-ahead on 21 Dec):
+
+- **Every sale is caught.** Crafting Buddy used to count a sale only when it saw the game's "take gold" call and the
+  gold arriving right after. Mail opened by another add-on, or several mails taken quickly, slipped past: TSM shows
+  about 388g of your crafted goods sold since the 17th, and Crafting Buddy had only 75.7g. Now it watches the inbox
+  itself: whenever an "Auction successful" mail with gold leaves the inbox, that is a sale, whoever took it.
+  Sales that happened before this build are not added back (only TSM has them).
+- **Stock set right.** Crafted goods the ledger still listed but you no longer have (16 Red Mageweave Bags and 7
+  Tuxedo Jackets that sold unseen) are taken off it after each read of your auctions: bags, bank (as last opened),
+  mail and the auction house are counted. Each correction goes into the log as a note. Nothing is done until you have
+  opened the bank once. The "crafted goods unsold" worth, and the Max stock value limit, then go by real stock.
+- **Sale prices.** Some commodity sales were saved with the unit count as their price (81 Runecloth "sold for 81
+  copper"). The price now comes from the gold in the mail when that happens, and old sales saved that way are
+  corrected from their cut when you log in.
+- **Returns counted once.** A cancelled auction's mail could be counted again when taken (Black Mageweave Boots
+  showed 7 returns for 6 posts), which made deposit losses look bigger. Each returned mail is now counted once.
+  Returns already doubled in the past stay as they are.
+- **Log spam.** The same chat line within 5 seconds (the wheel saying "the auction house is busy" or "a purchase is
+  still on its way" many times a second) is now said once, in chat and in the log.
+- The "game blocked SetRaidTarget / TogglePVP" lines in the log were all from 17 to 20 Dec, before 0.49.1, which
+  removed the cause (Crafting Buddy touched the game's slash command list at load). None since; nothing changed here.
+- Not tried in game yet. Saved data: old sales' prices are corrected, and the ledger trims crafted goods you no
+  longer hold.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.53.2
 
 - Fix: the scroll wheel at the auction house did nothing, and chat repeated "Bolt of Runecloth is not in the bags".
@@ -13,7 +40,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   line saying to move them to a normal bag if you want them posted. A post that cannot be made also no longer holds
   up the wheel: it goes on to crafting and buying. The "not in the bags" line is said once a minute at most.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: a21f3c9, https://github.com/usshadowop/crafting_buddy/archive/a21f3c97c27bdd416df325d7bc31b554b06fc740.zip
 
 ## 0.53.1
 

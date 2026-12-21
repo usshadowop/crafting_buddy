@@ -285,6 +285,8 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	for id in pairs(soldN) do t[id] = { n = counts[id] or 0, sold = soldN[id], t = now } end
 	for id in pairs(Targets()) do if not t[id] then t[id] = { n = 0, t = now } end end
 	Ch().onAHAt = now
+	-- (0.54.0) the ledger's crafted goods against what you hold, now that the On AH count is fresh
+	if CB.Sales and CB.Sales.Reconcile then CB.Sales.Reconcile() end
 	CB.Fire("CB_ONAH")
 	St.Run()
 end)

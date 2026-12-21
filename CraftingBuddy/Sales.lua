@@ -85,26 +85,6 @@ local function plain(...)
 	return true
 end
 
--- a mail's gold is being taken: read its invoice now, count it when the gold comes
-local function OnTake(i)
-	if not CB.db or not GetInboxInvoiceInfo then return end
-	local kind, itemName, buyer, bid, buyout, deposit, consignment, _, _, _, count = GetInboxInvoiceInfo(i)
-	if not plain(kind, itemName, buyout, consignment, count) or kind ~= "seller" then return end
-	local _, _, sender, subject, money = GetInboxHeaderInfo(i)
-	if (money or 0) <= 0 then return end -- (the gold is taken already)
-	local now = GetTime()
-	for _, p in ipairs(S.pending) do
-		if p.index == i and p.subject == subject and p.money == money and now - p.at < 2 then return end -- (a double click)
-	end
-	S.pending[#S.pending + 1] = { index = i, subject = subject, money = money, at = now, name = itemName,
-		gross = buyout or bid or 0, cut = consignment or 0, deposit = deposit or 0, n = tonumber(count) or 1, buyer = buyer }
-end
-if hooksecurefunc then
-	-- (0.16.0: a paused addon records nothing)
-	hooksecurefunc("TakeInboxMoney", function(i) if not CB.paused then OnTake(i) end end)
-	hooksecurefunc("AutoLootMailItem", function(i) if not CB.paused then OnTake(i) end end)
-end
-
 -- one sale, recorded (from a mail, or by a test)
 function S.Record(name, n, gross, cut, t)
 	local id = S.IdOf(name)
@@ -238,27 +218,6 @@ function S.Profit(sale)
 	return (sale.gross or 0) - (sale.cut or 0) - (sale.cost or 0)
 end
 
-local lastMoney
-CB.On("PLAYER_MONEY", function()
-	local money = GetMoney()
-	local gain = lastMoney and (money - lastMoney) or nil
-	lastMoney = money
-	if #S.pending == 0 then return end
-	local now = GetTime()
-	local pick
-	for k, p in ipairs(S.pending) do
-		if now - p.at <= S.TAKE_WAIT and (gain == nil or p.money == gain) then pick = k break end
-	end
-	if not pick then
-		for k, p in ipairs(S.pending) do if now - p.at <= S.TAKE_WAIT then pick = k break end end
-	end
-	if not pick then S.pending = {} return end
-	local p = table.remove(S.pending, pick)
-	S.Record(p.name, p.n, p.gross, p.cut)
-end)
-CB.On("MAIL_SHOW", function() lastMoney = GetMoney() end)
-CB.On("PLAYER_LOGIN", function() lastMoney = GetMoney() end)
-
 -- returned auctions: "Auction expired: Name (3)", "Auction canceled: Name" (no invoice), counted when taken
 local function Patterns()
 	local out = {}
@@ -271,47 +230,129 @@ local function Patterns()
 	end
 	return out
 end
-local function OnTakeItem(i)
-	if not CB.db or not GetInboxHeaderInfo then return end
-	if GetInboxInvoiceInfo and GetInboxInvoiceInfo(i) then return end
-	local _, _, _, subject = GetInboxHeaderInfo(i)
-	if not subject or CB.Secret(subject) then return end
-	for _, pat in ipairs(Patterns()) do
-		local what = subject:lower():match(pat)
-		if what then
-			local name, n = what:match("^(.-)%s*%((%d+)%)$")
-			name, n = name or what, tonumber(n) or 1
-			-- (the subject is lower-cased here: the item is found by its name without case)
-			local id
-			for nm, x in pairs(DB().names) do if nm:lower() == name then id = x end end
-			if not id then
-				local it = select(2, GetInboxItem(i, 1))
-				if it and CB.ItemName(it) then id = it; DB().names[CB.ItemName(it)] = it end
-			end
-			if id and S.Known(id) then
-				if pat == Patterns().cancel then
-					for _, e in ipairs(DB().returned) do
-						if e.mail and e.id == id then e.mail = nil; return end
+-------------------------------------------------------------------------------
+-- (0.54.0, Jon: "make it catch every sale") The mailbox, watched as a whole. Before, a sale was counted from a
+-- hook on TakeInboxMoney / AutoLootMailItem matched to the PLAYER_MONEY that followed: mail opened by another
+-- addon, or many mails taken at once, was mostly missed (4 sales in 5, by TSM's record), and a cancelled auction's
+-- mail could be counted twice. Now the inbox is read whenever it changes (MAIL_INBOX_UPDATE), and every time just
+-- before a take: a seller's invoice with gold that leaves the inbox is a sale, an "Auction expired / canceled"
+-- mail with its item that leaves it is a return, whoever took it, and each mail only once.
+-------------------------------------------------------------------------------
+
+-- a sale's gross from its invoice. (0.54.0) Seen in game: some commodity invoices gave the unit count where the
+-- price was (81 Runecloth "sold for 81 copper" with a 21s cut). The cut is 5% or 15% of the price, so a price under
+-- three times the cut is wrong: then the price is worked out from the gold in the mail (price - cut + deposit back).
+function S.Gross(buyout, bid, cut, deposit, money, count)
+	local g = tonumber(buyout) or tonumber(bid)
+	cut = tonumber(cut) or 0
+	if (not g or g <= 0 or (cut > 0 and g < cut * 3) or (count and g == count and cut > g)) and (tonumber(money) or 0) > 0 then
+		g = money + cut - (tonumber(deposit) or 0)
+		if cut > 0 and g < cut * 3 then g = money + cut end
+	end
+	return g or 0
+end
+
+-- what the inbox holds that counts: key -> { n = how many such mails, d = what one is }
+function S.Snap()
+	local out = {}
+	if not (GetInboxNumItems and GetInboxHeaderInfo) then return out end
+	local pats = Patterns()
+	for i = 1, (GetInboxNumItems()) or 0 do
+		local _, _, sender, subject, money, _, _, itemCount = GetInboxHeaderInfo(i)
+		if type(subject) == "string" and not CB.Secret(subject) and not CB.Secret(money) then
+			local key, d
+			local kind, itemName, buyer, bid, buyout, deposit, consignment, _, _, _, count
+			if GetInboxInvoiceInfo then kind, itemName, buyer, bid, buyout, deposit, consignment, _, _, _, count = GetInboxInvoiceInfo(i) end
+			if kind == "seller" and (money or 0) > 0 and plain(itemName, buyout, consignment, count) then
+				key = "sale|" .. subject .. "|" .. money
+				d = { sale = true, name = itemName, n = tonumber(count) or 1, gross = S.Gross(buyout, bid, consignment, deposit, money, tonumber(count)),
+					cut = consignment or 0 }
+			elseif not kind and (itemCount or 0) > 0 then
+				local low = subject:lower()
+				for _, pat in ipairs(pats) do
+					local what = low:match(pat)
+					if what then
+						local name, n = what:match("^(.-)%s*%((%d+)%)$")
+						name, n = name or what, tonumber(n) or 1
+						local id
+						for nm, x in pairs(DB().names) do if nm:lower() == name then id = x end end
+						if not id and GetInboxItem then
+							local it = select(2, GetInboxItem(i, 1))
+							if it and CB.ItemName(it) then id = it; DB().names[CB.ItemName(it)] = it end
+						end
+						if id then key = "back|" .. subject .. "|" .. (itemCount or 0); d = { back = true, id = id, n = n, cancel = pat == pats.cancel } end
+						break
 					end
 				end
-				local key = i .. "|" .. subject
-				if S.lastReturn and S.lastReturn.key == key and GetTime() - S.lastReturn.at < 2 then return end
-				S.lastReturn = { key = key, at = GetTime() }
-				local posted = S.PostedUnits(id, 0)
-				local deposits = 0
-				for _, p in ipairs(DB().posted) do if p.id == id then deposits = deposits + (p.deposit or 0) end end
-				local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
-				table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
-				CB.Fire("CB_SALES", id, "an expired auction")
-				if CB.Log then CB.Log(pat == Patterns().cancel and "cancel" or "expired", "%d %s came back by mail (%s)", n, CB.ItemLabel(id), pat == Patterns().cancel and "cancelled" or "expired") end
 			end
-			return
+			if key then
+				local e = out[key]
+				if e then e.n = e.n + 1 else out[key] = { n = 1, d = d } end
+			end
+		end
+	end
+	return out
+end
+
+-- an "Auction expired / canceled" mail taken
+function S.Returned(id, n, cancel)
+	if not S.Known(id) then return end
+	if cancel then
+		-- a cancel is counted when made (the CancelAuction hook): its mail is that one, not another
+		for _, e in ipairs(DB().returned) do
+			if e.mail and e.cancel and e.id == id then e.mail = nil; return end
+		end
+	end
+	local posted = S.PostedUnits(id, 0)
+	local deposits = 0
+	for _, p in ipairs(DB().posted) do if p.id == id then deposits = deposits + (p.deposit or 0) end end
+	local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
+	table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
+	CB.Fire("CB_SALES", id, "an expired auction")
+	if CB.Log then CB.Log(cancel and "cancel" or "expired", "%d %s came back by mail (%s)", n, CB.ItemLabel(id), cancel and "cancelled" or "expired") end
+end
+
+-- the inbox now against the last look: what left it was taken
+function S.MailChanged()
+	if CB.paused or not CB.db then S.snap = nil return end -- (0.16.0: a paused addon records nothing)
+	local now = S.Snap()
+	local was = S.snap
+	S.snap = now
+	if not was then return end
+	-- (the list emptied all at once with no take of ours seen: the game refilling it, not mail taken)
+	local wasN = 0
+	for _, e in pairs(was) do wasN = wasN + e.n end
+	if next(now) == nil and wasN > 1 and (GetInboxNumItems and (GetInboxNumItems() or 0) == 0) and GetTime() - (S.tookAt or -100) > 5 then
+		S.snap = was
+		return
+	end
+	for key, e in pairs(was) do
+		local gone = e.n - (now[key] and now[key].n or 0)
+		for _ = 1, gone do
+			local d = e.d
+			if d.sale then S.Record(d.name, d.n, d.gross, d.cut)
+			elseif d.back then S.Returned(d.id, d.n, d.cancel) end
 		end
 	end
 end
+CB.On("MAIL_SHOW", function() S.snap = nil; CB.After(0, S.MailChanged) end)
+CB.On("MAIL_INBOX_UPDATE", function() S.MailChanged() end)
+CB.On("MAIL_CLOSED", function() S.MailChanged(); S.snap = nil end)
+-- a take of ours or any addon's: look at the inbox once more first, so the mail being taken is in the last look
+local function BeforeTake()
+	if CB.paused or not CB.db then return end
+	S.tookAt = GetTime()
+	if S.snap then
+		-- what the last look lacked is added (it came since); what left it already is counted first
+		S.MailChanged()
+	else
+		S.snap = S.Snap()
+	end
+end
 if hooksecurefunc then
-	hooksecurefunc("TakeInboxItem", function(i) if not CB.paused then OnTakeItem(i) end end)
-	hooksecurefunc("AutoLootMailItem", function(i) if not CB.paused then OnTakeItem(i) end end)
+	for _, fn in ipairs({ "TakeInboxMoney", "TakeInboxItem", "AutoLootMailItem" }) do
+		if type(_G[fn]) == "function" then hooksecurefunc(fn, function() if not CB.paused then BeforeTake() end end) end
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -502,4 +543,67 @@ function S.Unsold()
 		end
 	end
 	return units, worth, cost, unpriced
+end
+
+-------------------------------------------------------------------------------
+-- (0.54.0, Jon) Repairs: sales saved with the unit count as their price, and crafted goods the ledger still holds
+-- that are gone (sold or moved while Crafting Buddy did not see it)
+-------------------------------------------------------------------------------
+
+-- a sale whose price is under three times its cut was saved wrong (S.Gross): its price is worked out from the cut
+function S.FixGross()
+	local n = 0
+	for _, e in ipairs(DB().sold) do
+		local cut = tonumber(e.cut) or 0
+		if cut > 0 and (tonumber(e.gross) or 0) < cut * 3 then
+			local pct = CB.House and CB.House.Cut and CB.House.Cut(e.house or "faction")
+			local rate = (type(pct) == "number" and pct > 0 and pct < 100) and pct / 100 or (e.house == "neutral" and 0.15 or 0.05)
+			e.gross = math.floor(cut / rate + 0.5)
+			e.fixed = true
+			n = n + 1
+		end
+	end
+	if n > 0 and CB.Log then CB.Log("info", "%d sale(s) saved with the unit count as the price were corrected from their cut", n) end
+	return n
+end
+CB.On("CB_LOADED", function() if CB.db then S.FixGross() end end)
+
+-- Crafted goods in this character's ledger beyond what it holds (bags, bank, mail, up for sale, sold and waiting
+-- in the mail) are taken off it, oldest first. Run after each read of your auctions (the On AH count is right then),
+-- and only once the bank has been read at least once.
+function S.Reconcile()
+	if CB.paused or not CB.db then return 0 end
+	local ch = CB.Char()
+	if not (ch.bank and ch.bank.at) then return 0 end
+	local me = CB.CharKey()
+	local P, St = CB.Prices, CB.Stock
+	local total = 0
+	for id, list in pairs(L.DB().lots or {}) do
+		if R.IsCraftedGood(id) then
+			local units = 0
+			for _, lot in ipairs(list) do
+				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then units = units + (lot.q or 0) end
+			end
+			if units > 0 then
+				local held = (P and P.Have(id) or CB.InBags(id)) + (St and St.OnAH and St.OnAH(id) or 0) + S.WaitingUnits(id)
+				local extra = units - held
+				if extra > 0 then
+					local left = extra
+					for _, lot in ipairs(list) do
+						if left <= 0 then break end
+						if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then
+							local take = math.min(left, lot.q or 0)
+							lot.q = (lot.q or 0) - take
+							left = left - take
+						end
+					end
+					for i = #list, 1, -1 do if (list[i].q or 0) <= 0 then table.remove(list, i) end end
+					total = total + extra
+					if CB.Log then CB.Log("info", "the ledger had %d %s more than you hold (bags, bank, mail, auctions): sold or moved without Crafting Buddy seeing it; taken off", extra, CB.ItemLabel(id)) end
+				end
+			end
+		end
+	end
+	if total > 0 then CB.Fire("CB_SALES", nil, "the ledger corrected") end
+	return total
 end

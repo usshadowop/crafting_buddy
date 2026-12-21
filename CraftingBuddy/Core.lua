@@ -215,9 +215,22 @@ end
 -- (0.49.0, S20, Jon) asleep (no window of ours open): nothing in chat on its own. A line still shows when it answers
 -- the player's own act in this frame: a slash command, an option, a key, mail taken, a craft, a vendor (CB.Ask).
 function CB.Ask() CB.askAt = GetTime() end
+CB.REPEAT_QUIET = 5
 function CB.Asking() return CB.askAt == GetTime() end
 function CB.Print(fmt, ...)
 	local msg = select("#", ...) > 0 and fmt:format(...) or tostring(fmt)
+	-- (0.54.0, Jon: two thirds of the log was "the auction house is busy" and "a purchase is still on its way", up to
+	-- 28 a second from the wheel) the same line again within CB.REPEAT_QUIET seconds is said once: not in chat, not
+	-- in the log. Sales and the other log kinds are written by their own code and are never held back.
+	local now = GetTime()
+	CB.said = CB.said or {}
+	if CB.said[msg] and now - CB.said[msg] < CB.REPEAT_QUIET then return end
+	CB.said[msg] = now
+	CB.saidN = (CB.saidN or 0) + 1
+	if CB.saidN > 200 then
+		CB.saidN = 0
+		for k, t in pairs(CB.said) do if now - t >= CB.REPEAT_QUIET then CB.said[k] = nil end end
+	end
 	local quiet = CB.Awake and not CB.Awake() and not CB.Asking()
 	if DEFAULT_CHAT_FRAME and not quiet then DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffCrafting Buddy:|r " .. msg) end
 	-- (0.32.0, Jon) every chat line goes into the log too (the "Chat messages" kind; a warning in orange or red: "Errors")
