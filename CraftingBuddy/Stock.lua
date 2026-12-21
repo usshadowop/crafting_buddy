@@ -349,6 +349,9 @@ end)
 
 function St.Step()
 	CB.stepAt = GetTime() -- (the activity log marks what follows as done by the step key or the wheel)
+	-- (0.56.0, Jon) at the mailbox: collect the next auction house mail
+	local Sa = CB.Sales
+	if Sa and Sa.mailOpen then return Sa.TakeNextMail() end
 	if G.open then
 		-- (0.20.0, Jon) the order of the steps: post what is ready for sale, then craft (sellable crafts before the
 		-- make-first parts: C.Next), then buy; reading prices for posting last. A purchase on its way finishes first.
@@ -405,6 +408,7 @@ BINDING_NAME_CRAFTINGBUDDY_STEP = "Crafting Buddy: the next step (buy, craft or 
 function St.WheelWanted()
 	if not (CB.db and CB.S().stepWheel) then return false end
 	if G.open and not CB.Awake() then return R.open and CB.Crafter.frame:IsShown() or false end -- (0.49.0, S20)
+	if CB.Sales and CB.Sales.mailOpen and CB.Awake() then return true end -- (0.56.0: collecting at the mailbox)
 	return (G.open or R.open) and true or false
 end
 -- (0.49.0, S20) the first window opened at the auction house starts what the house opening would have; the last
@@ -415,6 +419,8 @@ CB.On("CB_AWAKE", function(on)
 end)
 CB.On("AUCTION_HOUSE_SHOW", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
 CB.On("AUCTION_HOUSE_CLOSED", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
+CB.On("MAIL_SHOW", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
+CB.On("MAIL_CLOSED", function() CB.After(0, function() CB.Crafter.ApplyWheel() end) end)
 
 -------------------------------------------------------------------------------
 -- The window

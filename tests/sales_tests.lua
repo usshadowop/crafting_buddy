@@ -242,3 +242,34 @@ do
 	check(L.Crafted(GLOVES) == 2, "16 in the ledger, 2 held: 14 taken off, 2 left (" .. L.Crafted(GLOVES) .. ")")
 	check(S.Reconcile() == 0, "again: nothing more")
 end
+
+print("== (0.56.0) at the mailbox the step key and the wheel take the next auction house mail")
+do
+	local St = CB.Stock
+	local soldBefore = #S.DB().sold
+	W.inbox = {
+		{ sender = "Bob", subject = "hello", money = 500 },
+		{ sender = "Auction House", subject = "Auction successful: Black Mageweave Gloves", money = 28500,
+			invoice = { kind = "seller", itemName = "Black Mageweave Gloves", buyer = "Ann", bid = 30000, deposit = 0, consignment = 1500, count = 1 } },
+		{ sender = "Auction House", subject = "Auction expired: Black Mageweave Gloves", items = { { name = "Black Mageweave Gloves", itemID = GLOVES, count = 1 } } },
+		{ sender = "Carl", subject = "pay me", cod = 100, items = { { name = "Mageweave Cloth", itemID = 4338, count = 1 } } },
+	}
+	W.fire("MAIL_SHOW"); W.run(0.1)
+	check(S.mailOpen, "the mailbox is open")
+	check(St.WheelWanted() or not CB.Awake(), "the wheel is ours at the mailbox while a window is up")
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	W.press(function() CraftingBuddy_StepPressed("down") end) -- (pressed again before it came: nothing more)
+	W.run(1)
+	check(#W.inbox == 3 and W.inbox[1].sender == "Bob", "one press: the sale's mail taken, the player's left")
+	check(#S.DB().sold == soldBefore + 1, "and the sale recorded")
+	W.run(4)
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	W.run(1)
+	check(#W.inbox == 2 and W.inbox[2].sender == "Carl", "the next press: the expired auction; the COD mail left")
+	W.run(4)
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	W.run(1)
+	check(#W.inbox == 2, "nothing left to collect: the rest stays")
+	W.fire("MAIL_CLOSED")
+	check(not S.mailOpen, "closed")
+end

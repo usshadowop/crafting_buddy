@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.56.0
+
+- At the mailbox, the scroll wheel (and the next-step key) now collects your auction house mail, one mail per
+  press, so you don't have to close Crafting Buddy's windows to reach the mailbox: a sale's gold, an expired or
+  cancelled auction, something you won. Mail from players and mail with a charge (COD) is left alone. When nothing
+  is left, chat says so. `/cb collect` does the same.
+- While the mailbox is open the wheel only collects mail; buying, crafting and posting go back to it when you
+  close the mailbox.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.55.0
 
 - The Selling window now shows everything active, as you asked:
@@ -14,7 +25,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
     know to visit the mailbox. If you have some of that item in your bags too, its row says "+N cancelled, in mail".
     The mark goes away when you take the mail.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 194180a, https://github.com/usshadowop/crafting_buddy/archive/194180a2bc567cbf7d1db8146da4114b69bc8553.zip
 
 ## 0.54.0
 

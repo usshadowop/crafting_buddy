@@ -335,9 +335,43 @@ function S.MailChanged()
 		end
 	end
 end
-CB.On("MAIL_SHOW", function() S.snap = nil; CB.After(0, S.MailChanged) end)
-CB.On("MAIL_INBOX_UPDATE", function() S.MailChanged() end)
-CB.On("MAIL_CLOSED", function() S.MailChanged(); S.snap = nil end)
+CB.On("MAIL_SHOW", function() S.mailOpen = true; S.snap = nil; CB.After(0, S.MailChanged) end)
+CB.On("MAIL_INBOX_UPDATE", function() S.taking = nil; S.MailChanged() end)
+CB.On("MAIL_CLOSED", function() S.mailOpen = false; S.taking = nil; S.MailChanged(); S.snap = nil end)
+
+-- (0.56.0, Jon: "queue collecting from the mailbox as an auto scroll action, so I don't have to close my windows")
+-- At the mailbox the next-step key and the scroll wheel take the next auction house mail: a sale's gold, a returned
+-- or cancelled auction, something won. One mail per press, and none while the last one is still on its way. Mail
+-- from players and mail with a charge (COD) is left alone.
+S.TAKE_GAP = 0.5
+function S.NextMail()
+	if not (GetInboxNumItems and GetInboxHeaderInfo) then return nil end
+	local pats = Patterns()
+	for i = 1, (GetInboxNumItems()) or 0 do
+		local _, _, _, subject, money, cod, _, itemCount = GetInboxHeaderInfo(i)
+		if (cod or 0) <= 0 and ((money or 0) > 0 or (itemCount or 0) > 0) and type(subject) == "string" and not CB.Secret(subject) then
+			local kind = GetInboxInvoiceInfo and GetInboxInvoiceInfo(i)
+			local ah = kind == "seller" or kind == "buyer" or kind == "seller_temp_invoice"
+			if not ah then
+				local low = subject:lower()
+				for _, pat in ipairs(pats) do if low:match(pat) then ah = true break end end
+			end
+			if ah and not (kind == "seller_temp_invoice" and (money or 0) <= 0) then return i, subject end
+		end
+	end
+	return nil
+end
+function S.TakeNextMail()
+	if not S.mailOpen then return false end
+	if S.taking and GetTime() - S.taking < 3 then return false end -- (the last one still on its way: quiet)
+	local i, subject = S.NextMail()
+	if not i then Print("nothing left to collect from the mailbox.") return false end
+	S.taking = GetTime()
+	AutoLootMailItem(i)
+	if CB.Log then CB.Log("info", "collecting from the mailbox: %s", subject) end
+	return true
+end
+CB.Command("collect", function() S.TakeNextMail() end, "collect - take the next auction house mail (at the mailbox)")
 -- a take of ours or any addon's: look at the inbox once more first, so the mail being taken is in the last look
 local function BeforeTake()
 	if CB.paused or not CB.db then return end
