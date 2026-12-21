@@ -687,6 +687,11 @@ do
 	auto:SetPoint("BOTTOMLEFT", 230, 12)
 	UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 160, 16, "Auto keeps")
 	ui.autoKeeps = auto
+	-- (0.52.0, Jon: "can we put it as a tickbox in the main window?") the Auto mode switch, beside its count
+	local on = UI.Check(win, "CraftingBuddyAutoMode", "Auto mode", function(v) CB.Options.Set("autoOn", v and true or false); Changed() end,
+		"Auto mode: every recipe this window shows with its filters as they are now gets the Auto keeps count as a stock target, and its crafts go on the queue by themselves while it pays. Same as the setting in the cog's Stock section. Nothing new is queued while Pause buying (Shopping window) is ticked.")
+	on:SetPoint("BOTTOMLEFT", 280, 12)
+	ui.autoMode = on
 end
 
 -- other files add their buttons at the bottom right (Shopping, Crafting, Stats, ...), right to left in the order added
@@ -782,6 +787,7 @@ function W.Draw()
 	if not ui.maxCost:HasFocus() then ui.maxCost:SetText(s.maxCost and CB.PlainMoney(s.maxCost) or "") end
 	if not ui.maxStock:HasFocus() then ui.maxStock:SetText(s.stockMaxValue and CB.PlainMoney(s.stockMaxValue) or "") end
 	if not ui.each:HasFocus() then ui.each:SetText(tostring(s.makeEach)) end
+	if ui.autoMode then ui.autoMode:SetChecked(s.autoOn and true or false) end
 	if ui.autoKeeps and not ui.autoKeeps:HasFocus() then ui.autoKeeps:SetText(tostring(s.autoStock or 3)) end
 	local n, crafts = R.QueueCount()
 	local shown = 0

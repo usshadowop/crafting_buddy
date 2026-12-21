@@ -518,7 +518,8 @@ function St.Draw()
 		end
 	end
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_STEP")
-	local auto = CB.S().autoOn and ("|cffffd100Auto mode:|r %d of each recipe the filters show; %d waiting until they pay. "):format(tonumber(CB.S().autoStock) or 3, waiting) or ""
+	local auto = CB.S().autoOn and ("|cffffd100Auto mode:|r %d of each recipe the filters show; %d %s. "):format(tonumber(CB.S().autoStock) or 3, waiting,
+		(CB.Order.Paused() and "waiting: Pause buying is ticked, so nothing new is queued" or "waiting until they pay")) or ""
 	local cap = tonumber(CB.S().stockMaxValue)
 	if cap and cap > 0 then
 		auto = (St.full and ("|cffff8800No new stock:|r %s. "):format(St.full) or ("Stock worth %s of your %s limit. "):format(Money(St.stockWorth or 0), Money(cap))) .. auto

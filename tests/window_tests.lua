@@ -130,3 +130,14 @@ do
 	CB.Char().onAH[out] = nil
 	W.escape()
 end
+
+print("== the Auto mode tick box on the main window (0.52.0)")
+do
+	local box = _G.CraftingBuddyAutoMode
+	check(box ~= nil, "the main window has an Auto mode tick box")
+	CB.Options.Set("autoOn", false)
+	box:SetChecked(true); W.click(box) -- (the game ticks it before OnClick)
+	check(CB.S().autoOn == true, "a click turns Auto mode on")
+	box:SetChecked(false); W.click(box)
+	check(CB.S().autoOn == false, "a second click turns it off")
+end

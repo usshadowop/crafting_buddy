@@ -4,12 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.52.0
+
+- New: an **Auto mode** tick box at the bottom left of the main window, next to Auto keeps. It is the same switch
+  as the setting in the cog's Stock section; ticking either one ticks both.
+- The Stock window now says why Auto mode is waiting when Pause buying (Shopping window) is ticked: nothing new is
+  queued then, even for recipes that pay.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.51.1
 
 - Fix: the 0.51.0 build had an empty CraftingBuddy.toc, so the game would not load the add-on. This build is 0.51.0
   with the .toc restored; nothing else changed. Use this one.
 - Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 5bc6bab, https://github.com/usshadowop/crafting_buddy/archive/5bc6babb2d963e65a1b4fb06aad8969808e3fdc7.zip
 
 ## 0.51.0
 
