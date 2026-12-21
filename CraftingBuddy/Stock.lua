@@ -365,9 +365,12 @@ end)
 
 function St.Step()
 	CB.stepAt = GetTime() -- (the activity log marks what follows as done by the step key or the wheel)
-	-- (0.56.0, Jon) at the mailbox: collect the next auction house mail
+	-- (0.56.0, Jon) at the mailbox: collect the next auction house mail. (0.58.1) Not at the auction house: a
+	-- mailbox next to the auctioneer stays open to the game after you turn to the auctioneer (no MAIL_CLOSED), and
+	-- the wheel collected mail there instead of posting [game, 0.58.0]
 	local Sa = CB.Sales
-	if Sa and Sa.mailOpen then return Sa.TakeNextMail() end
+	-- (0.58.1) with no auction house mail left, the press goes on to the other steps
+	if Sa and Sa.mailOpen and not G.open and Sa.NextMail() then return Sa.TakeNextMail() end
 	if G.open then
 		-- (0.20.0, Jon) the order of the steps: post what is ready for sale, then craft (sellable crafts before the
 		-- make-first parts: C.Next), then buy; reading prices for posting last. A purchase on its way finishes first.

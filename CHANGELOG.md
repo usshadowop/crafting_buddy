@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.58.1
+
+- Fixed: at the auction house the wheel only collected mail and never posted. The mailbox next to the auctioneer
+  stays open to the game after you turn to the auctioneer, and since 0.56.0 an open mailbox made every press
+  collect mail. Now the auction house always comes first; mail is collected only away from it, and once no
+  auction house mail is left a press goes on to the other steps.
+- A press while the last mail is still coming now says so instead of doing nothing.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.58.0
 
 - Recipes should stop blinking in and out of the main window's list (the Mageweave ones near your 30s Min profit):
@@ -17,7 +27,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Buying is unchanged: the shopping order still buys the cheapest listings, baits included, when the queue needs
   the mats, and the "Lowest" word in Buy at most is still the lowest listing now.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: e085ddb, https://github.com/usshadowop/crafting_buddy/archive/e085ddb66c57870a50b129e2d901090dc6984785.zip
 
 ## 0.57.0
 

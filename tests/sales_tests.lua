@@ -273,3 +273,18 @@ do
 	W.fire("MAIL_CLOSED")
 	check(not S.mailOpen, "closed")
 end
+
+print("== (0.58.1) the auction house opened while the mailbox is still open: the wheel does the auction house's step")
+do
+	W.inbox = { { sender = "Auction House", subject = "Auction expired: Black Mageweave Gloves", items = { { name = "Black Mageweave Gloves", itemID = GLOVES, count = 1 } } } }
+	W.fire("MAIL_SHOW"); W.run(0.1)
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(0.1)
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	W.run(1)
+	check(#W.inbox == 1, "no mail taken at the auction house")
+	W.fire("AUCTION_HOUSE_CLOSED"); W.run(0.1)
+	W.press(function() CraftingBuddy_StepPressed("down") end)
+	W.run(1)
+	check(#W.inbox == 0, "the auction house closed, the mailbox still open: mail taken")
+	W.fire("MAIL_CLOSED")
+end

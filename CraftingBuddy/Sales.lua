@@ -363,7 +363,7 @@ function S.NextMail()
 end
 function S.TakeNextMail()
 	if not S.mailOpen then return false end
-	if S.taking and GetTime() - S.taking < 3 then return false end -- (the last one still on its way: quiet)
+	if S.taking and GetTime() - S.taking < 3 then Print("the last mail is still on its way; press again in a moment.") return false end
 	local i, subject = S.NextMail()
 	if not i then Print("nothing left to collect from the mailbox.") return false end
 	S.taking = GetTime()
