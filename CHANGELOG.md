@@ -4,13 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.63.0
+
+- Clicking a line in the Crafting window now always opens that recipe's profession window, on that recipe where the
+  game allows it. If the line can be made, all of it is crafted as before; if not (held because it does not pay, or
+  reagents missing), chat says why, with how many of the missing reagent are in your bank.
+- Not tried in game yet (opening on the recipe itself uses the game's OpenRecipe call, not yet seen working on
+  Forever; without it the profession window opens). Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.62.1
 
 - To find the "rowData" Lua error: every auction house call made while your mouse is on Blizzard's auction house
   window now goes in the activity log with who made it (Crafting Buddy, another addon by name, or the game). Nothing
   else changed.
 - Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 8ea78d6, https://github.com/usshadowop/crafting_buddy/archive/8ea78d64f103c30ca65a7f59a34b58307b844d97.zip
 
 ## 0.62.0
 

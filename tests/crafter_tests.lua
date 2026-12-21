@@ -138,6 +138,13 @@ do
 	C.Draw(); W.chat = {}
 	W.click(C.ui.rows[1])
 	check(#W.crafted == n + 1 and lastChat("bags lack") ~= nil, "not enough cloth left: nothing crafted, chat says what is short")
+	-- (0.63.0) such a line still opens its profession window at the recipe
+	W.closeTrade(); W.run(1); C.opening = nil
+	local shown
+	C_TradeSkillUI.OpenRecipe = function(id) shown = id end
+	C.Draw(); W.click(C.ui.rows[1])
+	check(shown == 3865, "a line that cannot be made opens the profession at its recipe")
+	C_TradeSkillUI.OpenRecipe = nil; C.opening = nil
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 	C_TradeSkillUI.OpenTradeSkill = nil
 end

@@ -382,9 +382,12 @@ function C.CraftLine(t)
 	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return false end
 	if C.Busy() then Print("a batch is still being made; click again when it is done.") return false end
 	t = (function() for _, x in ipairs(C.Build()) do if x.id == t.id then return x end end end)() or t
-	if t.held then Print("%s is held: %s.", t.rec.name, t.held) return false end
+	-- (0.63.0, Jon: "let me click a craft in the crafting list to start the crafting window") a line that cannot be
+	-- made now still opens its profession at that recipe, and chat says why it is not made
+	if t.held then C.ShowRecipe(t); Print("%s is held: %s.", t.rec.name, t.held) return false end
 	if (t.can or 0) <= 0 then
-		Print("%s: the bags lack %d more %s.", t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "reagents") return false
+		C.ShowRecipe(t)
+		Print("%s: the bags lack %d more %s%s.", t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "reagents", t.short and C.BankNote(t.short) or "") return false
 	end
 	if not t.open then
 		C.pendingLine = nil
@@ -408,6 +411,20 @@ function C.CraftLine(t)
 	Print("crafting %d x %s.", n, t.rec.name)
 	C.Redraw()
 	return true
+end
+-- (0.63.0) open the profession window at a recipe: C_TradeSkillUI.OpenRecipe where the client has it (it opens the
+-- profession on that recipe [doc, retail API; unverified on Forever]), else the profession itself
+function C.ShowRecipe(t)
+	if not (t and t.id) or (InCombatLockdown and InCombatLockdown()) then return false end
+	if C_TradeSkillUI and C_TradeSkillUI.OpenRecipe then
+		local was = C.opening
+		C.opening = { prof = t.prof, at = GetTime() }
+		local ok = pcall(C_TradeSkillUI.OpenRecipe, t.id)
+		if ok then return true end
+		C.opening = was
+	end
+	if not t.open then return C.OpenProfession(t.prof) end
+	return false
 end
 -- the profession opened for a clicked line: craft it once the list is read
 function C.PendingLine()
