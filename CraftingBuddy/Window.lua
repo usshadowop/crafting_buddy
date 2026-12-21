@@ -176,10 +176,17 @@ do
 		S().minRate = (v and v > 0) and v or nil
 		ui.offset = 0; Changed()
 	end, function() return S().minRate and ("%.2f"):format(S().minRate) or "" end,
-		"Min rate: only recipes whose output sells at least this fast, by TradeSkillMaster's region sale rate (0.65, say). A recipe with no rate is left out while it is set. Enter sets it; empty and Enter turns it off.")
+		"Min rate: only recipes whose output sells at least this fast (0.65, say), by the rate the button at its left names: TradeSkillMaster's region sale rate or your own. A recipe with no rate is left out while it is set. Enter sets it; empty and Enter turns it off.")
 	rate:SetPoint("TOPLEFT", 70, -92)
-	UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 18, -96, "Min rate")
 	ui.minRate = rate
+	-- (0.62.0, Jon: "let me filter by min rate on TSM or my own rate") the button names the rate and switches it
+	local rb = UI.Button(win, "CraftingBuddyMinRateSource", "TSM rate", 60, function()
+		S().minRateMine = not S().minRateMine or nil
+		ui.offset = 0; Changed()
+	end, "Which sale rate Min rate checks: TSM rate (TradeSkillMaster's region sale rate) or My rate (your own, from your sales and posts). Click to switch.")
+	rb:SetHeight(18)
+	rb:SetPoint("TOPLEFT", 8, -93)
+	ui.minRateSource = rb
 	ui.minProfit = MoneyFilter("minProfit", "CraftingBuddyMinProfit", 186, 56, "Min profit",
 		"Min profit: only recipes that earn at least this a craft (5g, 2g50s, 50s; 0 for every recipe that does not lose). A recipe whose profit is unknown is left out while it is set.")
 	-- (0.23.0, Jon) the stock value limit (Stock.lua): also in the settings
@@ -543,7 +550,7 @@ function W.Filters(d)
 	if s.skillUp and not (rec.diff and rec.diff < 3) then return false end
 	if s.canMake and not ((R.Craftable(rec) or 0) > 0) then return false end
 	if s.holdOut and not (rec.out and P.Have(rec.out) > 0) then return false end
-	if s.minRate and (P.SaleRate(rec.out) or -1) < s.minRate then return false end
+	if s.minRate and ((s.minRateMine and MyRate(rec.out) or (not s.minRateMine and P.SaleRate(rec.out))) or -1) < s.minRate then return false end
 	if s.minProfit then
 		-- (0.58.0, Jon) a recipe on the list stays on it until its profit is clearly under Min profit (W.Band),
 		-- so one price reading a little either side does not take it off and put it back
@@ -798,6 +805,7 @@ function W.Draw()
 	local nHidden = R.HiddenCount()
 	ui.showHiddenCheck.label:SetText(nHidden > 0 and ("Show hidden (%d)"):format(nHidden) or "Show hidden")
 	ui.station:SetText("Station: " .. (s.station or "any"))
+	ui.minRateSource:SetText(s.minRateMine and "My rate" or "TSM rate")
 	if not ui.minRate:HasFocus() then ui.minRate:SetText(s.minRate and ("%.2f"):format(s.minRate) or "") end
 	if not ui.minProfit:HasFocus() then ui.minProfit:SetText(s.minProfit and CB.PlainMoney(s.minProfit) or "") end
 	if not ui.maxCost:HasFocus() then ui.maxCost:SetText(s.maxCost and CB.PlainMoney(s.maxCost) or "") end

@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.62.0
+
+- Min rate can check your own sale rate: the "Min rate" label on the main window is now a button, **TSM rate** or
+  **My rate**; click it to switch. TSM rate is TradeSkillMaster's region sale rate (as before), My rate is the My
+  rate column (your own sales against your posts). A recipe with no rate of the chosen kind is left out while Min
+  rate is set.
+- Not tried in game yet. Saved settings: one new setting (which rate), TSM rate to start with.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.61.0
 
 - Cancel counts your own auctions too (Jon: "include my own in the undercut"): an auction of yours is cancelled
@@ -14,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   under the mouse. Now nothing is sent to the auction house while the mouse is over Blizzard's window; move it off
   (onto Crafting Buddy's windows or the game world) to go on, and chat says so.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: eddce67, https://github.com/usshadowop/crafting_buddy/archive/eddce676823e382c024a81e171cbb09eec3ad6f3.zip
 
 ## 0.60.0
 

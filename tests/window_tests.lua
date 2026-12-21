@@ -63,6 +63,17 @@ do
 	CB.S().minRate = nil; Win.Refresh(); W.run(1)
 	check(not ui.list[2].outside, "inside the filters it is not marked")
 	CB.S().minRate = 0.5
+	-- (0.62.0) the button switches Min rate to your own rate
+	local St = CB.Stats
+	local myWas = St and St.MyRate
+	if St then St.MyRate = function(id) return 0.9 end end
+	R.ClearQueue(); Win.Refresh(); W.run(1)
+	CraftingBuddyMinRateSource:GetScript("OnClick")(CraftingBuddyMinRateSource); W.run(1)
+	check(CB.S().minRateMine and CraftingBuddyMinRateSource:GetText() == "My rate", "the button says My rate")
+	check(names():find("Brown Linen Shirt", 1, true) ~= nil, "your own rate 0.90: the shirt is back")
+	CraftingBuddyMinRateSource:GetScript("OnClick")(CraftingBuddyMinRateSource); W.run(1)
+	check(not CB.S().minRateMine and CraftingBuddyMinRateSource:GetText() == "TSM rate" and names() == "", "again: TSM rate, nothing")
+	if St then St.MyRate = myWas end
 	R.ClearQueue(); CB.S().minRate = nil
 	W.setBag(2589, 2); Win.Refresh(); W.run(1)
 	CB.S().canMake = true; Win.Refresh(); W.run(1)
