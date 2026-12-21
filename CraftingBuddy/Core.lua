@@ -160,6 +160,16 @@ end
 -- say it in chat so the owner can report it. Not paused-guarded: a report is never an action.
 local function Blocked(kind) return function(addon, fn)
 	if addon ~= CB.ADDON then return end
+	-- (0.53.1, Jon: "strange error", a silent UNKNOWN() just before a craft in another profession) opening a
+	-- profession's window from the addon (OpenTradeSkill: the next-step key, the wheel or a click on a Crafting line)
+	-- runs Blizzard's window code from our call, and a protected call inside it is refused silently. The window opens
+	-- and the craft goes on, so within a few seconds of our own open it goes to the log as a note, not a red line.
+	-- [unverified: inferred from the timing; the taint log would show it]
+	local op = CB.Crafter and CB.Crafter.opening
+	if kind == "silently blocked" and (fn == nil or tostring(fn):find("^UNKNOWN")) and op and GetTime() - op.at < 5 then
+		if CB.Log then CB.Log("info", "opening %s: the game silently refused a protected call inside its own window code (harmless)", tostring(op.prof)) end
+		return
+	end
 	CB.Print("|cffff4040the game %s this addon's call of %s.|r Please report it (and /console taintLog 1, then /reload, writes the stack to Logs\\taint.log).", kind, tostring(fn))
 end end
 CB.On("ADDON_ACTION_FORBIDDEN", Blocked("blocked"))

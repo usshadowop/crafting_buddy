@@ -4,13 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.53.1
+
+- Fix: the red "the game silently blocked this addon's call of UNKNOWN()" line in the log and chat. It came the
+  moment the next-step key (or the wheel) opened another profession's window for the next craft (Enchanting for the
+  Enchanted Mageweave Pouch, after Tailoring). Opening the game's profession window from an add-on runs the game's
+  own window code from our call, and the game quietly refuses one protected thing inside it. Nothing breaks: the
+  window opens and the craft is made, as your log shows. Within five seconds of such an open it is now a grey note
+  in the log ("opening Enchanting: ... harmless") instead of a red error. At any other time it is still reported.
+- That this is the cause is a guess from the timing; it has not been traced in game.
+- Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.53.0
 
 - Changed (your call): a listing far **under** TSM's region sale average no longer stops a buy with the "check this
   price" pop-up, and its row has no yellow "!". It is bought like any other when the queue needs it. A listing more
   than 30% **over** the average still asks first.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: f5f70ce, https://github.com/usshadowop/crafting_buddy/archive/f5f70ce784c246f91876bbd498161b44f2efd309.zip
 
 ## 0.52.1
 

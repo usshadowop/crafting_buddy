@@ -372,3 +372,14 @@ do
 	CB.Char().profs.Tailoring = saved
 	R.ClearQueue(); R.Changed()
 end
+
+print("== a silent UNKNOWN() refusal while we open a profession goes to the log, not chat (0.53.1)")
+do
+	W.chat = {}
+	C.opening = { prof = "Enchanting", at = GetTime() }
+	W.fire("ADDON_ACTION_BLOCKED", CB.ADDON, "UNKNOWN()")
+	check(lastChat("silently blocked") == nil, "no red line in chat right after our own open")
+	C.opening = nil
+	W.fire("ADDON_ACTION_BLOCKED", CB.ADDON, "UNKNOWN()")
+	check(lastChat("silently blocked") ~= nil, "any other time it is still reported")
+end

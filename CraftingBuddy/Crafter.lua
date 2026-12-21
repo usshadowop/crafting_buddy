@@ -51,9 +51,11 @@ function C.OpenProfession(prof)
 	local line = p and tonumber(p.line)
 	if not line then return false end
 	if C.opening and C.opening.prof == prof and GetTime() - C.opening.at < 3 then return true end -- (on its way)
+	local was = C.opening
+	C.opening = { prof = prof, at = GetTime() } -- (set first: a refusal inside the game's window code comes during the call)
 	local ok, opened = pcall(C_TradeSkillUI.OpenTradeSkill, line)
+	if not (ok and opened ~= false) then C.opening = was end
 	if ok and opened ~= false then
-		C.opening = { prof = prof, at = GetTime() }
 		Print("opening %s; the next press crafts.", prof)
 		return true
 	end
