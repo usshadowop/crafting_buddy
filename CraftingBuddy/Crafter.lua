@@ -422,6 +422,111 @@ end)
 local owner = CreateFrame("Frame")
 
 -------------------------------------------------------------------------------
+-- Market profitable (0.50.0, Jon: "shows me all the crafts I can make that are profitable from items in my
+-- inventory based on current market prices and queues them up", e.g. a bag of runecloth into bolts)
+-------------------------------------------------------------------------------
+
+-- Every recipe of this character the bags can make now that pays at today's prices (the same test as "Hold crafts
+-- that no longer pay": the item after the cut against its materials at today's price, with your Selling minimum).
+-- The main window's Min profit filter does not apply: that is what hid the bolts. Recipes take the bags' materials
+-- best margin first; what the queue already needs is kept for it. Returns a list of { id, rec, n, profit } and
+-- how many recipes the bags could make but had no price.
+function C.MarketPlan()
+	local hidden = CB.Char().hidden
+	local left = {}
+	local function free(id)
+		if left[id] == nil then left[id] = CB.InBags(id) end
+		return left[id]
+	end
+	-- what the queue already takes from the bags stays with it
+	for id in pairs(CB.Char().queue) do
+		local rec = R.Get(id)
+		if rec and not R.Held(id) then
+			local n = R.Left(id)
+			for _, r in ipairs(rec.reagents or {}) do
+				if not r.opt and (r.n or 0) > 0 then left[r.id] = free(r.id) - n * r.n end
+			end
+		end
+	end
+	local cands, noPrice = {}, 0
+	R.Each(function(id, rec)
+		if rec.out and not hidden[id] and not CB.BoP(rec.out) and #(rec.reagents or {}) > 0 and (R.Craftable(rec) or 0) > 0 then
+			local ok, why = CB.Stock.Pays(rec)
+			local p = P.Profit(rec)
+			if ok and p and p.profit and p.profit > 0 then
+				cands[#cands + 1] = { id = id, rec = rec, profit = p.profit, margin = p.margin or 0 }
+			elseif why == "no price" then
+				noPrice = noPrice + 1
+			end
+		end
+	end)
+	table.sort(cands, function(a, b)
+		if a.margin ~= b.margin then return a.margin > b.margin end
+		return a.id < b.id
+	end)
+	local out = {}
+	for _, c in ipairs(cands) do
+		local n
+		for _, r in ipairs(c.rec.reagents) do
+			if not r.opt and (r.n or 0) > 0 then
+				local have = math.max(0, free(r.id))
+				for _, a in ipairs(r.alts or {}) do have = have + math.max(0, free(a)) end
+				local can = math.floor(have / r.n)
+				if not n or can < n then n = can end
+			end
+		end
+		if n and n > 0 then
+			for _, r in ipairs(c.rec.reagents) do
+				if not r.opt and (r.n or 0) > 0 then
+					local take = n * r.n
+					local own = math.min(take, math.max(0, free(r.id)))
+					left[r.id] = free(r.id) - own
+					take = take - own
+					for _, a in ipairs(r.alts or {}) do
+						if take <= 0 then break end
+						local u = math.min(take, math.max(0, free(a)))
+						left[a] = free(a) - u
+						take = take - u
+					end
+				end
+			end
+			c.n = n
+			out[#out + 1] = c
+		end
+	end
+	return out, noPrice
+end
+
+-- the button: queues the plan (on top of crafts already queued) and says what it queued
+function C.MarketQueue()
+	if CB.paused or not CB.db then return end
+	CB.Ask()
+	local plan, noPrice = C.MarketPlan()
+	if #plan == 0 then
+		Print("Market profitable: nothing your bags can make pays at today's prices%s.",
+			noPrice > 0 and (" (%d recipe(s) had no price: visit the auction house so prices are read)"):format(noPrice) or "")
+		return plan
+	end
+	local ch = CB.Char()
+	local total, parts = 0, {}
+	for _, c in ipairs(plan) do
+		local q = ch.queue[c.id]
+		if q then
+			q.crafts = R.Crafts(c.id) + c.n
+		else
+			ch.queue[c.id] = { made = 0, at = time(), crafts = c.n }
+		end
+		if ch.autoOff then ch.autoOff[c.id] = nil end
+		total = total + c.profit * c.n
+		parts[#parts + 1] = ("%d x %s (%s each)"):format(c.n, c.rec.name or "?", Money(c.profit))
+	end
+	R.Changed()
+	Print("Market profitable queued %s: about %s profit at today's prices.", table.concat(parts, ", "), Money(total))
+	if CB.Log then CB.Log("info", "Market profitable queued %s", table.concat(parts, ", ")) end
+	return plan
+end
+
+-------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
 
@@ -457,10 +562,15 @@ do
 			.. (CB.S().craftWheel and " The scroll wheel does it too while a profession window is open." or "")
 	end)
 	cui.craft = b
+	-- (0.50.0, Jon) Market profitable: queue every craft the bags can make that pays at today's prices
+	local m = UI.Button(win, "CraftingBuddyMarketButton", "Market profitable", 130, function() C.MarketQueue() end,
+		"Queues every craft your bags can make now that pays at today's market prices (the item after the auction house cut against its materials at today's price, and your Selling minimum), as many as the bags allow; best margin first when two recipes want the same materials. The main window's Min profit filter does not apply here. Materials the queue already needs stay with it.")
+	m:SetPoint("TOPRIGHT", -12, -34)
+	cui.market = m
 	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
 	for _, fs in ipairs({ cui.next, cui.sub }) do
-		fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+		fs:SetPoint("RIGHT", m, "LEFT", -8, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
 	end
 	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 }, { "Time", 596, 80, "RIGHT" } }
 	C.COLS = heads
@@ -592,6 +702,7 @@ function C.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
 CB.Window.AddButton("CraftingBuddyCraftingButton", "Crafting", 90, function() C.Toggle() end, "The crafting window: make what the queue needs, one key press at a time.")
 
 CB.Command("craft", function() C.Toggle() end, "craft - the crafting window")
+CB.Command("market", function() C.MarketQueue() end, "market - queue every craft your bags can make that pays at today's prices")
 CB.Command("craftkey", function(rest)
 	local key = CB.Trim(rest):upper()
 	if key == "" then Print("/cb craftkey <key>: binds the next-craft key (e.g. /cb craftkey F10).") return end

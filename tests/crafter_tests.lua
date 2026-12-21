@@ -310,3 +310,40 @@ do
 	CB.S().makeSub = false
 	W.closeTrade(); W.run(1); C.frame:Hide(); C.stationFrame:Hide(); R.ClearQueue()
 end
+
+print("== Market profitable: crafts the bags can make that pay at today's prices are queued (0.50.0)")
+do
+	R.ClearQueue()
+	CB.S().makeSub = false
+	local saved = CB.Char().profs.Tailoring
+	local recs = {}
+	for id, w in pairs({
+		[18401] = W.recipe(18401, "Bolt of Runecloth", 14048, 1, { { 14047, 5 } }),
+		[18402] = W.recipe(18402, "Runecloth Belt", 13856, 1, { { 14048, 3 }, { 2321, 1 } }),
+		[3865] = W.recipe(3865, "Bolt of Mageweave", 4339, 1, { { 4338, 5 } }),
+	}) do recs[id] = R.RecipeFrom(w.info, w.sch, id, "Tailoring") end
+	CB.Char().profs.Tailoring = { skill = 300, max = 300, recipes = recs }
+	R.Changed()
+	for _, id in ipairs({ 14047, 14048, 13856, 2321, 4338, 4339 }) do W.setBag(id, 0) end
+	W.setBag(14047, 103); W.setBag(4338, 10)
+	W.tsm.DBMarket[14047] = 500; W.tsm.DBMarket[14048] = 3000
+	W.tsm.DBMarket[4338] = 1000; W.tsm.DBMarket[4339] = 3000 -- (mageweave bolts lose money)
+	CB.S().minProfit = 2000 -- (Jon's 20s filter: it hid the bolts; it does not apply here)
+	check(#C.MarketPlan() == 0, "Minimum profit 20% (the default): bolts at 14% over their cloth are not queued")
+	CB.S().postAboveCost = true -- (Jon's setting: craft at anything above cost)
+	local plan = C.MarketPlan()
+	check(#plan == 1 and plan[1].id == 18401 and plan[1].n == 20, "103 runecloth: 20 bolts, the mageweave bolts left out at a loss")
+	W.chat = {}
+	C.MarketQueue()
+	check(R.Queued(18401) and R.Crafts(18401) == 20 and not R.Queued(3865), "the bolts are queued, 20 crafts")
+	check(lastChat("Market profitable queued 20 x Bolt of Runecloth") ~= nil, "chat says what it queued: " .. tostring(lastChat("Market")))
+	check(#C.MarketPlan() == 0, "pressed again: the runecloth is the queue's now, nothing more to queue")
+	W.setBag(14047, 3)
+	W.chat = {}
+	R.ClearQueue()
+	C.MarketQueue()
+	check(lastChat("nothing your bags can make pays") ~= nil, "3 runecloth: nothing to make, and it says so")
+	CB.S().minProfit = nil; CB.S().postAboveCost = false
+	CB.Char().profs.Tailoring = saved
+	R.ClearQueue(); R.Changed()
+end

@@ -4,6 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.50.0
+
+- New: a **Market profitable** button at the top right of the Crafting window (and `/cb market`). It looks at every
+  recipe your bags can make right now, keeps the ones that pay at today's prices (the item after the auction house
+  cut against its materials at today's price, by the same test as "Hold crafts that no longer pay", so your Selling
+  minimum or "Craft at anything above cost" applies), and queues as many crafts as the bags allow. Chat says what it
+  queued and about how much profit. Example: 103 Runecloth queues 20 Bolts of Runecloth.
+- Why the bolts did not show before: your main window's Min profit filter is 20s, and a bolt earns about 2s over
+  its five Runecloth at the prices last read (Runecloth 4s98c, bolt 28s30c). That filter hides the recipe and keeps
+  Auto mode from queueing it. Market profitable does not use that filter.
+- When two recipes want the same materials, the one with the better margin gets them first. Materials the queue
+  already needs stay with it, so a second press adds nothing new. Pressing adds to crafts already queued.
+- Bind-on-pickup items and hidden recipes are left out. Only materials in the bags count (not the bank or mail).
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.49.1
 
 - Fix: other add-ons' buttons that run a macro (Ench Seller Helper's Find button, for one) were blocked with
@@ -13,7 +29,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - The same fault is likely why the raid star on a vendor was blocked in the Vendor finder (0.41.0). The star stays
   off for now; say if you want it back.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: c3794d8, https://github.com/usshadowop/crafting_buddy/archive/c3794d86b50a97722625016348096378ada2ce08.zip
 
 ## 0.49.0
 
