@@ -287,6 +287,66 @@ function C.Press()
 	Print("crafting %d x %s.", n, t.rec.name)
 	return true
 end
+-- (0.51.0, Jon: "clicking on a line in crafting should open up and craft everything in that line") a click on a
+-- line makes all of it the bags allow. Its profession closed: it is opened, and the line is crafted as soon as the
+-- window has read its list (CraftRecipe is documented without a protected flag; whether it needs a click on Forever
+-- is unverified, so when nothing starts the chat says to click the line again).
+function C.CraftLine(t)
+	if not (t and t.id) then return false end
+	if InCombatLockdown and InCombatLockdown() then Print("not in combat.") return false end
+	if C.Busy() then Print("a batch is still being made; click again when it is done.") return false end
+	t = (function() for _, x in ipairs(C.Build()) do if x.id == t.id then return x end end end)() or t
+	if t.held then Print("%s is held: %s.", t.rec.name, t.held) return false end
+	if (t.can or 0) <= 0 then
+		Print("%s: the bags lack %d more %s.", t.rec.name, t.shortN or 0, t.short and CB.ItemLabel(t.short) or "reagents") return false
+	end
+	if not t.open then
+		C.pendingLine = nil
+		if C.OpenProfession(t.prof) then
+			C.pendingLine = { id = t.id, at = GetTime() }
+			-- (and a look now and then, in case the window's events came before this)
+			for _, d in ipairs({ 1, 2.5, 5 }) do CB.After(d, function() C.PendingLine() end) end
+			return true
+		end
+		Print("open %s to make %s.", t.prof, t.rec.name)
+		return false
+	end
+	if not (C_TradeSkillUI and C_TradeSkillUI.CraftRecipe) then Print("this client cannot craft from an addon.") return false end
+	if C_TradeSkillUI.GetRecipeInfo and not C_TradeSkillUI.GetRecipeInfo(t.id) then
+		Print("%s is not in the open profession window.", t.rec.name) return false
+	end
+	local n = math.min(t.left, t.can)
+	C.pendingLine = nil
+	C.last = { id = t.id, n = n, at = GetTime(), done = 0 }
+	C_TradeSkillUI.CraftRecipe(t.id, n)
+	Print("crafting %d x %s.", n, t.rec.name)
+	C.Redraw()
+	return true
+end
+-- the profession opened for a clicked line: craft it once the list is read
+function C.PendingLine()
+	local pl = C.pendingLine
+	if not pl or CB.paused then return end
+	if GetTime() - pl.at > 8 then C.pendingLine = nil return end
+	for _, t in ipairs(C.Build()) do
+		if t.id == pl.id then
+			if not t.open then return end
+			C.pendingLine = nil
+			if C.CraftLine(t) then
+				CB.After(2, function()
+					local b = C.last
+					if b and b.id == t.id and b.done == 0 and not (UnitCastingInfo and UnitCastingInfo("player")) then
+						C.last = nil
+						Print("%s is open: click %s again to craft it.", t.prof, t.rec.name)
+					end
+				end)
+			end
+			return
+		end
+	end
+	C.pendingLine = nil
+end
+
 function CraftingBuddy_CraftPressed(keystate)
 	if keystate == "up" then return end
 	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
@@ -565,13 +625,18 @@ do
 	-- (0.50.0, Jon) Market profitable: queue every craft the bags can make that pays at today's prices
 	local m = UI.Button(win, "CraftingBuddyMarketButton", "Market profitable", 130, function() C.MarketQueue() end,
 		"Queues every craft your bags can make now that pays at today's market prices (the item after the auction house cut against its materials at today's price, and your Selling minimum), as many as the bags allow; best margin first when two recipes want the same materials. The main window's Min profit filter does not apply here. Materials the queue already needs stay with it.")
-	m:SetPoint("TOPRIGHT", -12, -34)
+	-- (0.51.0, Jon: the stack's time was cut off) at the bottom, so the two lines at the top have the whole width
+	m:SetPoint("BOTTOMRIGHT", -12, 10)
 	cui.market = m
-	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
-	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
+	cui.hint = UI.Text(win, "GameFontDisableSmall", "BOTTOMLEFT", 14, 16, "Click a line to open its profession and craft all of it.")
+	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -30, "")
+	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -48, "")
 	for _, fs in ipairs({ cui.next, cui.sub }) do
-		fs:SetPoint("RIGHT", m, "LEFT", -8, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+		fs:SetPoint("RIGHT", win, "RIGHT", -12, 0); fs:SetJustifyH("LEFT")
 	end
+	cui.next:SetWordWrap(false)
+	cui.sub:SetWordWrap(true)
+	cui.sub:SetJustifyV("TOP")
 	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 }, { "Time", 596, 80, "RIGHT" } }
 	C.COLS = heads
 	for _, h in ipairs(heads) do
@@ -587,6 +652,12 @@ local function Row(i)
 	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row.cells = {}
+	if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp") end
+	row:SetScript("OnClick", function(self)
+		if CB.paused or not self.task then return end
+		CB.Ask()
+		C.CraftLine(self.task)
+	end)
 	for k, h in ipairs(C.COLS) do
 		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		fs:SetPoint("LEFT", h[2], 0)
@@ -598,6 +669,7 @@ local function Row(i)
 		if not t then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(t.rec.name)
+		GameTooltip:AddLine("Click: craft all of it" .. (t.open and "" or (" (opens " .. t.prof .. " first)")) .. ".", 0.4, 1, 0.4)
 		GameTooltip:AddLine(t.first and "Made first: the queue's recipes use it, and making it is cheaper than buying it (or its materials are held)."
 			or "On the queue.", 0.8, 0.8, 0.8, true)
 		for _, r in ipairs(t.rec.reagents or {}) do
@@ -672,7 +744,7 @@ function C.Draw()
 	end
 	local totalText = #tasks > 0 and (("Total crafting time: about |cffffffff%s|r%s. "):format(C.Duration(total),
 		untimed > 0 and (" (+ %d recipe(s) not timed yet)"):format(untimed) or "")) or ""
-	cui.sub:SetText(totalText .. (key and ("Craft key: " .. key .. ".") or "No key bound: Options > Key Bindings > AddOns, or /cb craftkey <key>."))
+	cui.sub:SetText(totalText .. (key and ("Craft key: " .. key .. ".") or "No craft key bound (/cb craftkey <key>)."))
 	cui.craft:SetEnabled(t0 ~= nil)
 end
 C.Redraw = UI.Throttled(function() C.Draw() end, 0.15)
@@ -694,6 +766,8 @@ CB.On("TRADE_SKILL_SHOW", function()
 	end)
 end)
 CB.On("TRADE_SKILL_CLOSE", function() CB.After(0, function() C.ApplyWheel(); C.Redraw() end) end)
+CB.On("CB_RECIPES", function() if C.pendingLine then CB.After(0.2, C.PendingLine) end end)
+CB.On("TRADE_SKILL_SHOW", function() if C.pendingLine then CB.After(0.8, C.PendingLine) end end)
 UI.OnShow(win, function() C.ApplyWheel(); C.Draw() end)
 win:SetScript("OnHide", function() C.ApplyWheel() end)
 win:SetScript("OnMouseWheel", function(_, delta) cui.offset = math.max(0, cui.offset - delta * 3); C.Draw() end)

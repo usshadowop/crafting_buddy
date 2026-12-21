@@ -117,6 +117,31 @@ do
 	C_TradeSkillUI.OpenTradeSkill = nil
 end
 
+print("== a click on a line opens its profession and crafts all of it (0.51.0)")
+do
+	R.ClearQueue(); C.last = nil; C.opening = nil
+	W.setBag(4338, 23); W.setBag(4339, 0); R.Pick(3865, true); R.SetCrafts(3865, "10")
+	CB.Char().profs.Tailoring.line = 197
+	C_TradeSkillUI.OpenTradeSkill = function() W.openTrade(tailoring()); return true end
+	C.frame:Show(); C.Draw()
+	local row = C.ui.rows[1]
+	check(row and row.task and row.task.id == 3865, "the bolts are on the first line")
+	local n = #W.crafted
+	W.chat = {}
+	W.click(row)
+	W.run(2)
+	check(#W.crafted == n + 1 and W.crafted[n + 1].id == 3865 and W.crafted[n + 1].n == 4,
+		"one click: Tailoring opens and all 4 bolts the cloth allows are crafted (" .. tostring(W.crafted[n + 1] and W.crafted[n + 1].n) .. ")")
+	W.run(3)
+	C.last = nil
+	W.setBag(4338, 2)
+	C.Draw(); W.chat = {}
+	W.click(C.ui.rows[1])
+	check(#W.crafted == n + 1 and lastChat("bags lack") ~= nil, "not enough cloth left: nothing crafted, chat says what is short")
+	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
+	C_TradeSkillUI.OpenTradeSkill = nil
+end
+
 print("== a ding when a batch is done and the next craft is ready")
 do
 	W.openTrade(tailoring()); W.run(1)

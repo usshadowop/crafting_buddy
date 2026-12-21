@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.51.0
+
+- New: click a line in the Crafting window to craft all of it that your bags allow (for example, every Bolt of
+  Runecloth at once). If that line's profession window is closed, the click opens it and the craft starts as soon as
+  the window has loaded. If nothing starts within a couple of seconds, chat asks you to click the line again (the
+  game may only let an add-on craft straight from a click; that is not known yet on Forever). The line's tooltip
+  says "Click: craft all of it".
+- Fix: the two lines at the top of the Crafting window (the batch's time left and the total crafting time) were cut
+  off. The Market profitable button moved to the bottom right, so those lines get the whole width, and the second
+  line wraps onto two rows if it needs to. The "no key bound" hint is shorter.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.50.0
 
 - New: a **Market profitable** button at the top right of the Crafting window (and `/cb market`). It looks at every
@@ -18,7 +31,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   already needs stay with it, so a second press adds nothing new. Pressing adds to crafts already queued.
 - Bind-on-pickup items and hidden recipes are left out. Only materials in the bags count (not the bank or mail).
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: a227523, https://github.com/usshadowop/crafting_buddy/archive/a227523c84bb06e3c848b34b6a1da825c282ea53.zip
 
 ## 0.49.1
 
