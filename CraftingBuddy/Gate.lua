@@ -37,10 +37,22 @@ do
 		for _, name in ipairs(G.SENDERS) do
 			if type(C_AuctionHouse[name]) == "function" then
 				hooksecurefunc(C_AuctionHouse, name, function()
-					if G.mine then G.lastMine = GetTime()
+					local who
+					if G.mine then G.lastMine = GetTime(); who = "Crafting Buddy"
 					else
 						G.lastOther = GetTime()
 						G.lastOtherWho, G.lastOtherCall = G.Who(), name
+						who = G.lastOtherWho or "the game or another addon"
+					end
+					-- (0.62.1) a call while the mouse is on the game's window can empty the list under it (the
+					-- rowData Lua error): the activity log names who made it
+					if CB.Log and not CB.paused and G.MouseOnWindow and G.MouseOnWindow() then
+						G.saidCall = G.saidCall or {}
+						local k = who .. name
+						if not G.saidCall[k] or GetTime() - G.saidCall[k] > 2 then
+							G.saidCall[k] = GetTime()
+							CB.Log("ah", "%s called %s while the mouse was on the auction house window", who, name)
+						end
 					end
 				end)
 			end

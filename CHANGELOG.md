@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.62.1
+
+- To find the "rowData" Lua error: every auction house call made while your mouse is on Blizzard's auction house
+  window now goes in the activity log with who made it (Crafting Buddy, another addon by name, or the game). Nothing
+  else changed.
+- Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.62.0
 
 - Min rate can check your own sale rate: the "Min rate" label on the main window is now a button, **TSM rate** or
@@ -11,7 +19,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   rate column (your own sales against your posts). A recipe with no rate of the chosen kind is left out while Min
   rate is set.
 - Not tried in game yet. Saved settings: one new setting (which rate), TSM rate to start with.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 255376a, https://github.com/usshadowop/crafting_buddy/archive/255376a27a63723b151b7714315cf0fc4acdd7f1.zip
 
 ## 0.61.0
 
