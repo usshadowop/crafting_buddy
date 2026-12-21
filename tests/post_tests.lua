@@ -6,7 +6,7 @@ local Po, L, O = CB.Post, CB.Ledger, CB.Options
 local ah = W.ah
 local BOLT = 4339
 
-local function line(id) for _, l in ipairs(Po.Build()) do if l.id == id then return l end end end
+local function line(id) for _, l in ipairs(Po.Build()) do if l.id == id and not l.ahOnly then return l end end end -- (rows to post from; 0.55.0 adds rows for what is only up)
 local function posts() return ah.posts and #ah.posts or 0 end
 
 _G.ItemSniper = nil
@@ -429,4 +429,20 @@ do
 	check(Po.Next() == nil, "the next step has no post to make")
 	W.bags[5] = nil; W.bagCounts[5] = nil
 	CB.db.ledger.lots[BOLT] = nil
+end
+
+print("== (0.55.0) Selling also lists what is only up on the AH, and cancelled auctions waiting in the mail")
+do
+	local St = CB.Stock
+	W.setBag(BOLT, 0)
+	CB.Char().onAH = { [BOLT] = { n = 3, t = time() + 5 } }
+	local function any(id) for _, x in ipairs(Po.Build()) do if x.id == id then return x end end end
+	local l = any(BOLT)
+	check(l and l.n == 0 and l.ahOnly and (l.status == "up" or l.status == "undercut" or l.status == "lowest"), "3 bolts up, none in the bags: a row of its own (" .. tostring(l and l.status) .. ")")
+	check(Po.Next() == nil or Po.Next().id ~= BOLT, "nothing is posted from it")
+	CB.Char().onAH = {}
+	table.insert(CB.Sales.DB().returned, { t = time(), id = BOLT, n = 2, lost = 0, ch = CB.CharKey(), cancel = true, mail = true })
+	l = any(BOLT)
+	check(l and l.status == "cancelled" and l.cancelMail == 2, "2 cancelled and still in the mail: a row that says so")
+	table.remove(CB.Sales.DB().returned)
 end

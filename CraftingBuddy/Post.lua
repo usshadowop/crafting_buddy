@@ -231,6 +231,42 @@ function Po.Build()
 		end
 		lines[#lines + 1] = l
 	end
+	-- (0.55.0, Jon: "keep them listed in the selling window, that is a good spot to see everything active") items
+	-- of yours up on the auction house with none in the bags: a row each, to see; nothing is posted from them
+	do
+		local St = CB.Stock
+		local listed = {}
+		for _, l in ipairs(lines) do listed[l.id] = true end
+		for id in pairs(type(CB.Char().onAH) == "table" and CB.Char().onAH or {}) do
+			if not listed[id] and St and St.OnAH and St.OnAH(id) > 0 then
+				local l = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true }
+				l.low, l.fresh, l.listed = Po.Lowest(id)
+				l.mine = Po.OwnLowest(id)
+				if l.mine and l.low and l.mine <= l.low then
+					l.status = "lowest"
+					local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
+					for _, a in ipairs(Cn and Cn.own or {}) do
+						if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim then l.status = "tied"; l.ahead = a.ahead end
+					end
+				elseif l.mine and l.low then l.status = "undercut"
+				else l.status = "up" end
+				lines[#lines + 1] = l
+				listed[id] = true
+			end
+		end
+		-- (0.55.0, Jon: "keep status as cancelled so I know I need to go to the mailbox") auctions cancelled whose
+		-- mail is not taken yet: said on the item's row, or a row of its own
+		local me, waiting = CB.CharKey(), {}
+		for _, e in ipairs(CB.Sales and CB.Sales.DB().returned or {}) do
+			if e.cancel and e.mail and e.ch == me and time() - (e.t or 0) < 31 * 86400 then waiting[e.id] = (waiting[e.id] or 0) + (e.n or 1) end
+		end
+		for _, l in ipairs(lines) do if waiting[l.id] then l.cancelMail = waiting[l.id] end end
+		for id, n in pairs(waiting) do
+			if not listed[id] then
+				lines[#lines + 1] = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true, status = "cancelled", cancelMail = n }
+			end
+		end
+	end
 	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
 	Po.lines = lines
 	return lines
@@ -400,8 +436,12 @@ Po.ui = pui
 
 Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", tied = "|cffff8800tied: cancel|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
-	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r" }
+	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r",
+	undercut = "|cffff8800up, undercut|r", up = "|cff888888up|r", cancelled = "|cffff8800cancelled|r" }
 Po.STATUS_HELP = {
+	cancelled = "you cancelled it (or Auto cancel did): it is waiting in your mailbox. Take it from the mail and it can be posted again",
+	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel (when more than your limit are ahead) takes yours down",
+	up = "none in your bags; yours are up on the auction house (no fresh reading of the lowest listing yet)",
 	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
 	tied = "others are listed at your price (or under it), more than your Cancel limit: the Cancel button takes yours down, and it is posted again a copper under",
 	lowest = "yours are up at the lowest price: nothing more goes up until someone lists it for less, or yours sell",
@@ -579,9 +619,10 @@ function Po.Draw()
 			c[9]:SetText(Po.ProfitText(prof))
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
-			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.underPaid and " |cffff8800(under cost)|r" or ""))
+			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			row.liq:SetChecked(l.liq and true or false)
-			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover)
+			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover and not l.ahOnly)
 			row:Show()
 		elseif row then
 			row.line = nil

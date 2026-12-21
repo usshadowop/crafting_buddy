@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.55.0
+
+- The Selling window now shows everything active, as you asked:
+  - Items of yours that are up on the auction house with none in your bags get a row (In bags 0): "yours lowest",
+    "tied: cancel", "up, undercut" (someone lists it for less), or "up" (no fresh price yet). Nothing is posted from
+    these rows.
+  - Auctions you or Auto cancel took down whose mail you have not taken yet show as **cancelled (N in mail)**, so you
+    know to visit the mailbox. If you have some of that item in your bags too, its row says "+N cancelled, in mail".
+    The mark goes away when you take the mail.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.54.0
 
 Fixes from the review of your log and TSM's records (your go-ahead on 21 Dec):
@@ -29,7 +41,7 @@ Fixes from the review of your log and TSM's records (your go-ahead on 21 Dec):
   removed the cause (Crafting Buddy touched the game's slash command list at load). None since; nothing changed here.
 - Not tried in game yet. Saved data: old sales' prices are corrected, and the ledger trims crafted goods you no
   longer hold.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: d7c611d, https://github.com/usshadowop/crafting_buddy/archive/d7c611d2d3d804fbb3d65f376e0fd211cfecaab2.zip
 
 ## 0.53.2
 
