@@ -4,6 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.58.0
+
+- Recipes should stop blinking in and out of the main window's list (the Mageweave ones near your 30s Min profit):
+  - **Steadier prices.** Costs and profit now use the middle of the last few price readings (up to 5 in the last
+    10 minutes, Crafting Buddy's and Item Sniper's), not only the newest one.
+  - **Bait listings ignored for profit,** as Item Sniper's auto post does: a lowest listing more than 20% under
+    the item's usual lowest (the middle of 3 days of hourly lowest) is taken for a bait, and the usual price is used
+    instead. Hovering shows "the usual price (the lowest listing looks like a bait)".
+  - **A buffer on Min profit.** A recipe on the list stays on it until its profit falls more than 15% (at least
+    5s) under Min profit; to come back on, it has to reach Min profit again. With 30s that is 25s50c.
+- Buying is unchanged: the shopping order still buys the cheapest listings, baits included, when the queue needs
+  the mats, and the "Lowest" word in Buy at most is still the lowest listing now.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.57.0
 
 - Auto mode waits 30 seconds before buying the mats for a recipe that has just come onto the profit list. If the
@@ -12,7 +27,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   "new: waiting 30s".
 - Recipes already queued, stock targets you set by hand, and the Market profitable button are not delayed.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: d15c1f1, https://github.com/usshadowop/crafting_buddy/archive/d15c1f12d297676251eee1d4e8df7f644e2a7380.zip
 
 ## 0.56.0
 

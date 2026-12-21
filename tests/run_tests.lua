@@ -82,7 +82,10 @@ do -- (0.49.1) assigning a Blizzard global (SlashCmdList = ...) taints it and bl
 	check(#bad == 0, "no addon file assigns a Blizzard table global: " .. table.concat(bad, ", "))
 end
 
-for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "crafter_tests.lua", "sales_tests.lua", "post_tests.lua", "stock_tests.lua", "options_tests.lua", "pause_tests.lua", "layouts_tests.lua", "asleep_tests.lua" }) do
+-- (0.58.0) the steady price (a median of recent readings, baits left out) has its own tests in steady_tests.lua;
+-- the older tests set a price and read it back at once
+CraftingBuddy.Prices.STEADY_N, CraftingBuddy.Prices.BAIT_PCT = 1, 100
+for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.lua", "order_tests.lua", "crafter_tests.lua", "sales_tests.lua", "post_tests.lua", "stock_tests.lua", "options_tests.lua", "pause_tests.lua", "layouts_tests.lua", "asleep_tests.lua", "steady_tests.lua" }) do
 	local f = io.open(HARNESS .. "/" .. name)
 	if f then
 		f:close()

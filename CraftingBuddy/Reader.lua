@@ -119,6 +119,7 @@ function Rd.Record(id, low, qty, t)
 	t = t or time()
 	local ht = CB.History.HouseTable()
 	ht.now[id] = { low = low, qty = qty or 0, t = t }
+	if CB.Prices.Note then CB.Prices.Note(id, low, t) end
 	CB.History.Add(id, low, qty, t)
 end
 

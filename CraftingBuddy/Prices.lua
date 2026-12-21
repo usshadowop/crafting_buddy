@@ -24,7 +24,7 @@ P.LIVE = 30 * 60      -- a reading this young is "live"
 P.OLD = 3 * 86400     -- an older one still prices an item nothing else prices, up to this age
 P.MAKE_DEPTH = 3
 P.TSM_SOURCES = { "DBMinBuyout", "DBMarket", "DBRegionSaleAvg" }
-P.SOURCE_TEXT = { low = "lowest listing", isn = "Item Sniper's lowest listing", tsm = "TSM", old = "an old reading", vendor = "vendor", seen = "vendor", make = "made" }
+P.SOURCE_TEXT = { low = "lowest listing", isn = "Item Sniper's lowest listing", tsm = "TSM", old = "an old reading", usual = "the usual price (the lowest listing looks like a bait)", vendor = "vendor", seen = "vendor", make = "made" }
 
 -- the reading kept for an item at the house the prices are for: { low, qty, t } (low nil: none listed)
 function P.Reading(id, house)
@@ -78,9 +78,45 @@ function P.VendorCap(id)
 	return math.max(0, math.floor(v) - 1), false
 end
 
+-- (0.58.0, Jon: recipes blinked in and out of the list as the lowest listing jumped between a bait and the real
+-- price) The price a craft's cost and value are worked out at is steadier than the newest reading:
+--   - the middle (median) of the readings of the last P.STEADY_SECS seconds (own and Item Sniper's, up to
+--     P.STEADY_N of them), not only the newest one;
+--   - a likely bait is left out, as Item Sniper's auto post does: a price more than P.BAIT_PCT % under the item's
+--     usual lowest (History.Usual, the middle of 3 days of hourly lowest) gives way to the usual price.
+-- This is for working out costs and profit only: buying still takes the cheapest listing when the queue needs it.
+P.STEADY_SECS = 10 * 60
+P.STEADY_N = 5
+P.BAIT_PCT = 20
+P.recent = {}
+function P.Note(id, v, t)
+	if not (id and v and v > 0) then return end
+	t = t or time()
+	local list = P.recent[id] or {}
+	P.recent[id] = list
+	local last = list[#list]
+	if last and last.v == v and math.abs(last.t - t) < 2 then return end
+	list[#list + 1] = { v = v, t = t }
+	while #list > P.STEADY_N or (list[1] and list[1].t < time() - P.STEADY_SECS) do table.remove(list, 1) end
+end
+function P.Steady(id, v, source, age)
+	if not v or (source ~= "low" and source ~= "isn") then return v, source end
+	P.Note(id, v, time() - (age or 0))
+	local vals = {}
+	for _, x in ipairs(P.recent[id] or {}) do if x.t >= time() - P.STEADY_SECS then vals[#vals + 1] = x.v end end
+	if #vals == 0 then vals[1] = v end
+	table.sort(vals)
+	local m = #vals
+	local mid = m % 2 == 1 and vals[(m + 1) / 2] or (vals[m / 2] + vals[m / 2 + 1]) / 2
+	local usual = CB.History and CB.History.Usual and CB.History.Usual(id)
+	if usual and mid < usual * (1 - P.BAIT_PCT / 100) then return usual, "usual" end
+	return mid, source
+end
+
 -- the lower of the auction house's and the vendor's price, with its source and age
 function P.UnitPrice(id)
 	local price, source, age = P.AhPrice(id)
+	price, source = P.Steady(id, price, source, age)
 	local vendor = P.VendorPrice(id)
 	if vendor and (not price or vendor < price) then return vendor, "vendor" end
 	return price, source, age

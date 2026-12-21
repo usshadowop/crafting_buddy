@@ -529,6 +529,9 @@ function W.Passes(d)
 	end
 	return W.Filters(d)
 end
+W.inList = {}
+W.BAND_PCT, W.BAND_MIN = 15, 500
+function W.Band(minProfit) return math.max(W.BAND_MIN, math.floor((minProfit or 0) * W.BAND_PCT / 100)) end
 function W.Filters(d)
 	local s = S()
 	local rec = d.rec
@@ -541,7 +544,20 @@ function W.Filters(d)
 	if s.canMake and not ((R.Craftable(rec) or 0) > 0) then return false end
 	if s.holdOut and not (rec.out and P.Have(rec.out) > 0) then return false end
 	if s.minRate and (P.SaleRate(rec.out) or -1) < s.minRate then return false end
-	if s.minProfit and not (d.p and d.p.profit and d.p.profit >= s.minProfit) then return false end
+	if s.minProfit then
+		-- (0.58.0, Jon) a recipe on the list stays on it until its profit is clearly under Min profit (W.Band),
+		-- so one price reading a little either side does not take it off and put it back
+		local profit = d.p and d.p.profit
+		local id = d.recipeID
+		if profit and profit >= s.minProfit then
+			if id then W.inList[id] = true end
+		elseif profit and id and W.inList[id] and profit >= s.minProfit - W.Band(s.minProfit) then
+			-- (still in: inside the band)
+		else
+			if id then W.inList[id] = nil end
+			return false
+		end
+	end
 	if s.maxCost and not (d.p and d.p.cost and d.p.cost <= s.maxCost) then return false end
 	return true
 end
