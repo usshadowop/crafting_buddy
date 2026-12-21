@@ -411,3 +411,22 @@ do
 	A.frame:Hide()
 	O.Set("sellOn", false)
 end
+
+print("== crafted goods in the reagent bag are not offered for posting, and the step goes on (0.53.2)")
+do
+	CB.Recipes.ClearQueue()
+	W.openTrade({ name = "Tailoring", skill = 200, max = 225, line = 197, recipes = {
+		[3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { 4338, 5 } }) } })
+	W.closeTrade()
+	W.setBag(BOLT, 0)
+	W.bags[5] = { BOLT }; W.bagCounts = W.bagCounts or {}; W.bagCounts[5] = { 12 }
+	CB.db.ledger.lots[BOLT] = nil
+	L.Add(BOLT, 12, 5000, "craft")
+	check(CB.InBags(BOLT) == 12 and Po.InMainBags(BOLT) == 0, "12 bolts in the bags, none outside the reagent bag")
+	W.chat = {}
+	check(line(BOLT) == nil, "Selling does not offer them")
+	check(lastChat("reagent bag") ~= nil, "and says once that the auction house will not post from the reagent bag")
+	check(Po.Next() == nil, "the next step has no post to make")
+	W.bags[5] = nil; W.bagCounts[5] = nil
+	CB.db.ledger.lots[BOLT] = nil
+end

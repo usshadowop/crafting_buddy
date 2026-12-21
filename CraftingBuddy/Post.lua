@@ -143,7 +143,16 @@ function Po.Build()
 		if not id or seen[id] then return end
 		seen[id] = true
 		if (need[id] or 0) > 0 or CB.BoP(id) then return end -- (0.40.0: a bind-on-pickup item cannot be auctioned)
-		local n = math.min(CB.InBags(id), L.Crafted(id, nil, not part[id]))
+		local crafted = L.Crafted(id, nil, not part[id])
+		local n = math.min(Po.InMainBags(id), crafted)
+		-- (0.53.2) the rest in the reagent bag: the auction house will not take it from there; say so once
+		if n <= 0 and math.min(CB.InBags(id), crafted) > 0 then
+			Po.toldReagentBag = Po.toldReagentBag or {}
+			if not Po.toldReagentBag[id] then
+				Po.toldReagentBag[id] = true
+				Print("%s is in your reagent bag; the auction house only posts from the other bags. Move it to post it.", CB.ItemLabel(id))
+			end
+		end
 		if n <= 0 then return end
 		candidates[#candidates + 1] = Line(id, n, false)
 	end)
@@ -154,7 +163,7 @@ function Po.Build()
 			if not seen[id] and not CB.BoP(id) then
 				local added = 0
 				for _, lot in ipairs(list) do if lot.ch == me and lot.s == "added" then added = added + (lot.q or 0) end end
-				local n = math.min(added, CB.InBags(id))
+				local n = math.min(added, Po.InMainBags(id))
 				if n > 0 then seen[id] = true; candidates[#candidates + 1] = Line(id, n, false) end
 			end
 		end
@@ -171,7 +180,7 @@ function Po.Build()
 				for _, lot in ipairs(list) do
 					if lot.ch == me and (lot.s == "ah" or lot.s == "made" or lot.s == "made?" or lot.s == "craft?" or lot.s == "craft") then ours = ours + (lot.q or 0) end
 				end
-				local n = math.min(ours, CB.InBags(id) - (still[id] or 0))
+				local n = math.min(ours, Po.InMainBags(id) - (still[id] or 0))
 				if n > 0 and part[id] and not CB.BoP(id) then seen[id] = true; candidates[#candidates + 1] = Line(id, n, true) end
 			end
 		end
@@ -262,6 +271,21 @@ end
 CB.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", OnBrowse)
 
 -- the location of a stack of the item in the bags
+-- (0.53.2, Jon: the wheel stalled on "Bolt of Runecloth is not in the bags") only bags 0 to 4: the auction house
+-- does not post from the reagent bag (bag 5) [game, wow_addon_notes quick start], though the item count counts it
+function Po.InMainBags(id)
+	local n = 0
+	if not (C_Container and C_Container.GetContainerNumSlots) then return CB.InBags(id) end
+	for bag = 0, 4 do
+		for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+			if C_Container.GetContainerItemID(bag, slot) == id then
+				local info = C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
+				n = n + ((type(info) == "table" and tonumber(info.stackCount)) or 1)
+			end
+		end
+	end
+	return n
+end
 local function Where(id)
 	for bag = 0, 4 do
 		for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
@@ -292,7 +316,15 @@ function Po.Press()
 	local why = G.Busy({ press = true })
 	if why then Print("not now: %s. Press again in a moment.", G.Why(why)) return false end
 	local loc = Where(l.id)
-	if not loc then Print("%s is not in the bags.", CB.ItemLabel(l.id)) return false end
+	if not loc then
+		-- (said once a minute: the wheel ticks fast)
+		Po.notFound = Po.notFound or {}
+		if not Po.notFound[l.id] or GetTime() - Po.notFound[l.id] > 60 then
+			Po.notFound[l.id] = GetTime()
+			Print("%s is not in the bags.", CB.ItemLabel(l.id))
+		end
+		return false, "notfound"
+	end
 	local dur = Po.Duration()
 	local liq = l.liq
 	local qty = l.commodity and l.n or 1

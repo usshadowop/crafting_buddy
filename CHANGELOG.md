@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.53.2
+
+- Fix: the scroll wheel at the auction house did nothing, and chat repeated "Bolt of Runecloth is not in the bags".
+  The bolts were in your **reagent bag**. The game counts that as your bags, but the auction house will not post from
+  it, so Selling kept offering a post it could never make, and the wheel never got past it to crafting and buying.
+- Now Selling only offers what is in your normal bags (0 to 4). Crafted goods sitting in the reagent bag get one chat
+  line saying to move them to a normal bag if you want them posted. A post that cannot be made also no longer holds
+  up the wheel: it goes on to crafting and buying. The "not in the bags" line is said once a minute at most.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.53.1
 
 - Fix: the red "the game silently blocked this addon's call of UNKNOWN()" line in the log and chat. It came the
@@ -14,7 +25,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   in the log ("opening Enchanting: ... harmless") instead of a red error. At any other time it is still reported.
 - That this is the cause is a guess from the timing; it has not been traced in game.
 - Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 41f9413, https://github.com/usshadowop/crafting_buddy/archive/41f941372a2e32ea5f6b2bcb50a58ac6461cecb3.zip
 
 ## 0.53.0
 

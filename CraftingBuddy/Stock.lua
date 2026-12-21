@@ -360,7 +360,11 @@ function St.Step()
 		local post = s.autoPost ~= false and Po and Po.On()
 		if buy and O.inflight then return O.Press() end
 		if post and Po.inflight and GetTime() - Po.inflight.at >= Po.TIMEOUT then Po.inflight = nil end -- (no answer: let it go)
-		if post and not Po.inflight and Po.Next() then return Po.Press() end
+		-- (0.53.2) a post that cannot be made (the item not found in the bags) no longer holds up crafting and buying
+		if post and not Po.inflight and Po.Next() then
+			local ok, why = Po.Press()
+			if ok or why ~= "notfound" then return ok end
+		end
 		-- (0.22.0, Jon) Auto cancel: an auction others have undercut, after the posts
 		local Cn = CB.Cancel
 		if Po and Po.On() and Cn and s.cancelAuto and Cn.Next() then return Cn.Press() end
