@@ -109,7 +109,7 @@ O.window = sw
 sw.pauseExempt = true -- (0.16.0) the one window that opens while the addon is paused: it holds the switch
 -- (0.33.1) the options scroll: the window is as tall as they are, but never taller than most of the screen
 local swScroll, swContent = UI.Scroll(sw, "CraftingBuddySettingsScroll", 390)
-swScroll:SetPoint("TOPLEFT", 0, -32)
+swScroll:SetPoint("TOPLEFT", 0, -34)
 swScroll:SetPoint("BOTTOMRIGHT", -28, 10)
 local swRefresh, swHeight = O.Build(swContent, 16, -4, "CraftingBuddySettingsOption")
 swContent:SetHeight(swHeight + 8)

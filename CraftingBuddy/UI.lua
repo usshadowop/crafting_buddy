@@ -113,9 +113,9 @@ function UI.Window(name, opts)
 	win:SetScript("OnShow", function(self)
 		-- (0.16.0) paused: no window but the settings opens, whoever asks (a button, a command, an event that slipped by)
 		if CB.paused and not self.pauseExempt then self:Hide() return end
-		self:Raise(); if self.onShow then self.onShow(self) end
+		self:Raise(); UI.TopButtons(self); if self.onShow then self.onShow(self) end
 	end)
-	win:SetScript("OnMouseDown", function(self) self:Raise() end)
+	win:SetScript("OnMouseDown", function(self) self:Raise(); UI.TopButtons(self) end)
 	win:SetScript("OnDragStart", function(self) self:Raise(); self:StartMoving() end)
 	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); UI.SaveWindow(self) end)
 	win.cbName = name
@@ -170,7 +170,19 @@ function UI.Window(name, opts)
 	UI.Tip(mini, function() return win.minimized and "Restore the window." or "Minimize: only the title bar stays. Drag the window by its title bar or anywhere on it." end)
 	mini:SetScript("OnClick", function() UI.Minimize(win, not win.minimized) end)
 	win.MinimizeButton = mini
+	UI.TopButtons(win)
 	return win
+end
+
+-- (0.52.1, Jon: "no close button on the options window") the X, cog and "-" stay above everything else the
+-- window holds: seen in game, the settings window's scroll list covered its X
+function UI.TopButtons(win)
+	local lvl = win.GetFrameLevel and win:GetFrameLevel()
+	if not lvl then return end
+	for _, k in ipairs({ "CloseButton", "cog", "MinimizeButton", "MinimizeAllButton" }) do
+		local b = rawget(win, k) or win[k]
+		if type(b) == "table" and b.SetFrameLevel then b:SetFrameLevel(lvl + 30) end
+	end
 end
 
 -- folds a window to its title bar (on) or back (off). Everything but the title bar (title, X, cog, "-") and the

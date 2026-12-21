@@ -72,3 +72,12 @@ do
 	v:Hide()
 	CB.Window.frame:Hide()
 end
+
+print("== the settings window's X stays above its scroll list (0.52.1)")
+do
+	local sw = CB.Options.window
+	sw:Show()
+	local x = sw.CloseButton
+	check(x and x:GetFrameLevel() >= sw:GetFrameLevel() + 30, "the X sits 30 levels over the window, above the option rows")
+	sw:Hide()
+end

@@ -403,6 +403,13 @@ Frame.__index = function(t, k)
 	if type(k) == "string" and k:match("^%u") then return function() end end
 	return nil
 end
+-- frame levels: a child starts one over its parent, as in the game; SetFrameLevel / GetFrameLevel keep the number
+function Frame:SetFrameLevel(n) self._level = n end
+function Frame:GetFrameLevel()
+	if self._level then return self._level end
+	local p = rawget(self, "_parent")
+	return p and (p:GetFrameLevel() + 1) or 1
+end
 -- An anchor as the game reports it (GetPoint): point, relativeTo, relativePoint, x, y, whichever way SetPoint was
 -- called: SetPoint(point), SetPoint(point, x, y), SetPoint(point, rel, x, y), SetPoint(point, rel, relPoint, x, y).
 -- An anchor with no frame named is to the parent.
