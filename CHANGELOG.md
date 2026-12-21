@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.59.0
+
+- Posting no longer undercuts bait listings. When the lowest listing is more than 20% under the item's usual
+  lowest (the middle of 3 days of hourly lowest), Selling posts a copper under the usual price instead, and the row
+  says "(bait ignored)"; hovering it shows the bait's price. Example: Heavy Woolen Gloves went up at 15s82c under a
+  bait; now they would go up at about 69s.
+- With a bait below, one of yours at or under the usual price counts as "yours lowest", so no more go up.
+- Liquidating an item still sells under whatever is lowest, bait or not.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.58.1
 
 - Fixed: at the auction house the wheel only collected mail and never posted. The mailbox next to the auctioneer
@@ -12,7 +23,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   auction house mail is left a press goes on to the other steps.
 - A press while the last mail is still coming now says so instead of doing nothing.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 79c0ad9, https://github.com/usshadowop/crafting_buddy/archive/79c0ad9a3b9ad91379debb4a15d2a57d7211c5e4.zip
 
 ## 0.58.0
 

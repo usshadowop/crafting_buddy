@@ -193,6 +193,13 @@ function Po.Build()
 			base = Fallback(id)
 			if Po.AskNoListing then Po.AskNoListing(id, l) end
 		end
+		-- (0.59.0, Jon) a lowest listing more than Prices.BAIT_PCT % under the item's usual lowest is taken for a
+		-- bait, as for the profit list: posted a copper under the usual price, not under the bait
+		local usual = l.low and CB.History.Usual and CB.History.Usual(id)
+		if usual and not l.liq and l.low < usual * (1 - (CB.Prices.BAIT_PCT or 20) / 100) then
+			l.bait = l.low
+			base = math.floor(usual) - 1
+		end
 		if l.liq then
 			local ref = l.low or Fallback(id)
 			local pct = tonumber(s.postLiqPct) or 0
@@ -208,7 +215,8 @@ function Po.Build()
 		if not l.liq and l.vendor then l.floor = Gross(l.vendor + 1) end
 		local net = l.price and Hs.Net(l.price)
 		if not l.fresh then l.status = "read"
-		elseif l.mine and l.low and l.mine <= l.low then
+		elseif l.mine and l.low and l.mine <= (l.bait and base + 1 or l.low) then
+			-- (0.59.0: with a bait below, yours at or under the usual price counts as lowest)
 			l.status = "lowest"
 			-- (0.45.3, Jon) tied with others at the same price: not "yours lowest" when Cancel counts them ahead
 			local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
@@ -547,6 +555,7 @@ local function Row(i)
 			(l.listing or 0) > 0 and (", posting " .. Money(l.listing) .. " (the deposits lost on listings that do not sell, from your sale rate)") or ""), 1, 1, 1, true) end
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
 		if l.floor then GameTooltip:AddLine(("The minimum: %s, so that after the cut it brings more than a vendor pays."):format(Money(l.floor)), 0.8, 0.8, 0.8, true) end
+		if l.bait then GameTooltip:AddLine(("The lowest listing, %s, looks like a bait (far under the usual price): posted under the usual price instead."):format(CB.Money(l.bait)), 1, 0.82, 0, true) end
 		if l.underPaid then GameTooltip:AddLine("Under what you paid for it: posted all the same (today's price decides; the loss shows in Profit).", 1, 0.55, 0.1, true) end
 		local rev, prof = Po.Potential(l)
 		if rev then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
@@ -619,7 +628,7 @@ function Po.Draw()
 			c[9]:SetText(Po.ProfitText(prof))
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
-			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover and not l.ahOnly)

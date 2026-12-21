@@ -446,3 +446,33 @@ do
 	check(l and l.status == "cancelled" and l.cancelMail == 2, "2 cancelled and still in the mail: a row that says so")
 	table.remove(CB.Sales.DB().returned)
 end
+
+print("== (0.59.0) a bait listing far under the usual price is not undercut")
+do
+	W.setBag(BOLT, 10)
+	CB.db.ledger.lots[BOLT] = nil
+	L.Add(BOLT, 10, 5000, "craft")
+	O.Set("sellOn", true)
+	Po.LiqDB()[BOLT] = nil
+	Po.own[BOLT] = nil
+	local usualWas, baitWas = CB.History.Usual, CB.Prices.BAIT_PCT
+	CB.History.Usual, CB.Prices.BAIT_PCT = function() return 7000 end, 20
+	CB.prices.faction.now[BOLT] = { low = 1500, qty = 1, t = time() }
+	local l = line(BOLT)
+	check(l and l.bait == 1500 and l.price == 6999 and l.status == "post", "15s against a usual 70s: posted at 69s99c, not under the bait")
+	Po.own[BOLT] = { unit = 6999, t = time() }
+	local st = line(BOLT).status
+	check(st == "lowest" or st == "tied", "one of yours up at 69s99c: yours counts as lowest, no more posted (" .. tostring(st) .. ")")
+	Po.own[BOLT] = nil
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 20, t = time() }
+	l = line(BOLT)
+	check(not l.bait and l.price == 5999, "60s (14% under): a real price, undercut as before")
+	Po.LiqDB()[BOLT] = true
+	CB.prices.faction.now[BOLT] = { low = 1500, qty = 1, t = time() }
+	check(not line(BOLT).bait, "liquidating: the bait is not looked at")
+	Po.LiqDB()[BOLT] = nil
+	CB.History.Usual, CB.Prices.BAIT_PCT = usualWas, baitWas
+	CB.prices.faction.now[BOLT] = { low = 6000, qty = 20, t = time() }
+	O.Set("sellOn", false)
+	CB.db.ledger.lots[BOLT] = nil
+end
