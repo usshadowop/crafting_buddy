@@ -199,6 +199,9 @@ function St.Restock()
 				-- (0.42.0, Jon) Pause buying: selling down; nothing new is queued (what is queued already goes on)
 				l.status, l.why = "sellingdown", "Pause buying is ticked: no new crafts"
 			elseif CB.Order.Paused() then
+				-- (0.66.0, Jon) a recipe ticked by hand while paused still means "make it": Auto mode's count,
+				-- less what is held, not Crafts of each; a restock under way is not raised
+				if t[2] and q and not q.restock and R.Left(m.recipeID) < want then q.crafts = (q.made or 0) + want end
 				l.status, l.crafts = "queued", R.Left(m.recipeID)
 			elseif t[2] and not q and now - (St.autoSince[id] or now) < St.NEW_WAIT then
 				l.status = "new"

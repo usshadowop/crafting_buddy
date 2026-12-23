@@ -4,13 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.66.0
+
+- Changed: with Auto mode on and Pause buying ticked, a recipe you tick by hand is now queued up to Auto keeps less
+  what you hold (bags, bank, mail, your auctions), as Auto mode would. Before, Pause buying stopped Auto mode from
+  counting, so the tick fell back to Crafts of each (1): that is why 1 Dreamweave Gloves was queued instead of 3.
+  Pause buying still queues nothing by itself and still buys nothing; a restock already under way is not raised.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.65.1
 
 - Fixed the Lua error "integer overflow attempting to store 9.22e+18" while reading prices. The game sometimes sends
   an impossibly large number as an item's lowest price; it is now ignored, and the last good price stays. The error
   also stopped the read partway, so other prices could stay old; that is fixed with it.
 - An impossible price already saved is removed at login. Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: e75137c, https://github.com/usshadowop/crafting_buddy/archive/e75137c5c879520dbb0a687ea49fd11287600bfd.zip
 
 ## 0.65.0
 

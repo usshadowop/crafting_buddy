@@ -340,6 +340,35 @@ do
 	R.ClearQueue()
 end
 
+print("== Pause buying with Auto mode: a recipe ticked by hand queues up to Auto keeps (0.66.0, Jon)")
+do
+	R.ClearQueue()
+	CB.Char().stock = {}
+	W.setBag(BOLT, 0)
+	O.Set("stockOn", true)
+	O.Set("autoOn", true)
+	O.Set("autoStock", 3)
+	O.Set("makeEach", 1)
+	O.Set("buyPaused", true)
+	St.Restock()
+	check(not R.Queued(3865), "Auto mode, paused: nothing queued by itself")
+	R.UserPick(3865)
+	check(R.Crafts(3865) == 1, "ticked by hand: Crafts of each (1) before the restock runs")
+	local have = St.Count(BOLT)
+	St.Restock()
+	local q = R.Queued(3865)
+	check(q and not q.restock and R.Left(3865) == 3 - have, ("after it: %d (Auto keeps 3, %d held), still the hand tick: %s"):format(3 - have, have, tostring(q and q.crafts)))
+	W.setBag(BOLT, 2)
+	q.crafts = nil
+	St.Restock()
+	check(R.Left(3865) == math.max(1, 3 - have - 2), "2 more held: " .. tostring(R.Left(3865)) .. " to make")
+	O.Set("buyPaused", false)
+	O.Set("autoOn", false)
+	W.setBag(BOLT, 0)
+	CB.Char().stock = {}
+	R.ClearQueue()
+end
+
 print("== Automation boxes: the next step does only what is ticked")
 do
 	O.Set("autoBuy", false); O.Set("autoCraft", false)

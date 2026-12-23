@@ -712,7 +712,7 @@ do
 	ui.autoKeeps = auto
 	-- (0.52.0, Jon: "can we put it as a tickbox in the main window?") the Auto mode switch, beside its count
 	local on = UI.Check(win, "CraftingBuddyAutoMode", "Auto mode", function(v) CB.Options.Set("autoOn", v and true or false); Changed() end,
-		"Auto mode: every recipe this window shows with its filters as they are now gets the Auto keeps count as a stock target, and its crafts go on the queue by themselves while it pays. Same as the setting in the cog's Stock section. Nothing new is queued while Pause buying (Shopping window) is ticked.")
+		"Auto mode: every recipe this window shows with its filters as they are now gets the Auto keeps count as a stock target, and its crafts go on the queue by themselves while it pays. Same as the setting in the cog's Stock section. Nothing new is queued while Pause buying (Shopping window) is ticked; a recipe you tick by hand then still queues up to Auto keeps.")
 	on:SetPoint("BOTTOMLEFT", 280, 12)
 	ui.autoMode = on
 end
