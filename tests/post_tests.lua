@@ -327,6 +327,19 @@ do
 	main:Hide(); post:Hide()
 end
 
+print("== Close all (0.69.0, S29): the gold X closes every window, the main one too")
+do
+	local main, post, vend = _G.CraftingBuddyFrame, CB.Post.frame, _G.CraftingBuddyVendors
+	local function open() main:Show(); post:Show(); vend:Show() end
+	open()
+	check(_G.CraftingBuddyFrameCloseAll ~= nil, "the button beside Minimize all")
+	W.click(_G.CraftingBuddyFrameCloseAll)
+	check(not main:IsShown() and not post:IsShown() and not vend:IsShown(), "all closed, the Vendor finder (secure buttons) too")
+	open()
+	W.slash("windows close")
+	check(not main:IsShown() and not post:IsShown() and not vend:IsShown(), "/cb windows close")
+end
+
 print("== profit each and for all held; a loss in brackets")
 do
 	check(CB.Post.ProfitText(-150):find("%(1s 50c%)") or CB.Post.ProfitText(-150):find("%(") , "a loss in brackets")

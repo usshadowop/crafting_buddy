@@ -164,7 +164,7 @@ do
 			St.Draw()
 		end)
 	end
-	local ex = UI.Button(win, "CraftingBuddyStatsExport", "Export", 90, function() St.ShowExport() end, "One line per sale in the time range, to copy (ctrl-A, ctrl-C) into a spreadsheet.")
+	local ex = UI.Button(win, "CraftingBuddyStatsExport", "Export", 90, function() St.ToggleExport() end, "One line per sale in the time range, to copy (ctrl-A, ctrl-C) into a spreadsheet.")
 	ex:SetPoint("BOTTOMRIGHT", -12, 10)
 	sui.note = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
 	sui.note:SetPoint("RIGHT", ex, "LEFT", -10, 0)
@@ -172,6 +172,8 @@ do
 end
 
 local exportWin
+-- (0.69.0, S30) the Export button: a second click closes the text window
+function St.ToggleExport() if exportWin and exportWin:IsShown() then exportWin:Hide() else St.ShowExport() end end
 function St.ShowExport()
 	if not exportWin then
 		exportWin = UI.Window("CraftingBuddyExport", { title = "Sales: ctrl-A, ctrl-C to copy", width = 600, height = 360 })

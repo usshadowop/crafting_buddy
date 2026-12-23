@@ -103,7 +103,7 @@ end
 do
 	lui.note = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 12, -78, "")
 	lui.note:SetPoint("RIGHT", win, "RIGHT", -110, 0); lui.note:SetJustifyH("LEFT")
-	local ex = UI.Button(win, "CraftingBuddyLogExport", "Export", 90, function() Log.ShowExport() end,
+	local ex = UI.Button(win, "CraftingBuddyLogExport", "Export", 90, function() Log.ToggleExport() end,
 		"The entries shown, one per line, to copy (ctrl-A, ctrl-C).")
 	ex:SetPoint("TOPRIGHT", -12, -74)
 	for _, h in ipairs({ { "When", 0, 120 }, { "What", 125, 60 }, { "", 190, 640 } }) do
@@ -173,6 +173,8 @@ function Log.Export()
 end
 
 local exportWin
+-- (0.69.0, S30) the Export button: a second click closes the text window
+function Log.ToggleExport() if exportWin and exportWin:IsShown() then exportWin:Hide() else Log.ShowExport() end end
 function Log.ShowExport()
 	if not exportWin then
 		exportWin = UI.Window("CraftingBuddyLogExportWin", { title = "Activity log: ctrl-A, ctrl-C to copy", width = 700, height = 380 })

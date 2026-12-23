@@ -133,7 +133,7 @@ function O.RegisterPage()
 	local title = page:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 16, -16)
 	title:SetText(CB.TITLE)
-	local open = UI.Button(page, "CraftingBuddyOptionsOpen", "Open Crafting Buddy", 160, function() if CB.Window then CB.Window.Show() end end)
+	local open = UI.Button(page, "CraftingBuddyOptionsOpen", "Open Crafting Buddy", 160, function() if CB.Window then CB.Window.Toggle() end end) -- (0.69.0, S30: a second click closes it)
 	open:SetPoint("TOPRIGHT", -16, -12)
 	-- (0.33.1) the same list scrolls on the page too
 	local ps, pc = UI.Scroll(page, "CraftingBuddyOptionsPageScroll", 560)

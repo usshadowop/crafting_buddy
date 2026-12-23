@@ -22,6 +22,7 @@ CB.Window = W
 local CW, ROWS, ROW_H, ROWS_Y = 1194, 18, 18, -136
 local win = UI.Window("CraftingBuddyFrame", { title = "Crafting Buddy", width = CW, height = -ROWS_Y + ROWS * ROW_H + 70, cog = true })
 UI.AddMinimizeAll(win) -- (0.33.0, S16)
+UI.AddCloseAll(win) -- (0.69.0, S29)
 win:EnableMouseWheel(true)
 W.frame = win
 local ui = { rows = {}, offset = 0, list = {}, filter = "" }
@@ -855,5 +856,6 @@ CB.Command("windows", function(rest)
 	rest = (rest or ""):lower()
 	if rest:find("^min") then UI.MinimizeAll(true)
 	elseif rest:find("^exp") or rest:find("^max") or rest:find("^res") then UI.MinimizeAll(false)
-	else CB.Print("/cb windows minimize | expand: every open window folds to its title bar, or comes back.") end
-end, "windows minimize|expand - fold every open window to its title bar, or bring them all back")
+	elseif rest:find("^clo") then CB.Print("%d window(s) closed.", UI.CloseAll()) -- (0.69.0, S29)
+	else CB.Print("/cb windows minimize | expand | close: every open window folds to its title bar, comes back, or closes.") end
+end, "windows minimize|expand|close - fold every open window to its title bar, bring them all back, or close them all")

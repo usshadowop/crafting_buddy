@@ -4,6 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.69.0
+
+**Close all windows, and buttons that close what they opened (your two asks of 2026-12-23; shared standards S29 and S30).**
+
+- **Close all**: a gold X on the main window's title bar, left of the gold Minimize all button. One click closes every
+  open Crafting Buddy window, the main one too, exactly as Escape does, so the addon then sleeps. Also `/cb windows
+  close`. The Vendor finder cannot close in combat: click again after the fight.
+- **Altered: a second click closes.** Export (activity log), Export (sales) and Open Crafting Buddy (on the Options >
+  AddOns page) now close the window they opened; before, the second click opened it again. Every other button that
+  opens a window already closed it.
+
+Not tested in game (the fake client only; a new test clicks every button twice). Saved settings unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.68.0
 
 Crafting Buddy's half of selling leftovers from Item Sniper (Item Sniper 1.183.0 has the other half). A new file, so
@@ -24,7 +39,7 @@ Watch for: with the Selling window on here and the same item taken in Item Snipe
 "Liquidate everything" is unchanged. Not tested in game; checked with the automated tests and against Jon's saved
 recipes and ledger. Saved settings unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: f6bc73a, https://github.com/usshadowop/crafting_buddy/archive/f6bc73a881ce567ccb9967c9e6ad9ac600c35141.zip
 
 ## 0.67.0
 

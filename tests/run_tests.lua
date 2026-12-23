@@ -97,5 +97,40 @@ end
 check((W.whisperSounds or 0) == 0, "no feature played the whisper sound")
 check(W.dupNames == nil, "every frame has a name of its own (" .. table.concat(W.dupNames or {}, ", ") .. ")")
 check(#W.violations == 0, "no restricted call outside a key press or click: " .. table.concat(W.violations, ", "))
+-- last, after every other check: it clicks every button there is, so it may leave the fake client in any state
+print("==== every button that opens a window closes it on a second click (0.69.0, S30)")
+do
+	local windows = CraftingBuddy.UI.windows
+	local function JOB() return false end
+	local MIN = 12
+	local buttons, bad, toggled, real = {}, {}, 0, print
+	for _, f in ipairs(W.frames) do
+		if (f._kind == "Button" or f._kind == "CheckButton") and f._scripts.OnClick then buttons[#buttons + 1] = f end
+	end
+	local function closeWindows() for _, f in ipairs(windows) do f:Hide() end end
+	print = function() end -- (what the clicks print is of no interest)
+	for _, b in ipairs(buttons) do
+		closeWindows()
+		local p = b._parent
+		while p and p ~= UIParent do p:Show(); p = p._parent end
+		local before, opened = {}, {}
+		for _, f in ipairs(windows) do before[f] = f:IsShown() end
+		local label = b:GetName() or (b.GetText and b:GetText()) or "?"
+		local function click() pcall(W.press, function() b._scripts.OnClick(b, "LeftButton", false) end) end
+		click()
+		for _, f in ipairs(windows) do if f:IsShown() and not before[f] then opened[#opened + 1] = f end end
+		if #opened > 0 and not JOB(label) then
+			click()
+			for _, f in ipairs(opened) do
+				if f:IsShown() then bad[#bad + 1] = label .. " -> " .. tostring(f:GetName()) else toggled = toggled + 1 end
+			end
+		end
+	end
+	print = real
+	closeWindows()
+	check(#bad == 0, "no button leaves its window open: " .. table.concat(bad, ", "))
+	check(toggled >= MIN, ("(%d buttons were seen to open and close a window)"):format(toggled))
+end
+
 print(failures == 0 and "ALL TESTS PASSED" or (failures .. " TEST(S) FAILED"))
 return failures

@@ -179,7 +179,7 @@ end
 function UI.TopButtons(win)
 	local lvl = win.GetFrameLevel and win:GetFrameLevel()
 	if not lvl then return end
-	for _, k in ipairs({ "CloseButton", "cog", "MinimizeButton", "MinimizeAllButton" }) do
+	for _, k in ipairs({ "CloseButton", "cog", "MinimizeButton", "MinimizeAllButton", "CloseAllButton" }) do
 		local b = rawget(win, k) or win[k]
 		if type(b) == "table" and b.SetFrameLevel then b:SetFrameLevel(lvl + 30) end
 	end
@@ -195,6 +195,7 @@ local function Keep(win)
 	local keep = { [win.title] = true, [win.CloseButton] = true, [win.MinimizeButton] = true, [win.fill] = true }
 	if win.cog then keep[win.cog] = true end
 	if win.MinimizeAllButton then keep[win.MinimizeAllButton] = true end
+	if win.CloseAllButton then keep[win.CloseAllButton] = true end
 	return keep
 end
 local function NOSHOW() end
@@ -287,6 +288,37 @@ function UI.AddMinimizeAll(win)
 	win.MinimizeAllButton = b
 	UI.minimizeAllButton = b
 	UI.RefreshMinimizeAll()
+	return b
+end
+
+-- (0.69.0, S29) Close all: every shown window of the addon closes, the main one too, as one press of Escape does
+-- (S21); by S20 the addon then sleeps. A window holding a secure button goes through its stand-in (hidden out of
+-- combat, left for after the fight otherwise), the way Escape reaches it. Returns how many were closed.
+function UI.CloseAll()
+	local n = 0
+	for _, w in ipairs(UI.windows or {}) do
+		if w:IsShown() then
+			n = n + 1
+			if w.escapeStandIn then w.escapeStandIn:Hide() else w:Hide() end
+		end
+	end
+	return n
+end
+-- the button, on a window's title bar 20 px left of Minimize all: the game's X art, tinted gold like Minimize all so it
+-- is told from the window's own X
+function UI.AddCloseAll(win)
+	local b = CreateFrame("Button", win:GetName() .. "CloseAll", win)
+	b:SetSize(16, 16)
+	b:SetPoint("RIGHT", win.MinimizeAllButton or win.MinimizeButton, "LEFT", -20, 0)
+	b:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+	b:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+	b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+	for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture() }) do
+		if t and t.SetVertexColor then t:SetVertexColor(1, 0.82, 0) end
+	end
+	UI.Tip(b, "Close all: every open Crafting Buddy window closes, this one too (what Escape does). Also /cb windows close.")
+	b:SetScript("OnClick", function() UI.CloseAll() end)
+	win.CloseAllButton = b
 	return b
 end
 
