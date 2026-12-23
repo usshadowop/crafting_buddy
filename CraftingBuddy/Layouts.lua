@@ -159,7 +159,7 @@ UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", PAD, -34, "Save the windows as
 local nameBox = UI.Edit(win, "CraftingBuddyLayoutName", 150, function(text)
 	if text == "" then return end
 	if L.Save(text) then CB.Print("window layout \"%s\" saved. A click on its name here, or /cb layout load %s, brings it back.", text, text) end
-end, function() return CB.db and CB.db.layout or "" end, "The name to save the layout under. Enter saves. The box offers the layout in use.")
+end, nil, "The name to save the layout under. Enter or Save saves what is typed. The box offers the layout in use when it opens.")
 nameBox:SetPoint("TOPLEFT", PAD + 6, -52)
 local saveBtn = UI.Button(win, "CraftingBuddyLayoutSave", "Save", 70, function()
 	local text = CB.Trim(nameBox:GetText())
@@ -233,7 +233,10 @@ function L.Refresh()
 	for i = #names + 1, #rows do rows[i]:Hide() end
 	none:SetShown(#names == 0)
 	hint:SetShown(#names > 0)
-	if not nameBox:HasFocus() then nameBox:SetText(CB.db and CB.db.layout or "") end
+	-- (0.66.1) the box offers the layout in use, but never over a new name the player typed: clicking Save takes the
+	-- focus from the box before OnClick runs, and refilling it then made Save keep the old name (seen in game)
+	local typed = Clean(nameBox:GetText())
+	if not nameBox:HasFocus() and (typed == "" or (Store() or {})[typed]) then nameBox:SetText(CB.db and CB.db.layout or "") end
 	if not win.minimized then win:SetHeight(-ROWS_Y + math.max(#names, 1) * ROW_H + 16) end
 end
 UI.OnShow(win, function() L.Refresh() end)

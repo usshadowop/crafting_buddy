@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.66.1
+
+- Fixed: in the Window layouts window, Save now saves under the name typed in the box even when Enter was not
+  pressed. Before, clicking Save took the focus from the box, the box fell back to the layout in use, and Save
+  overwrote that layout (Standard) instead of making the new one (None). The box still offers the layout in use when
+  the window opens, and after a layout is loaded; a new name typed there stays until it is saved or the window closes.
+  Saved settings unchanged. Not tested in game.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.66.0
 
 - Changed: with Auto mode on and Pause buying ticked, a recipe you tick by hand is now queued up to Auto keeps less
@@ -11,7 +21,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   counting, so the tick fell back to Crafts of each (1): that is why 1 Dreamweave Gloves was queued instead of 3.
   Pause buying still queues nothing by itself and still buys nothing; a restock already under way is not raised.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 1f3d80f, https://github.com/usshadowop/crafting_buddy/archive/1f3d80f963fc0f191bf3e8cc49f6e8290f03a9bf.zip
 
 ## 0.65.1
 

@@ -89,6 +89,16 @@ do
 	check(CB.db.layouts.Night ~= nil and _G.CraftingBuddyLayoutRow1.layout == "Night" and _G.CraftingBuddyLayoutRow2.layout == "Shop", "Save with a name in the box: a new row, in order")
 	W.press(function() _G.CraftingBuddyLayoutRow1.del:GetScript("OnClick")(_G.CraftingBuddyLayoutRow1.del) end)
 	check(CB.db.layouts.Night == nil and _G.CraftingBuddyLayoutRow1.layout == "Shop", "the x deletes it")
+	-- (0.66.1) a click on Save takes the focus from the box first; the typed name must survive that and a refresh
+	local box = _G.CraftingBuddyLayoutName
+	box:SetText("None")
+	local lost = box:GetScript("OnEditFocusLost"); if lost then lost(box) end
+	L.Refresh()
+	check(box:GetText() == "None", "a new name typed in the box survives losing focus and a refresh")
+	W.press(function() _G.CraftingBuddyLayoutSave:GetScript("OnClick")(_G.CraftingBuddyLayoutSave) end)
+	check(CB.db.layouts.None ~= nil and CB.db.layouts.Shop ~= nil and CB.db.layout == "None", "Save without Enter saves the typed name, not the one in use")
+	W.press(function() _G.CraftingBuddyLayoutRow1.del:GetScript("OnClick")(_G.CraftingBuddyLayoutRow1.del) end)
+	check(CB.db.layouts.None == nil, "and it can be deleted again")
 	W.press(function() r.del:GetScript("OnClick")(r.del) end)
 	check(CB.db.layouts.Shop == nil and CB.db.defaultLayouts.ah == nil and not r:IsShown(), "deleting the default layout clears it as a default too")
 	lw:Hide()
