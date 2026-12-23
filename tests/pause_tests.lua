@@ -45,10 +45,16 @@ do
 	CB.Options.window:Hide()
 	W.press(function() b:GetScript("OnClick")(b, "LeftButton") end)
 	check(CB.Options.window:IsShown() and not _G.CraftingBuddyFrame:IsShown(), "the minimap button's left click opens the settings while paused")
+	-- (0.64.0) the red X over the minimap icon while paused, also when the addon loads paused
+	check(#b.cross == 2 and b.cross[1]:IsShown() and b.cross[2]:IsShown(), "the minimap icon wears a red X while paused")
+	b.cross[1]:Hide(); b.cross[2]:Hide()
+	CB.Fire("CB_LOGIN")
+	check(b.cross[1]:IsShown() and b.cross[2]:IsShown(), "logging in paused shows the red X")
 
 	-- resume from the settings box
 	CB.Options.Set("paused", false)
 	check(CB.paused == false and CB.S().paused == false, "unticking Pause resumes")
+	check(not b.cross[1]:IsShown() and not b.cross[2]:IsShown(), "the red X leaves the minimap icon")
 	check(_G.CraftingBuddyFrame:IsShown(), "the windows that were open come back")
 	W.fire("MERCHANT_SHOW")
 	check(merchant == 1, "events reach their listeners again")

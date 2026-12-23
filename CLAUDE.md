@@ -21,7 +21,7 @@
    one line each and ask which to adopt here; change nothing for them until the owner says so. Then move the
    marker (a documentation-only commit).
 
-   **Notes read up to: S22 (2026-12-18).** S13 (Pause), S14 (layouts, with a default per place), S16 (Minimize all), S17 (scrolling settings), S18 (layouts keep minimized or expanded), S20 (asleep with every window closed; mail and sales still recorded, Jon) and S21 (Escape, with a stand-in for the Vendor finder) are built here (0.49.0). S19 and S22 (ways of working) were put to the owner on 2026-12-18; he adopted S20 and S21 and has not answered on S19 and S22 yet.
+   **Notes read up to: S25 (2026-12-18).** S23 (red X on the minimap button while paused, 0.64.0), S24 (commit locally, copy to the Drive folder after each commit, push at the end of the session or when the owner asks) and S25 (the log window, 0.27.0) are adopted. S13 (Pause), S14 (layouts, with a default per place), S16 (Minimize all), S17 (scrolling settings), S18 (layouts keep minimized or expanded), S20 (asleep with every window closed; mail and sales still recorded, Jon) and S21 (Escape, with a stand-in for the Vendor finder) are built here (0.49.0). S19 and S22 (ways of working) were put to the owner on 2026-12-18; he adopted S20 and S21 and has not answered on S19 and S22 yet.
 
 `docs/CODE-OVERVIEW.md` maps the code (files, saved data, main flows). `docs/HANDOFF.md` is where the last chat
 left off. A chat that ends a stretch of work brings it up to date.

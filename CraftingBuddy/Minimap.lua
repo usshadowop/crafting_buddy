@@ -6,6 +6,7 @@
 	  minimap to move it; where it sits is kept.
 	* Shown to start with. The option "Show the minimap button" (settings window and Options > AddOns), or
 	  /cb minimap [on|off], hides or shows it.
+	* Paused (0.64.0, S23 in wow_addon_notes): a red X lies over the icon until Pause is unticked.
 	* The icon is the .toc's IconTexture (the one the AddOns list shows).
 
 	Saved: settings.minimap (shown or not), settings.minimapAngle (degrees around the minimap, 0 = east, 90 = north).
@@ -48,6 +49,17 @@ do
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetSize(50, 50)
 	border:SetPoint("TOPLEFT", btn, "TOPLEFT")
+	-- (0.64.0) the red X of a paused addon: two bars over the icon, under the ring; shown by MM.Refresh
+	btn.cross = {}
+	for i, deg in ipairs({ 45, -45 }) do
+		local bar = btn:CreateTexture(nil, "OVERLAY", nil, -1)
+		bar:SetColorTexture(1, 0.1, 0.1, 0.95)
+		bar:SetSize(24, 4)
+		bar:SetPoint("CENTER", btn, "CENTER")
+		bar:SetRotation(math.rad(deg))
+		bar:Hide()
+		btn.cross[i] = bar
+	end
 end
 btn:Hide()
 MM.button = btn
@@ -68,9 +80,11 @@ function MM.Refresh()
 	if not CB.db then return end
 	MM.Place()
 	btn:SetShown(CB.S().minimap and true or false)
+	for _, bar in ipairs(btn.cross) do bar:SetShown(CB.paused and true or false) end
 end
 CB.On("CB_LOGIN", function() MM.Refresh() end)
 CB.On("CB_OPTIONS", function() MM.Refresh() end)
+CB.On("CB_PAUSED", function() MM.Refresh() end)
 
 btn:SetScript("OnClick", function(_, button)
 	-- (0.16.0) paused: either click opens the settings, where the Pause box is

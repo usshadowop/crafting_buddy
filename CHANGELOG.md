@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.64.0
+
+- The minimap button wears a red X over its icon while Crafting Buddy is paused, and loses it when you untick Pause.
+  It is still there after a /reload if the addon is still paused. Clicks and the tooltip work as before.
+- Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.63.0
 
 - Clicking a line in the Crafting window now always opens that recipe's profession window, on that recipe where the
@@ -11,7 +18,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   reagents missing), chat says why, with how many of the missing reagent are in your bank.
 - Not tried in game yet (opening on the recipe itself uses the game's OpenRecipe call, not yet seen working on
   Forever; without it the profession window opens). Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 5227184, https://github.com/usshadowop/crafting_buddy/archive/522718421ce8a67d07acb876495600796c76240a.zip
 
 ## 0.62.1
 
