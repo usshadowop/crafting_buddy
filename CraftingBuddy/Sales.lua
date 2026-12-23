@@ -89,6 +89,7 @@ end
 function S.Record(name, n, gross, cut, t)
 	local id = S.IdOf(name)
 	if not (id and S.Known(id)) then return nil end
+	if S.TakeBooked and S.TakeBooked(id, n) then return nil end -- (0.67.0) its sale was booked from the Auctions tab
 	local cost, known, unknown = L.Take(id, n)
 	local sale = { t = t or time(), id = id, n = n, gross = gross, cut = cut or 0, ch = CB.CharKey(), house = CB.House and CB.House.PriceHouse() or nil }
 	sale.cost = cost
@@ -158,7 +159,7 @@ function S.Waiting(since)
 	local by, tot = {}, { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }
 	for k, e in pairs(DB().soldWaiting) do
 		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
-		elseif e.t >= (since or 0) then
+		elseif not e.booked and e.t >= (since or 0) then
 			local r = by[e.id]
 			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }; by[e.id] = r end
 			r.n = r.n + e.n
@@ -184,7 +185,7 @@ end
 function S.TakeWaiting(id, n)
 	local w, best, bk = DB().soldWaiting, nil, nil
 	for k, e in pairs(w) do
-		if e.id == id and (not best or (e.n == n) and best.n ~= n or (e.n == n) == (best.n == n) and e.t < best.t) then best, bk = e, k end
+		if e.id == id and not e.booked and (not best or (e.n == n) and best.n ~= n or (e.n == n) == (best.n == n) and e.t < best.t) then best, bk = e, k end
 	end
 	if bk then w[bk] = nil end
 end
@@ -192,7 +193,7 @@ function S.WaitingUnits(id, since)
 	local n = 0
 	for k, e in pairs(DB().soldWaiting) do
 		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
-		elseif e.id == id and e.t >= (since or 0) then n = n + e.n end
+		elseif e.id == id and not e.booked and e.t >= (since or 0) then n = n + e.n end
 	end
 	return n
 end
@@ -602,42 +603,162 @@ function S.FixGross()
 end
 CB.On("CB_LOADED", function() if CB.db then S.FixGross() end end)
 
--- Crafted goods in this character's ledger beyond what it holds (bags, bank, mail, up for sale, sold and waiting
--- in the mail) are taken off it, oldest first. Run after each read of your auctions (the On AH count is right then),
--- and only once the bank has been read at least once.
-function S.Reconcile()
-	if CB.paused or not CB.db then return 0 end
-	local ch = CB.Char()
-	if not (ch.bank and ch.bank.at) then return 0 end
-	local me = CB.CharKey()
-	local P, St = CB.Prices, CB.Stock
-	local total = 0
-	for id, list in pairs(L.DB().lots or {}) do
-		if R.IsCraftedGood(id) then
-			local units = 0
-			for _, lot in ipairs(list) do
-				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then units = units + (lot.q or 0) end
+-- (0.67.0) Setting the ledger right against what you hold. Three repairs, all from Crafting Buddy's own records,
+-- none from a name or a price written in the code:
+--   * S.SettleWaiting: a sale seen on the Auctions tab whose gold mail was never seen taken (another addon took it,
+--     or Crafting Buddy was paused) is booked as a sale after S.MAIL_WAIT, at the price the tab showed. Until
+--     0.67.0 such entries stayed "in the mail" for 31 days and counted as held, so the sold units' lots were never
+--     taken off (Jon's Red Mageweave Bags: 16 lots, none held). The entry stays, marked booked, so the mail, if it
+--     does come, is not counted a second time.
+--   * S.Restore: crafted goods in your bags or bank with no lot get their lot back from the craft record (sales.made,
+--     newest crafts first: the units in hand are the newest, first in first out). Only units the record shows this
+--     character crafted; anything farmed or bought gets no lot.
+--   * the correction below: crafted goods the ledger holds beyond bags + bank + mail + auctions + sold-and-waiting
+--     are taken off, oldest first. Since 0.67.0 only when two reads of your auctions at least S.CONFIRM apart both
+--     show the shortfall, with no post, cancel, craft, sale or return of the item between them: the list the game
+--     hands over right after the house opens or right after a post can be short (Jon, 2026-12-21 and 2026-12-23:
+--     5 Heavy Woolen Cloaks and 3 Dreamweave Vests up for sale, then 2 Black Mageweave Shoulders just posted, were
+--     "taken off" from one such read).
+S.MAIL_WAIT = 48 * 3600
+S.CONFIRM = 60
+
+local function CraftedUnits(list, me)
+	local units = 0
+	for _, lot in ipairs(list) do
+		if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then units = units + (lot.q or 0) end
+	end
+	return units
+end
+
+-- a sale booked here, not from a mail
+local function Book(id, n, gross, cut, t, house)
+	local cost, known, unknown = L.Take(id, n)
+	local sale = { t = t or time(), id = id, n = n, gross = gross, cut = cut or 0, ch = CB.CharKey(), house = house, booked = true }
+	sale.cost = cost
+	if unknown > 0 then sale.unknown = unknown end
+	table.insert(DB().sold, sale)
+	return sale
+end
+
+function S.SettleWaiting()
+	if not CB.db then return 0 end
+	local n, now = 0, time()
+	for k, e in pairs(DB().soldWaiting) do
+		if not e.booked and now - (e.t or now) > S.MAIL_WAIT and S.Known(e.id) then
+			if e.price then
+				local net = CB.House.Net(e.price, e.house)
+				Book(e.id, e.n or 1, e.price, e.price - net, e.t, e.house)
+				if CB.Log then CB.Log("sale", "%d %s sold on %s: the mail was never seen taken; booked as a sale for %s after the cut", e.n or 1, CB.ItemLabel(e.id), date("%d %b", e.t), Money(net)) end
+			else
+				if CB.Log then CB.Log("info", "%d %s sold on %s: the mail was never seen taken and the tab gave no price; counted as gone", e.n or 1, CB.ItemLabel(e.id), date("%d %b", e.t)) end
 			end
-			if units > 0 then
-				local held = (P and P.Have(id) or CB.InBags(id)) + (St and St.OnAH and St.OnAH(id) or 0) + S.WaitingUnits(id)
-				local extra = units - held
-				if extra > 0 then
-					local left = extra
-					for _, lot in ipairs(list) do
-						if left <= 0 then break end
-						if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then
-							local take = math.min(left, lot.q or 0)
-							lot.q = (lot.q or 0) - take
-							left = left - take
-						end
+			e.booked = true
+			n = n + (e.n or 1)
+		end
+	end
+	if n > 0 then CB.Fire("CB_SALES", nil, "sales booked") end
+	return n
+end
+-- a sale mail whose sale was already booked: taken off the waiting list and not counted again
+function S.TakeBooked(id, n)
+	local w = DB().soldWaiting
+	for k, e in pairs(w) do if e.booked and e.id == id and e.n == n then w[k] = nil return true end end
+	return false
+end
+
+function S.Restore()
+	if not CB.db then return 0 end
+	local me, total = CB.CharKey(), 0
+	local made = DB().made
+	local seen = {}
+	for i = #made, 1, -1 do
+		local m = made[i]
+		local id = m.id
+		if id and m.ch == me and not seen[id] and R.IsCraftedGood(id) then
+			seen[id] = true
+			local have = CB.InBags(id) + (CB.Bank and CB.Bank.Count(id) or 0)
+			local missing = have - L.Units(id)
+			-- (never more than the record says this character crafted, less the crafted lots still in hand)
+			local crafted = 0
+			for _, r in ipairs(made) do if r.id == id and r.ch == me then crafted = crafted + (r.n or 0) end end
+			missing = math.min(missing, crafted - CraftedUnits(L.DB().lots[id] or {}, me))
+			if missing > 0 then
+				local lots = L.DB().lots
+				lots[id] = lots[id] or {}
+				local back, cost = 0, 0
+				for j = i, 1, -1 do
+					local r = made[j]
+					if back >= missing then break end
+					if r.id == id and r.ch == me and (r.n or 0) > 0 then
+						local take = math.min(missing - back, r.n)
+						local unit = r.cost and r.cost / r.n or nil
+						local src = (CB.Recipes.Queued and r.recipe and CB.Recipes.Queued(r.recipe)) and "craft" or "made"
+						table.insert(lots[id], { q = take, c = unit, s = src, t = r.t or time(), ch = me })
+						back = back + take
+						cost = cost + (unit or 0) * take
 					end
-					for i = #list, 1, -1 do if (list[i].q or 0) <= 0 then table.remove(list, i) end end
-					total = total + extra
-					if CB.Log then CB.Log("info", "the ledger had %d %s more than you hold (bags, bank, mail, auctions): sold or moved without Crafting Buddy seeing it; taken off", extra, CB.ItemLabel(id)) end
+				end
+				if back > 0 then
+					total = total + back
+					if CB.Log then CB.Log("info", "the ledger had no lot for %d %s you hold: put back from the craft record at %s each", back, CB.ItemLabel(id), Money(cost / back)) end
+					CB.Fire("CB_LEDGER", id)
 				end
 			end
 		end
 	end
+	return total
+end
+
+-- the shortfalls seen at the last read, per item: { n, t }; cleared by any move of the item
+S.short = {}
+CB.On("CB_LEDGER", function(id) if id then S.short[id] = nil end end)
+CB.On("CB_SALES", function(id) if id then S.short[id] = nil end end)
+
+-- Run after each read of your auctions (the On AH count is right then), and only once the bank has been read at
+-- least once. Returns the units taken off.
+function S.Reconcile()
+	if CB.paused or not CB.db then return 0 end
+	local ch = CB.Char()
+	if not (ch.bank and ch.bank.at) then return 0 end
+	S.SettleWaiting()
+	S.Restore()
+	local me = CB.CharKey()
+	local P, St = CB.Prices, CB.Stock
+	local total, now = 0, time()
+	local shortNow = {}
+	for id, list in pairs(L.DB().lots or {}) do
+		if R.IsCraftedGood(id) then
+			local units = CraftedUnits(list, me)
+			if units > 0 then
+				local held = (P and P.Have(id) or CB.InBags(id)) + (St and St.OnAH and St.OnAH(id) or 0) + S.WaitingUnits(id)
+				local extra = units - held
+				if extra > 0 then
+					local was = S.short[id]
+					if was and now - was.t >= S.CONFIRM then
+						local left = math.min(extra, was.n)
+						local taken = left
+						for _, lot in ipairs(list) do
+							if left <= 0 then break end
+							if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then
+								local take = math.min(left, lot.q or 0)
+								lot.q = (lot.q or 0) - take
+								left = left - take
+							end
+						end
+						for i = #list, 1, -1 do if (list[i].q or 0) <= 0 then table.remove(list, i) end end
+						total = total + taken
+						if CB.Log then CB.Log("info", "the ledger had %d %s more than you hold (bags, bank, mail, auctions), on two reads: sold or moved without Crafting Buddy seeing it; taken off", taken, CB.ItemLabel(id)) end
+						if extra > taken then shortNow[id] = { n = extra - taken, t = now } end
+					else
+						shortNow[id] = { n = was and math.min(was.n, extra) or extra, t = was and was.t or now }
+					end
+				end
+			end
+		end
+	end
+	S.short = shortNow
 	if total > 0 then CB.Fire("CB_SALES", nil, "the ledger corrected") end
 	return total
 end
+-- at login too: the repairs that need no read of your auctions (a /reload brings dropped lots back at once)
+CB.On("CB_LOADED", function() CB.After(3, function() if CB.db and not CB.paused then S.SettleWaiting(); S.Restore() end end) end)

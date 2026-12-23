@@ -230,7 +230,7 @@ do
 	W.fire("MAIL_CLOSED")
 end
 
-print("== (0.54.0) the ledger's crafted goods are set right against what you hold")
+print("== (0.54.0, 0.67.0) the ledger's crafted goods are set right against what you hold: on two reads a minute apart")
 do
 	CB.db.ledger.lots[GLOVES] = nil
 	L.Add(GLOVES, 16, 10200, "craft")
@@ -238,9 +238,94 @@ do
 	CB.Char().bank = { items = {}, at = time() }
 	CB.Char().onAH = {}; CB.Char().onAHAt = time() + 1
 	S.DB().soldWaiting = {}
-	S.Reconcile()
-	check(L.Crafted(GLOVES) == 2, "16 in the ledger, 2 held: 14 taken off, 2 left (" .. L.Crafted(GLOVES) .. ")")
+	S.short = {}
+	check(S.Reconcile() == 0 and L.Crafted(GLOVES) == 16, "16 in the ledger, 2 held: one read takes nothing off (the game's list can be short right after the house opens or a post)")
+	W.run(30)
+	check(S.Reconcile() == 0 and L.Crafted(GLOVES) == 16, "30 s later: still nothing")
+	W.run(31)
+	local took = S.Reconcile()
+	check(took >= 14 and L.Crafted(GLOVES) == 2, "a read a minute after the first, same shortfall: 14 taken off (with earlier tests' leftovers), 2 left (" .. L.Crafted(GLOVES) .. ")")
 	check(S.Reconcile() == 0, "again: nothing more")
+	-- a move of the item between the two reads starts the count again
+	L.Add(GLOVES, 3, 10200, "craft")
+	S.Reconcile()
+	W.run(61)
+	L.Add(GLOVES, 1, 10200, "craft") -- (a craft: CB_LEDGER)
+	check(S.Reconcile() == 0 and L.Crafted(GLOVES) == 6, "a craft between the reads: nothing taken off yet")
+	W.run(61)
+	check(S.Reconcile() == 4 and L.Crafted(GLOVES) == 2, "then the next read a minute on takes the 4")
+	-- a smaller shortfall on the second read: only that much goes
+	L.Add(GLOVES, 4, 10200, "craft")
+	S.Reconcile()
+	W.run(61)
+	W.setBag(GLOVES, 4)
+	check(S.Reconcile() == 2 and L.Crafted(GLOVES) == 4, "6 in the ledger, 2 then 4 held: the 2 both reads agree on go")
+	W.setBag(GLOVES, 2)
+	S.short = {}
+end
+
+print("== (0.67.0) crafted goods you hold with no lot get it back from the craft record")
+do
+	local VEST = 10021
+	W.items[VEST] = W.items[VEST] or { name = "Dreamweave Vest" }
+	CB.db.ledger.lots[VEST] = nil
+	S.DB().names["Dreamweave Vest"] = VEST
+	local made = S.DB().made
+	local t0 = time() - 3600
+	table.insert(made, { t = t0, id = VEST, n = 1, cost = 16000, recipe = 1, ch = CB.CharKey() })
+	table.insert(made, { t = t0 + 60, id = VEST, n = 1, cost = 17000, recipe = 1, ch = CB.CharKey() })
+	table.insert(made, { t = t0 + 120, id = VEST, n = 1, cost = 18000, recipe = 1, ch = CB.CharKey() })
+	table.insert(made, { t = t0 + 180, id = VEST, n = 1, cost = 19000, recipe = 1, ch = "Someone" })
+	W.setBag(VEST, 2)
+	CB.Recipes.outputs = CB.Recipes.outputs or {}; CB.Recipes.outputs[VEST] = true
+	check(S.Restore() == 2, "2 vests in the bags, no lot: 2 put back")
+	local lots = CB.db.ledger.lots[VEST]
+	check(lots and #lots == 2 and lots[1].c == 18000 and lots[2].c == 17000 and lots[1].ch == CB.CharKey(), "the newest crafts of this character give the cost (18g, then 17g), not another character's")
+	check(L.Crafted(VEST, nil, true) == 2 and S.Restore() == 0, "they count as crafted goods; again: nothing more")
+	W.setBag(VEST, 3)
+	check(S.Restore() == 1 and #CB.db.ledger.lots[VEST] == 3 and CB.db.ledger.lots[VEST][3].c == 18000, "a third one held: one more lot, at the newest craft's cost")
+	W.setBag(VEST, 5)
+	check(S.Restore() == 0 and #CB.db.ledger.lots[VEST] == 3, "more held than this character ever crafted: nothing invented for them")
+	local FARMED = 4338
+	W.setBag(FARMED, 20)
+	CB.db.ledger.lots[FARMED] = nil
+	check(S.Restore() == 0 and CB.db.ledger.lots[FARMED] == nil, "an item with no craft record gets no lot")
+	W.setBag(VEST, 0); W.setBag(FARMED, 0)
+	CB.db.ledger.lots[VEST] = nil
+	for i = #made, 1, -1 do if made[i].id == VEST then table.remove(made, i) end end
+end
+
+print("== (0.67.0) a sale seen on the Auctions tab whose mail never came is booked after two days")
+do
+	CB.db.ledger.lots[GLOVES] = nil
+	L.Add(GLOVES, 3, 10200, "craft")
+	W.setBag(GLOVES, 0)
+	S.DB().soldWaiting = {}
+	S.short = {}
+	local soldBefore = #S.DB().sold
+	S.DB().soldWaiting[777] = { id = GLOVES, n = 1, t = time() - 3 * 86400, price = 30000, house = "faction" }
+	S.DB().soldWaiting[778] = { id = GLOVES, n = 1, t = time() - 3600, price = 30000, house = "faction" }
+	check(S.WaitingUnits(GLOVES) == 2, "2 sold and waiting")
+	check(S.SettleWaiting() == 1 and #S.DB().sold == soldBefore + 1, "the 3-day-old one is booked as a sale; the hour-old one waits for its mail")
+	local sale = S.DB().sold[#S.DB().sold]
+	check(sale.gross == 30000 and sale.cut == 1500 and sale.cost == 10200 and sale.booked, "at the tab's price, the house cut, the ledger's cost")
+	check(S.WaitingUnits(GLOVES) == 1 and L.Crafted(GLOVES) == 2, "it no longer waits or counts as held; its lot is gone")
+	check(S.SettleWaiting() == 0, "again: nothing more")
+	-- its mail does come after all: not counted twice
+	W.fire("MAIL_SHOW")
+	W.inbox = { { sender = "Auction House", subject = "Auction successful: Black Mageweave Gloves", money = 28500,
+		invoice = { kind = "seller", itemName = "Black Mageweave Gloves", buyer = "Someone", bid = 30000, deposit = 300, consignment = 1500, count = 1 } } }
+	TakeInboxMoney(1)
+	W.run(1)
+	check(#S.DB().sold == soldBefore + 1 and L.Crafted(GLOVES) == 2, "its mail taken later: no second sale, no second lot taken")
+	check(S.DB().soldWaiting[777] == nil and S.DB().soldWaiting[778] ~= nil, "the booked entry is gone, the fresh one still waits")
+	W.fire("MAIL_CLOSED")
+	-- the correction then sees the gone units: 2 lots, 1 waiting, 0 held
+	CB.Char().onAH = {}; CB.Char().onAHAt = time() + 1
+	S.Reconcile(); W.run(61)
+	check(S.Reconcile() == 1 and L.Crafted(GLOVES) == 1, "the correction: 2 lots, 1 sold and waiting, none held: 1 taken off on the second read")
+	S.DB().soldWaiting = {}
+	S.short = {}
 end
 
 print("== (0.56.0) at the mailbox the step key and the wheel take the next auction house mail")

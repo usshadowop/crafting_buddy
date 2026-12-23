@@ -4,6 +4,34 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.67.0
+
+The ledger correction (0.54.0) failed both ways, from Jon's saved file of 2026-12-23. Three repairs, all from
+Crafting Buddy's own records; no item or price is written in the code.
+
+- **Changed: crafted goods are taken off the ledger only when two reads of your auctions, at least a minute apart,
+  both show them missing** (bags + bank + mail + auctions + sold-and-waiting), with no post, cancel, craft, sale or
+  return of the item in between. The list the game hands over right after the auction house opens, or a second
+  after a post, can be short: on 2026-12-21 one such read "took off" 5 Heavy Woolen Cloaks and 3 Dreamweave Vests
+  that were up for sale, and on 2026-12-23 the Black Mageweave Shoulders and Blue Linen Robes just posted. Those
+  removals are the Selling rows that went missing. The log line now says "on two reads".
+- **New: lots put back from the craft record.** A crafted good in your bags or bank with no lot in the ledger gets
+  its lot back from the craft record (the Sales window's Made count), newest crafts first, at what they cost; only
+  units this character crafted, so farmed or bought items get nothing. Runs at login and at each correction. On
+  Jon's file this restores Black Mageweave Shoulders (2 at 96s30c), Heavy Woolen Cloak (3), Blue Linen Robe (2),
+  Dreamweave Vest (2 more) and Dark Silk Shirt (1) on the first /reload. The log says what came back.
+- **New: a sale seen on the Auctions tab whose mail never came is booked after two days**, at the price the tab
+  showed, with the house cut and the ledger's cost, and its lot comes off. Such entries used to sit "in the mail"
+  for 31 days and counted as held, so goods long sold kept their lots: 16 Red Mageweave Bags, 8 Linen Reagent Bags.
+  Jon's file has 51 such entries (54 units) that will be booked at once; the Sales window's Sold figures rise by
+  that much. If the mail does come later, it is not counted a second time.
+
+Watch for: a "taken off" line now comes only on the second read a minute on, so a short auction house visit may
+leave a gone item in the ledger until the next visit. Not tested in game. Saved settings unchanged; the saved
+data gains `booked` marks on sales and waiting entries, readable by older builds.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.66.1
 
 - Fixed: in the Window layouts window, Save now saves under the name typed in the box even when Enter was not
@@ -12,7 +40,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
   the window opens, and after a layout is loaded; a new name typed there stays until it is saved or the window closes.
   Saved settings unchanged. Not tested in game.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 387c832, https://github.com/usshadowop/crafting_buddy/archive/387c83227c5d1af31b9aa075d927fd5e0a16adcc.zip
 
 ## 0.66.0
 
