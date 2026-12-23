@@ -53,7 +53,7 @@ function Fl.Judge(id, rows, commodity, listed)
 	local list, total, all = {}, 0, 0
 	for _, r in ipairs(rows) do
 		local p = r.unitPrice or r.buyoutAmount
-		if p and not CB.Secret(p) and p > 0 then
+		if p and not CB.Secret(p) and p > 0 and p < 1e11 then
 			local q = r.quantity or 1
 			local theirs = math.max(0, q - (commodity and (r.numOwnerItems or 0) or (r.containsOwnerItem and q or 0)))
 			all = all + q

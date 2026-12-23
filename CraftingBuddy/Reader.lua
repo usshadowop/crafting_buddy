@@ -115,7 +115,13 @@ function Rd.Start(force)
 end
 
 -- a reading of one item
+-- (0.65.1) The game sent 9223372036854775807 as an item's lowest price [game]: no price at all (nobody can hold that
+-- much gold). It broke the history's sum and stopped the read halfway. Such a row says nothing: the reading before stays.
+Rd.MAX = 1e11 -- 10 million gold
+function Rd.Real(price) return type(price) == "number" and price > 0 and price < Rd.MAX end
+
 function Rd.Record(id, low, qty, t)
+	if low and not Rd.Real(low) then return end
 	t = t or time()
 	local ht = CB.History.HouseTable()
 	ht.now[id] = { low = low, qty = qty or 0, t = t }
@@ -135,12 +141,13 @@ function Rd.OnBrowse()
 	for _, row in ipairs(rows) do
 		local key = row.itemKey
 		local id = key and key.itemID
-		if id and follow[id] and (row.totalQuantity or 0) > 0 and (row.minPrice or 0) > 0 and not CB.Secret(row.minPrice) then
-			if not seen[id] then
+		if id and follow[id] and (row.totalQuantity or 0) > 0 and not CB.Secret(row.minPrice) and (row.minPrice or 0) > 0 then
+			if seen[id] ~= "read" and Rd.Real(row.minPrice) then
 				Rd.Record(id, row.minPrice, row.totalQuantity, now)
 				got = got + 1
+				seen[id] = "read"
 			end
-			seen[id] = true
+			seen[id] = seen[id] or true -- (listed, though its price is no price)
 			Pdb().keyLevel[id] = key.itemLevel or 0
 		end
 	end
@@ -221,3 +228,13 @@ CB.Command("read", function(rest)
 	local pname, n, new = CB.Recipes.Read()
 	if pname then CB.Print("%s read, %d recipe(s) (%d new).", pname, n, new) else CB.Print("open one of your profession windows first (or /cb read prices at the auction house).") end
 end, "read [prices] - read the open profession window now / read the auction house prices now")
+
+-- (0.65.1) such a price kept by an older build goes
+function Rd.Scrub()
+	for _, ht in pairs(CB.prices or {}) do
+		if type(ht) == "table" and type(ht.now) == "table" then
+			for id, r in pairs(ht.now) do if type(r) == "table" and r.low and not Rd.Real(r.low) then ht.now[id] = nil end end
+		end
+	end
+end
+CB.On("CB_LOGIN", function() Rd.Scrub() end)

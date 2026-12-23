@@ -71,6 +71,7 @@ end
 function H.Add(id, low, qty, t, house)
 	local ht = HouseTable(house)
 	if not (ht and id) then return end
+	if low and not (low < 1e11) then return end -- (0.65.1) not a price (Reader.lua, Rd.MAX): it would break the sum
 	local day, hour = H.DayHour(t)
 	local item = ht.hist[id]
 	if type(item) ~= "table" then item = {}; ht.hist[id] = item end

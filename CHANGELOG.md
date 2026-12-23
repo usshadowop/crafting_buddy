@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.65.1
+
+- Fixed the Lua error "integer overflow attempting to store 9.22e+18" while reading prices. The game sometimes sends
+  an impossibly large number as an item's lowest price; it is now ignored, and the last good price stays. The error
+  also stopped the read partway, so other prices could stay old; that is fixed with it.
+- An impossible price already saved is removed at login. Not tried in game yet. Saved settings unchanged.
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.65.0
 
 - A price that drops far under the usual one is no longer called a bait just for that. Crafting Buddy now reads that
@@ -21,7 +29,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 - Watch for: a suspect item says "checking..." a little longer, as its listings are one more request to the auction
   house. If they cannot be read after two tries, the usual price is used for five minutes.
 - Not tried in game yet. Saved settings unchanged (the floors and the days are saved beside them).
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 94c88b0, https://github.com/usshadowop/crafting_buddy/archive/94c88b04547f084fdf236886300f1735665b16bb.zip
 
 ## 0.64.0
 

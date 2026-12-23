@@ -45,7 +45,7 @@ function P.AhPrice(id)
 	if IS and type(IS.Lowest) == "function" then
 		local ok, v, age = pcall(IS.Lowest, id)
 		age = tonumber(age) or 0
-		if ok and type(v) == "number" and v > 0 and age <= P.LIVE and (not own or age < now - (own.t or 0)) then return v, "isn", age end
+		if ok and type(v) == "number" and v > 0 and v < 1e11 and age <= P.LIVE and (not own or age < now - (own.t or 0)) then return v, "isn", age end
 	end
 	if own then return own.low, "low", now - (own.t or 0) end
 	for _, source in ipairs(P.TSM_SOURCES) do

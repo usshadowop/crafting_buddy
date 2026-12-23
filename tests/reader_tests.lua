@@ -177,3 +177,29 @@ do
 	check(H.ui.mode == "qty", "colour by units listed")
 	H.frame:Hide()
 end
+
+print("== (0.65.1) the game's largest number as a lowest price is no price, and does not stop the read")
+do
+	local CB = CraftingBuddy
+	local Rd, now = CB.Reader, CB.prices.faction.now
+	local rows, items, pend = C_AuctionHouse.GetBrowseResults, Rd.Items, Rd.pending
+	local lvlA, lvlB = CB.prices.keyLevel[4338], CB.prices.keyLevel[4339]
+	local wasA, wasB, histA = now[4338], now[4339], CB.prices.faction.hist[4338]
+	now[4338], now[4339] = { low = 192, qty = 180, t = time() }, nil
+	Rd.Items = function() return { 4338, 4339 }, { [4338] = true, [4339] = true } end
+	Rd.pending = nil
+	C_AuctionHouse.GetBrowseResults = function() return {
+		{ itemKey = { itemID = 4338, itemLevel = 0 }, totalQuantity = 180, minPrice = 9223372036854775807 },
+		{ itemKey = { itemID = 4339, itemLevel = 0 }, totalQuantity = 5, minPrice = 9223372036854775807 },
+		{ itemKey = { itemID = 4339, itemLevel = 0 }, totalQuantity = 5, minPrice = 700 } } end
+	Rd.OnBrowse()
+	T.check(now[4338].low == 192, "the price before stays")
+	T.check(now[4339] and now[4339].low == 700, "the item after it is read")
+	T.check(CB.prices.faction.hist[4338] == histA, "nothing goes into the history")
+	now[4338] = { low = 9223372036854775807, qty = 1, t = time() }
+	Rd.Scrub()
+	T.check(now[4338] == nil, "one saved by an older build is dropped at login")
+	C_AuctionHouse.GetBrowseResults, Rd.Items, Rd.pending = rows, items, pend
+	now[4338], now[4339] = wasA, wasB
+	CB.prices.keyLevel[4338], CB.prices.keyLevel[4339] = lvlA, lvlB
+end
