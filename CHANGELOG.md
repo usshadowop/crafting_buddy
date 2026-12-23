@@ -4,12 +4,31 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.65.0
+
+- A price that drops far under the usual one is no longer called a bait just for that. Crafting Buddy now reads that
+  item's listings and counts other sellers' units: one or two pieces of gear, or up to 100 of something that stacks,
+  is a bait; more is the new floor, and your goods are posted a copper under it. For something that stacks but has a
+  small market, a fifth of what is listed is enough. Listings within 20% of the usual price are never called a bait.
+- Changed: with a real bait, your goods now go up under the next real listing, not under the usual price. When only
+  one or two pieces are listed in all, nothing can be told, and the usual price is used as before.
+- Changed: crafting profit goes by the same floor, so crafts that no longer pay at the new price are held, and goods
+  under cost wait ("waiting for the market") when crafting them no longer pays.
+- Changed: likely baits no longer count as ahead of your auctions, so Cancel does not take yours down for them.
+- New: goods that have been under what they cost you for 2 days are marked red in the Selling window ("under cost
+  2d"), with a count at the top, for you to check and tick Liquidate. Nothing is sold at a loss by the mark. The days
+  start counting with this version. Setting: "Flag goods under cost after (days)" under Selling; 0 turns it off.
+- Watch for: a suspect item says "checking..." a little longer, as its listings are one more request to the auction
+  house. If they cannot be read after two tries, the usual price is used for five minutes.
+- Not tried in game yet. Saved settings unchanged (the floors and the days are saved beside them).
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.64.0
 
 - The minimap button wears a red X over its icon while Crafting Buddy is paused, and loses it when you untick Pause.
   It is still there after a /reload if the addon is still paused. Clicks and the tooltip work as before.
 - Not tried in game yet. Saved settings unchanged.
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 0558b28, https://github.com/usshadowop/crafting_buddy/archive/0558b2847dac50b19b7829d13a47150d9d391eb0.zip
 
 ## 0.63.0
 

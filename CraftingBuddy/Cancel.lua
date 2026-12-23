@@ -70,15 +70,20 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 end)
 
 -- the verdict on the auctions of one item, from the rows just read
-function Cn.Judge(id, rows, commodity)
+-- held: rows the client had at hand, not just read
+function Cn.Judge(id, rows, commodity, held)
 	local limit = tonumber(CB.S().cancelAhead) or 2
 	local now = time()
+	-- (0.65.0) likely baits do not count as ahead: the next post would not go under them either, so cancelling for
+	-- them lost the deposit and put the item back at the same price, round after round
+	local v = CB.Floor and CB.Floor.Note(id, rows, commodity, held)
+	local line = v and v.bait and v.line or 0
 	for _, a in ipairs(Cn.own) do
 		if a.id == id then
 			local ahead = 0
 			for _, r in ipairs(rows) do
 				local p = r.unitPrice or r.buyoutAmount
-				if p and not CB.Secret(p) and p <= a.unit then -- (0.45.2, Jon: the same price counts as ahead)
+				if p and not CB.Secret(p) and p <= a.unit and p >= line then -- (0.45.2, Jon: the same price counts as ahead)
 					local theirs = (r.quantity or 1) - (commodity and (r.numOwnerItems or 0) or (r.containsOwnerItem and (r.quantity or 1) or 0))
 					ahead = ahead + math.max(0, theirs)
 				end
@@ -127,7 +132,7 @@ function Cn.Read(id, press)
 			for i = 1, C_AuctionHouse.GetNumItemSearchResults(key) or 0 do rows[#rows + 1] = C_AuctionHouse.GetItemSearchResultInfo(key, i) end
 		end
 		Cn.readAt[id] = time()
-		if #rows > 0 then Cn.Judge(id, rows, commodity) end
+		if #rows > 0 then Cn.Judge(id, rows, commodity, true) end
 		return true
 	end
 	local sorts = { { sortOrder = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0, reverseSort = false } }

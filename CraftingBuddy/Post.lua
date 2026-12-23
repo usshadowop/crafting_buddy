@@ -7,6 +7,11 @@
 	* The price: one copper under the lowest listing, read fresh (a reading under a minute old; else the Selling
 	  window reads that one item through the gate first, like the shopping order). Nothing listed: the usual price
 	  (History.Usual), else TSM's DBMarket.
+	* (0.59.0, 0.65.0, Jon) a lowest listing far under the usual price: Floor.lua reads the item's listings and says
+	  whether it is a bait (one or two pieces, or 100 or so of what stacks: skipped, posted under the next real
+	  listing) or the new floor (more than that: undercut like any price).
+	* (0.65.0, Jon) goods under what they cost for "Flag goods under cost after" days are marked red, for you to look
+	  at and tick Liquidate; nothing is sold at a loss by itself.
 	* (0.41.0, Jon: decide on today's prices, what you paid is for the reports) The floor: more than a vendor pays,
 	  after the house's cut. What the goods cost you (first in, first out) does not hold them back: under it they
 	  are posted all the same, marked "under what you paid", and the Profit columns show the loss. The minimum
@@ -42,6 +47,8 @@ CB.AddOption({ key = "postLiquidate", kind = "check", label = "Liquidate: post a
 	help = "Ticked: posts everything at any price, the lowest listing less the cut below, to sell fast. No minimum, no cost needed. Untick it when you are done." })
 CB.AddOption({ key = "postLiqPct", kind = "number", label = "Liquidate: cut % under the lowest", default = 0, min = 0, max = 90, width = 50,
 	help = "While liquidating: how far under the lowest listing to post, in percent. 0 (to start with): a copper under the lowest. 10: 10% under it." })
+CB.AddOption({ key = "postFlagDays", kind = "number", label = "Flag goods under cost after (days)", default = 2, min = 0, max = 30, width = 40,
+	help = "Goods in your bags that would sell for less than they cost you, for this many days, are marked red in the Selling window, so that you can check them and tick Liquidate. Nothing is sold by itself. 0: never marked." })
 CB.AddOption({ key = "postHours", kind = "number", label = "Auction length (hours: 2, 8 or 24)", default = 2, min = 2, max = 24, width = 40,
 	help = "How long each auction runs: 2 (the shortest, to start with), 8 or 24 hours; other numbers take the nearest. The deposit is larger for longer auctions. The Selling window's 2h / 8h / 24h buttons set it too." })
 
@@ -106,6 +113,24 @@ function Po.VendorPrice(id)
 	local price = C_Item and C_Item.GetItemInfo and select(11, C_Item.GetItemInfo(id))
 	price = tonumber(price)
 	return (price and price > 0) and price or nil
+end
+
+-- (0.65.0, Jon) since when each item has been under what it cost (this character): kept while units of it are about
+-- (bags, bank, mail, auction house), cleared when it sells over cost again. Returns the days, once they reach the setting.
+function Po.UnderSince()
+	local ch = CB.Char()
+	ch.underSince = type(ch.underSince) == "table" and ch.underSince or {}
+	return ch.underSince
+end
+local function UnderDays(l, net)
+	local since = Po.UnderSince()
+	if l.fresh and net and l.cost then
+		if net > l.cost then since[l.id] = nil
+		elseif not since[l.id] then since[l.id] = time() end
+	end
+	local days = tonumber(CB.S().postFlagDays) or 2
+	local held = since[l.id] and (time() - since[l.id]) / 86400
+	return (held and days > 0 and held >= days and not l.liq) and math.floor(held) or nil
 end
 
 -- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity, mine, vendor }
@@ -195,10 +220,24 @@ function Po.Build()
 		end
 		-- (0.59.0, Jon) a lowest listing more than Prices.BAIT_PCT % under the item's usual lowest is taken for a
 		-- bait, as for the profit list: posted a copper under the usual price, not under the bait
+		-- (0.65.0, Jon) only when few units stand there; many are the new floor (Floor.lua, from the item's listings)
 		local usual = l.low and CB.History.Usual and CB.History.Usual(id)
-		if usual and not l.liq and l.low < usual * (1 - (CB.Prices.BAIT_PCT or 20) / 100) then
-			l.bait = l.low
-			base = math.floor(usual) - 1
+		if usual and not l.liq and CB.Floor.Suspect(id, l.low) then
+			local v = CB.Floor.Get(id, Po.FRESH)
+			-- (someone went under what was judged since: judge again. One of yours under it is no news)
+			local own = Po.OwnLowest(id)
+			if v and v.raw and l.low < v.raw and not (own and own <= l.low) then v = nil end
+			if v and v.low then
+				base, l.market = v.low - 1, v.low
+				l.bait, l.baitUnits = v.bait, v.units
+				l.newFloor = CB.Floor.Suspect(id, v.low) or nil
+			elseif v and v.none then l.market = l.low -- (only yours are listed)
+			else
+				l.bait = l.low
+				base = math.floor(usual) - 1
+				l.market = base + 1
+				if not v and l.fresh and not CB.Floor.Failed(id) then l.fresh, l.rows = false, true end
+			end
 		end
 		if l.liq then
 			local ref = l.low or Fallback(id)
@@ -214,8 +253,9 @@ function Po.Build()
 		l.vendor = Po.VendorPrice(id)
 		if not l.liq and l.vendor then l.floor = Gross(l.vendor + 1) end
 		local net = l.price and Hs.Net(l.price)
+		l.flag = UnderDays(l, net)
 		if not l.fresh then l.status = "read"
-		elseif l.mine and l.low and l.mine <= (l.bait and base + 1 or l.low) then
+		elseif l.mine and l.low and l.mine <= (l.market or l.low) then
 			-- (0.59.0: with a bait below, yours at or under the usual price counts as lowest)
 			l.status = "lowest"
 			-- (0.45.3, Jon) tied with others at the same price: not "yours lowest" when Cancel counts them ahead
@@ -250,7 +290,10 @@ function Po.Build()
 				local l = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true }
 				l.low, l.fresh, l.listed = Po.Lowest(id)
 				l.mine = Po.OwnLowest(id)
-				if l.mine and l.low and l.mine <= l.low then
+				-- (0.65.0) a bait under yours does not make it undercut
+				local v = l.low and CB.Floor.Suspect(id, l.low) and CB.Floor.Get(id, CB.Cancel.FRESH)
+				if v and v.bait then l.bait, l.baitUnits, l.market = v.bait, v.units, v.low or (l.mine and l.mine >= v.line and l.mine) end
+				if l.mine and l.low and l.mine <= (l.market or l.low) then
 					l.status = "lowest"
 					local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
 					for _, a in ipairs(Cn and Cn.own or {}) do
@@ -275,6 +318,12 @@ function Po.Build()
 			end
 		end
 	end
+	-- (0.65.0) no units of it left anywhere: a later batch starts its days anew
+	do
+		local since, shown = Po.UnderSince(), {}
+		for _, l in ipairs(lines) do shown[l.id] = true end
+		for id in pairs(since) do if not shown[id] and CB.Stock and CB.Stock.Count(id) <= 0 then since[id] = nil end end
+	end
 	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
 	Po.lines = lines
 	return lines
@@ -290,11 +339,19 @@ function Po.Next()
 	for _, l in ipairs(Po.Build()) do if l.status == "post" then return l end end
 end
 function Po.NextToRead()
-	for _, l in ipairs(Po.lines) do if l.status == "read" then return l end end
+	for _, l in ipairs(Po.lines) do
+		-- (0.65.0: an item whose listings were just asked for does not hold up the others)
+		if l.status == "read" and not (l.rows and CB.Floor.tried[l.id] and GetTime() - CB.Floor.tried[l.id] < CB.Floor.RETRY) then return l end
+	end
 end
 
 -- read one item's lowest listing (a request through the gate)
 function Po.Read(l, press)
+	if l.rows then -- (0.65.0) its lowest is known; the listings say whether that is a bait
+		local ok = CB.Floor.Read(l.id, press)
+		Po.waiting = not ok and (CB.Cancel.waiting or "ours") or nil
+		return ok
+	end
 	local why = G.Busy({ press = press })
 	if why then Po.waiting = why return false end
 	Po.waiting = nil
@@ -425,7 +482,7 @@ CB.Every(0.5, function()
 		if GetTime() - Po.pending.at > Po.TIMEOUT then Po.pending = nil end
 		return
 	end
-	if CB.Order.WantsGate() then return end
+	if CB.Cancel.reading or CB.Order.WantsGate() then return end
 	Po.Build()
 	local l = Po.NextToRead()
 	if l then Po.Read(l) end
@@ -538,6 +595,8 @@ local function Row(i)
 	row:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row.cells = {}
+	row.flag = row:CreateTexture(nil, "BACKGROUND") -- (0.65.0) under cost for days: check it for liquidation
+	row.flag:SetAllPoints(row); row.flag:SetColorTexture(0.7, 0.05, 0.05, 0.45); row.flag:Hide()
 	for k, h in ipairs(Po.COLS) do
 		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		fs:SetPoint("LEFT", h[2], 0)
@@ -555,7 +614,10 @@ local function Row(i)
 			(l.listing or 0) > 0 and (", posting " .. Money(l.listing) .. " (the deposits lost on listings that do not sell, from your sale rate)") or ""), 1, 1, 1, true) end
 		if l.price then GameTooltip:AddLine(("At %s you get %s after the %d%% cut."):format(Money(l.price), Money(math.floor(Hs.Net(l.price))), Hs.Cut()), 1, 1, 1, true) end
 		if l.floor then GameTooltip:AddLine(("The minimum: %s, so that after the cut it brings more than a vendor pays."):format(Money(l.floor)), 0.8, 0.8, 0.8, true) end
-		if l.bait then GameTooltip:AddLine(("The lowest listing, %s, looks like a bait (far under the usual price): posted under the usual price instead."):format(CB.Money(l.bait)), 1, 0.82, 0, true) end
+		if l.bait and l.baitUnits then GameTooltip:AddLine(("%d unit(s) from %s look like a bait (too few, far under the rest): left out, the market is at %s."):format(l.baitUnits, Money(l.bait), l.market and Money(l.market) or "its usual price"), 1, 0.82, 0, true)
+		elseif l.bait then GameTooltip:AddLine(("The lowest listing, %s, is far under the usual price, and too little is known of the listings to call it the market: the usual price stands in."):format(CB.Money(l.bait)), 1, 0.82, 0, true) end
+		if l.newFloor then GameTooltip:AddLine(("The market has dropped: enough units are listed around %s for it to be the new floor, not a bait."):format(Money(l.market)), 1, 0.82, 0, true) end
+		if l.flag then GameTooltip:AddLine(("Under what it cost you for %d day(s) now: check it, and tick Liquidate to sell it anyway."):format(l.flag), 1, 0.3, 0.3, true) end
 		if l.underPaid then GameTooltip:AddLine("Under what you paid for it: posted all the same (today's price decides; the loss shows in Profit).", 1, 0.55, 0.1, true) end
 		local rev, prof = Po.Potential(l)
 		if rev then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
@@ -628,8 +690,9 @@ function Po.Draw()
 			c[9]:SetText(Po.ProfitText(prof))
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
-			c[10]:SetText((l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
+			if l.flag then row.flag:Show() else row.flag:Hide() end
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover and not l.ahOnly)
 			row:Show()
@@ -671,6 +734,9 @@ function Po.Draw()
 	local rule = s.postLiquidate and ("|cffff8800Liquidating:|r %d%% under the lowest, no minimum."):format(tonumber(s.postLiqPct) or 10)
 		or "Posts at the market price, whatever the goods cost you, as long as it beats a vendor."
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_POST")
+	local flagged = 0
+	for _, l in ipairs(lines) do if l.flag then flagged = flagged + 1 end end
+	if flagged > 0 then rule = ("|cffff4444%d item(s) under cost for %d+ days (red): check for Liquidate.|r"):format(flagged, tonumber(s.postFlagDays) or 2) end
 	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
 	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)
 	pui.liqAll:SetChecked(CB.S().postLiquidate and true or false)

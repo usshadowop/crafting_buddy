@@ -155,7 +155,8 @@ function G.Busy(opts)
 end
 
 G.REASON = { asleep = "every Crafting Buddy window is closed", closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
-	others = "another addon is using the auction house", hand = "you are using the auction house window", mouse = "the mouse is over the auction house window; move it off Blizzard's window to go on", ours = "a purchase is on its way" }
+	others = "another addon is using the auction house", hand = "you are using the auction house window", mouse = "the mouse is over the auction house window; move it off Blizzard's window to go on", ours = "a purchase is on its way",
+	window = "the auction house window shows an item's listings; leave that list to go on" }
 
 -- the reason in words, naming the other addon when it is known
 function G.Why(why)

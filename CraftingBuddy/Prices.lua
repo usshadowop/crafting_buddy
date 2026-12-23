@@ -83,7 +83,8 @@ end
 --   - the middle (median) of the readings of the last P.STEADY_SECS seconds (own and Item Sniper's, up to
 --     P.STEADY_N of them), not only the newest one;
 --   - a likely bait is left out, as Item Sniper's auto post does: a price more than P.BAIT_PCT % under the item's
---     usual lowest (History.Usual, the middle of 3 days of hourly lowest) gives way to the usual price.
+--     usual lowest (History.Usual, the middle of 3 days of hourly lowest) gives way to the usual price. (0.65.0,
+--     Jon) unless enough units are listed down there: then it is the new floor, and counts (Floor.lua).
 -- This is for working out costs and profit only: buying still takes the cheapest listing when the queue needs it.
 P.STEADY_SECS = 10 * 60
 P.STEADY_N = 5
@@ -109,7 +110,11 @@ function P.Steady(id, v, source, age)
 	local m = #vals
 	local mid = m % 2 == 1 and vals[(m + 1) / 2] or (vals[m / 2] + vals[m / 2 + 1]) / 2
 	local usual = CB.History and CB.History.Usual and CB.History.Usual(id)
-	if usual and mid < usual * (1 - P.BAIT_PCT / 100) then return usual, "usual" end
+	if usual and mid < usual * (1 - P.BAIT_PCT / 100) then
+		local floor = CB.Floor and CB.Floor.Price(id, mid, time() - (age or 0))
+		if floor then return floor, source end
+		return usual, "usual"
+	end
 	return mid, source
 end
 

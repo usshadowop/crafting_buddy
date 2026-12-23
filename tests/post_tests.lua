@@ -458,6 +458,9 @@ do
 	local usualWas, baitWas = CB.History.Usual, CB.Prices.BAIT_PCT
 	CB.History.Usual, CB.Prices.BAIT_PCT = function() return 7000 end, 20
 	CB.prices.faction.now[BOLT] = { low = 1500, qty = 1, t = time() }
+	CB.prices.faction.floor = {}
+	check(line(BOLT).status == "read" and line(BOLT).rows, "(0.65.0) its listings are read before it is called a bait")
+	CB.Floor.Note(BOLT, { { unitPrice = 1500, quantity = 1 }, { unitPrice = 7000, quantity = 500 } }, true)
 	local l = line(BOLT)
 	check(l and l.bait == 1500 and l.price == 6999 and l.status == "post", "15s against a usual 70s: posted at 69s99c, not under the bait")
 	Po.own[BOLT] = { unit = 6999, t = time() }
