@@ -4,6 +4,28 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.68.0
+
+Crafting Buddy's half of selling leftovers from Item Sniper (Item Sniper 1.183.0 has the other half). A new file, so
+it needs a full game restart, not a /reload.
+
+- **New: Item Sniper's "Crafting Buddy leftovers" window gets the whole list from here**: crafted goods, items added by
+  hand and, new, the leftover materials (cloth, bolts) bought at the auction house or made for the queue. Each comes
+  with its cost, expected deposits, usual price, your "Nothing listed" price, and the hold, Liquidate and
+  days-under-cost marks. Vendor goods (thread, dye), what binds when picked up, and units the ledger does not know
+  (farmed, mailed in) are left out.
+- **What the queue still needs is kept**: the reagents of every craft still to make, and of the parts to make first for
+  them. A recipe held because it no longer pays keeps nothing, as in the rest of the addon.
+- **New: "Sell in Item Sniper"** button at the bottom of the Crafting window and of the Selling window, and
+  `/cb leftovers`. It opens Item Sniper's leftovers window; a second click closes that window. Nothing is posted by the
+  click. Without Item Sniper 1.183.0 or newer the buttons are not there.
+
+Watch for: with the Selling window on here and the same item taken in Item Sniper, either addon may post or cancel it.
+"Liquidate everything" is unchanged. Not tested in game; checked with the automated tests and against Jon's saved
+recipes and ledger. Saved settings unchanged.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.67.0
 
 The ledger correction (0.54.0) failed both ways, from Jon's saved file of 2026-12-23. Three repairs, all from
@@ -30,7 +52,7 @@ Watch for: a "taken off" line now comes only on the second read a minute on, so 
 leave a gone item in the ledger until the next visit. Not tested in game. Saved settings unchanged; the saved
 data gains `booked` marks on sales and waiting entries, readable by older builds.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: 85887d1, https://github.com/usshadowop/crafting_buddy/archive/85887d1e6cf43272efa31f75048490e78e5ed035.zip
 
 ## 0.66.1
 

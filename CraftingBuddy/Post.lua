@@ -116,11 +116,18 @@ function Po.VendorPrice(id)
 end
 
 -- (0.65.0, Jon) since when each item has been under what it cost (this character): kept while units of it are about
--- (bags, bank, mail, auction house), cleared when it sells over cost again. Returns the days, once they reach the setting.
+-- (bags, bank, mail, auction house), cleared when it sells over cost again. Po.DaysUnder: the days, once
+-- they reach the setting.
 function Po.UnderSince()
 	local ch = CB.Char()
 	ch.underSince = type(ch.underSince) == "table" and ch.underSince or {}
 	return ch.underSince
+end
+function Po.DaysUnder(id, liq)
+	local at = Po.UnderSince()[id]
+	local days = tonumber(CB.S().postFlagDays) or 2
+	local held = at and (time() - at) / 86400
+	return (held and days > 0 and held >= days and not liq) and math.floor(held) or nil
 end
 local function UnderDays(l, net)
 	local since = Po.UnderSince()
@@ -128,9 +135,7 @@ local function UnderDays(l, net)
 		if net > l.cost then since[l.id] = nil
 		elseif not since[l.id] then since[l.id] = time() end
 	end
-	local days = tonumber(CB.S().postFlagDays) or 2
-	local held = since[l.id] and (time() - since[l.id]) / 86400
-	return (held and days > 0 and held >= days and not l.liq) and math.floor(held) or nil
+	return Po.DaysUnder(l.id, l.liq)
 end
 
 -- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity, mine, vendor }
