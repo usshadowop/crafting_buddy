@@ -15,6 +15,9 @@
 	  Selling window, /cb cancel, the Cancel key, or (with "Auto cancel" ticked) the next-step key or scroll wheel
 	  when nothing is to be posted. One auction a press. A verdict older than Cn.FRESH seconds is read again first.
 	  The units come back by mail; the deposit is lost (the auction house returns it only with a sale).
+	* (0.72.0, Jon) Item Sniper's auto cancel can look after the crafted goods too, by this file's rule. While it does
+	  (Cn.Covered) nothing is read, due or cancelled here, so the two never cancel the same auction. What it asks of
+	  Crafting Buddy is under "For Item Sniper" at the end; the answers are the same while this addon is idle.
 ]]
 
 local CB = _G.CraftingBuddy
@@ -31,6 +34,13 @@ Cn.TIMEOUT = 6
 
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
 	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first), together with your own auctions of it priced under it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
+-- (0.72.0) Item Sniper's auto cancel is on, live and running at this auction house, crafted goods included
+function Cn.Covered()
+	local IS = CB.ItemSniper()
+	local AC = IS and IS.AutoCancel
+	return (AC and AC.coversCrafted and AC.coversCrafted()) and true or false
+end
+
 -- the items a recipe of yours makes
 local function Made()
 	local out = {}
@@ -194,6 +204,7 @@ end
 
 -- the next auction due, with a fresh verdict, not cancelled already
 function Cn.Next()
+	if Cn.Covered() then return nil end
 	local best
 	for aid, d in pairs(Cn.due) do
 		if not Cn.sent[aid] and time() - d.at <= Cn.FRESH and (not best or d.ahead > best.ahead) then best = d end
@@ -201,6 +212,7 @@ function Cn.Next()
 	return best
 end
 function Cn.Count()
+	if Cn.Covered() then return 0 end
 	local n = 0
 	for aid in pairs(Cn.due) do if not Cn.sent[aid] then n = n + 1 end end
 	return n
@@ -209,6 +221,7 @@ end
 -- a press: one cancel (or, when what is due needs a fresh look, one read)
 function Cn.Press()
 	if not G.open then Print("open the auction house to cancel.") return false end
+	if Cn.Covered() then Print("%s", Cn.COVERED) return false end
 	local d = Cn.Next()
 	if not d then
 		for aid, x in pairs(Cn.due) do
@@ -260,6 +273,7 @@ CB.Command("cancel", function() Cn.Press() end, "cancel - cancel the next auctio
 CB.Every(1, function()
 	if CB.paused then return end
 	if not (G.open and CB.Post and CB.Post.On()) then return end
+	if Cn.Covered() then return end
 	if Cn.reading then
 		if GetTime() - Cn.reading.at > Cn.TIMEOUT then Cn.reading = nil end
 		return
@@ -270,7 +284,9 @@ CB.Every(1, function()
 end)
 
 -- the Selling window shows what is due (Post.lua draws the button)
+Cn.COVERED = "Item Sniper's auto cancel looks after your crafted auctions now (untick Crafted in its My auctions window to cancel them here)."
 function Cn.Text()
+	if G.open and Cn.Covered() then return Cn.COVERED end
 	local n = Cn.Count()
 	if n == 0 then return "" end
 	local d = Cn.Next()
@@ -278,3 +294,34 @@ function Cn.Text()
 	return ("|cffff8800%d auction(s) to cancel|r, next: %s."):format(n, lead)
 end
 Cn.Redraw = function() if CB.Post and CB.Post.Redraw then CB.Post.Redraw() end end
+
+-------------------------------------------------------------------------------
+-- For Item Sniper (0.72.0): what its auto cancel and auto post ask about a crafted good. Nothing is sent.
+-------------------------------------------------------------------------------
+
+-- What the rule needs to know of an item; nil when no recipe of this character makes it (it is not ours to cancel):
+--   limit    more units than this ahead of an auction make it due ("Cancel when more than N are ahead")
+--   removed  taken off the Selling window with its X: never cancelled
+--   lots     units the ledger has as crafted to sell: what can be put up again
+--   cost     what a unit cost, the deposits expected to be lost included; nil when not known
+--   usual    the usual lowest price; nil with too little history
+function CB.CancelInfo(id)
+	if not (CB.db and id and Made()[id]) then return nil end
+	local cost = CB.Ledger.GetCost(id)
+	return { limit = tonumber(CB.S().cancelAhead) or 2, removed = CB.Post.IsRemoved(id), lots = CB.Ledger.Crafted(id, nil, true),
+		cost = cost and cost + CB.Sales.ListingCost(id) or nil, usual = CB.History.Usual(id) }
+end
+
+-- Goods under what they cost go up only while crafting them pays at today's prices (Post.lua, 0.44.0): does it?
+function CB.CraftPays(id)
+	local m = CB.db and R.Makers()[id]
+	return (m and CB.Stock.Pays(m.rec)) and true or false
+end
+
+-- An item's listings, read by Item Sniper: the verdict of Floor.lua (a bait or a new floor). rows as the client gives them.
+function CB.JudgeListings(id, rows, commodity) return CB.Floor.Note(id, rows, commodity) end
+
+-- Is this lowest price, far under the usual one, the market's new floor by the last verdict?
+function CB.IsNewFloor(id, low)
+	return (CB.db and low and CB.Floor.Price(id, low) == low) and true or false
+end

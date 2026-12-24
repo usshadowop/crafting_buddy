@@ -4,6 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.72.0
+
+**Item Sniper's auto cancel can look after your crafted auctions (your ask of 2026-12-24).** Needs Item Sniper 1.191.0.
+
+- **While Item Sniper's auto cancel is live, Crafting Buddy cancels nothing itself**, so the two never cancel the same
+  auction: the Cancel button, key and next step stand down, and the Selling window says who does it. With Item Sniper's
+  auto cancel off, in Debug, paused or idle (AH mode Crafting), or its Crafted box unticked, everything here works as
+  before.
+- **Your rules go with it:** Item Sniper uses "Cancel when more than N are ahead", the X on the Selling rows, the cost of
+  each item, the bait check, and the rule that goods go up under cost only while crafting them pays.
+
+Not tested in game (the fake client only, with both real addons loaded together). Saved settings: nothing new.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.71.0
 
 **Choose Item Sniper or Crafting Buddy at the auction house, and keep the records either way (your ask of 2026-12-24).**
@@ -25,7 +40,7 @@ The switch needs Item Sniper 1.188.0 beside it.
 Watch for: whether the three buttons cover anything you need above a window. Not tested in game (the fake client only,
 with both real addons loaded together). Saved settings: nothing new (the choice is saved by Item Sniper).
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/9832db15b5f7d33aa2268236a8730a8a41bc438a.zip
 
 ## 0.70.0
 

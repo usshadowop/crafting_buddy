@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-24, Crafting Buddy 0.71.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-24, Crafting Buddy 0.72.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.72.0 (with Item Sniper 1.191.0): Item Sniper's auto cancel covers crafted goods by this addon's rule; `Cancel.lua`
+  stands down meanwhile (`Cn.Covered`) and answers its questions (`CB.CancelInfo`, `CraftPays`, `JudgeListings`,
+  `IsNewFloor`). Tests: Item Sniper's `tests/ahmode_run_tests.lua`. **Not yet seen in game.**
 - 0.71.0 (with Item Sniper 1.188.0): records go on while paused (`CB.On` / `CB.After` with record = true; `Core.lua`,
   "Pause"), and `CB.SetIdle`, called by Item Sniper's `AHMode.lua` (the AH mode switch; the choice is saved there).
   Item Sniper's `tests/ahmode_run_tests.lua` runs both real addons together. **Not yet seen in game.**
