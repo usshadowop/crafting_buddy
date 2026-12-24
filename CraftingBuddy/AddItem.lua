@@ -73,6 +73,7 @@ function A.Add()
 	if n <= 0 then Print("how many? A number over 0.") return false end
 	if n > held then Print("your bags hold only %d %s.", held, CB.ItemLabel(id)) return false end
 	L.Add(id, n, each, "added")
+	if CB.Post then CB.Post.SetRemoved(id, false) end -- (0.70.0) taken off the window before: adding it puts it back
 	Print("added %d %s at %s each: the Selling window posts them.", n, CB.ItemLabel(id), Money(each))
 	if CB.Log then CB.Log("sell", "added %d %s to sell, materials %s each", n, CB.ItemLabel(id), Money(each)) end
 	CB.Fire("CB_LEDGER", id)

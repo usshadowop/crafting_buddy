@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-23, Crafting Buddy 0.68.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-24, Crafting Buddy 0.70.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.70.0: an X on each Selling row takes the item off the window (`Po.SetRemoved`, `CraftingBuddyDB.sellRemoved`): not
+  read, posted or cancelled; the "Removed (n)" button lists them with a + to put back. `CraftingBuddy.Leftovers()`
+  still gives them to Item Sniper. **Not yet seen in game.**
 - 0.68.0: `CraftingBuddy.Leftovers()` and the "Sell in Item Sniper" buttons (`Leftovers.lua`), for Item Sniper
   1.183.0's leftovers window. **Not yet seen in game.** Jon's word needed (S22) for: a Selling row whose item Item
   Sniper has taken (`ItemSniperDB.flip.autoItems[id].buddy`) left out of Post and Cancel here; and "Liquidate

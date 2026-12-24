@@ -215,7 +215,10 @@ function Po.Build()
 			end
 		end
 	end
-	for _, l in ipairs(candidates) do
+	-- (0.70.0, Jon) what you took off this window with its X: not read, not posted, whatever else is ticked
+	local removed, kept = Po.RemovedDB(), {}
+	for _, l in ipairs(candidates) do if not removed[l.id] then kept[#kept + 1] = l end end
+	for _, l in ipairs(kept) do
 		local id = l.id
 		l.low, l.fresh, l.listed = Po.Lowest(id)
 		local base = l.low and (l.low - 1) or nil
@@ -290,6 +293,7 @@ function Po.Build()
 		local St = CB.Stock
 		local listed = {}
 		for _, l in ipairs(lines) do listed[l.id] = true end
+		for id in pairs(removed) do listed[id] = true end -- (no row for these either)
 		for id in pairs(type(CB.Char().onAH) == "table" and CB.Char().onAH or {}) do
 			if not listed[id] and St and St.OnAH and St.OnAH(id) > 0 then
 				local l = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true }
@@ -329,7 +333,15 @@ function Po.Build()
 		for _, l in ipairs(lines) do shown[l.id] = true end
 		for id in pairs(since) do if not shown[id] and CB.Stock and CB.Stock.Count(id) <= 0 then since[id] = nil end end
 	end
-	table.sort(lines, function(a, b) return CB.ItemLabel(a.id) < CB.ItemLabel(b.id) end)
+	if Po.showRemoved then -- (the Removed button: a row each, below the others, to put them back)
+		for id in pairs(removed) do
+			lines[#lines + 1] = { id = id, n = Po.InMainBags(id), cost = L.GetCost(id), ahOnly = true, removed = true, status = "removed" }
+		end
+	end
+	table.sort(lines, function(a, b)
+		if a.removed ~= b.removed then return not a.removed end
+		return CB.ItemLabel(a.id) < CB.ItemLabel(b.id)
+	end)
 	Po.lines = lines
 	return lines
 end
@@ -338,6 +350,27 @@ end
 function Po.LiqDB()
 	CB.db.liquidate = type(CB.db.liquidate) == "table" and CB.db.liquidate or {}
 	return CB.db.liquidate
+end
+
+-- (0.70.0, Jon: "sometimes i want to remove some items") the items taken off the Selling window with a row's X:
+-- CB.db.sellRemoved[itemID] = true. They are not read, posted or cancelled until put back (the Removed button, or
+-- Add item). Their ledger lots, stock counts and sales records are untouched.
+function Po.RemovedDB()
+	CB.db.sellRemoved = type(CB.db.sellRemoved) == "table" and CB.db.sellRemoved or {}
+	return CB.db.sellRemoved
+end
+function Po.IsRemoved(id) return CB.db and Po.RemovedDB()[id] or false end
+function Po.SetRemoved(id, on)
+	local db = Po.RemovedDB()
+	on = on and true or nil
+	if db[id] == on then return end
+	db[id] = on
+	if CB.Cancel then CB.Cancel.Forget(id) end
+	if not next(db) then Po.showRemoved = nil end
+	if on then Print("%s is off the Selling window: not posted or cancelled until you put it back (the Removed button there).", CB.ItemLabel(id))
+	else Print("%s is back on the Selling window.", CB.ItemLabel(id)) end
+	if CB.Log then CB.Log("setting", on and "%s taken off the Selling window" or "%s put back on the Selling window", CB.ItemLabel(id)) end
+	Po.Redraw()
 end
 
 function Po.Next()
@@ -507,8 +540,10 @@ Po.ui = pui
 Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r", tied = "|cffff8800tied: cancel|r", loss = "|cffff4444loss|r", vendor = "|cffff8800vendor|r",
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
 	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r",
-	undercut = "|cffff8800up, undercut|r", up = "|cff888888up|r", cancelled = "|cffff8800cancelled|r" }
+	undercut = "|cffff8800up, undercut|r", up = "|cff888888up|r", cancelled = "|cffff8800cancelled|r",
+	removed = "|cff888888removed|r" }
 Po.STATUS_HELP = {
+	removed = "you took it off this window: it is not posted, and auctions of it are not cancelled. The + at its left puts it back",
 	cancelled = "you cancelled it (or Auto cancel did): it is waiting in your mailbox. Take it from the mail and it can be posted again",
 	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel (when more than your limit are ahead) takes yours down",
 	up = "none in your bags; yours are up on the auction house (no fresh reading of the lowest listing yet)",
@@ -546,7 +581,12 @@ do
 	-- (0.45.0, Jon) an item to sell that Crafting Buddy did not craft: AddItem.lua
 	local ad = UI.Button(win, "CraftingBuddyAddItemOpen", "Add item", 90, function() if CB.AddItem then CB.AddItem.Toggle() end end,
 		"Opens a box to drag an item from your bags into, give what its materials cost, and sell it here like a craft.")
-	ad:SetPoint("RIGHT", cb, "LEFT", -6, 0)
+	-- (0.70.0, Jon) the items taken off with a row's X, to put them back
+	local rm = UI.Button(win, "CraftingBuddyPostRemoved", "Removed (0)", 100, function() Po.showRemoved = not Po.showRemoved or nil; Po.Redraw() end,
+		"Lists the items you took off this window with their X, below the others; the + at the left of each puts it back. Click again to hide them.")
+	rm:SetPoint("RIGHT", cb, "LEFT", -6, 0)
+	pui.removed = rm
+	ad:SetPoint("RIGHT", rm, "LEFT", -6, 0)
 	pui.cancelText = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
 	pui.cancelText:SetPoint("RIGHT", ad, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
@@ -554,7 +594,7 @@ do
 	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
 	-- (0.29.0, Jon) liquidate everything: the same as the setting
 	local la = UI.Check(win, "CraftingBuddyLiquidateAll", "Liquidate everything", function(on) CB.Options.Set("postLiquidate", on); Po.Redraw() end,
-		"Ticked: every crafted item is posted at the lowest price on the auction house (a copper under it), whatever it cost, and so are the leftover materials Crafting Buddy bought or made for the queue (wool, bolts) that the queue no longer needs. Never vendor goods. Untick it when you are done. Each row's L box liquidates just that item.")
+		"Ticked: every crafted item is posted at the lowest price on the auction house (a copper under it), whatever it cost, and so are the leftover materials Crafting Buddy bought or made for the queue (wool, bolts) that the queue no longer needs. Never vendor goods. Untick it when you are done. Each row's L box liquidates just that item. Items you removed with their X stay out of it.")
 	la:SetPoint("TOPRIGHT", -140, -28)
 	pui.liqAll = la
 	-- (0.31.0, Jon) the auction length, 2 hours to start with: three buttons, the one in use lit
@@ -604,8 +644,9 @@ local function Row(i)
 	row.flag:SetAllPoints(row); row.flag:SetColorTexture(0.7, 0.05, 0.05, 0.45); row.flag:Hide()
 	for k, h in ipairs(Po.COLS) do
 		local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		fs:SetPoint("LEFT", h[2], 0)
-		fs:SetWidth(h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
+		local x = k == 1 and 18 or 0 -- (room for the X)
+		fs:SetPoint("LEFT", h[2] + x, 0)
+		fs:SetWidth(h[3] - x); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
 		row.cells[k] = fs
 	end
 	row:SetScript("OnEnter", function(self)
@@ -646,6 +687,21 @@ local function Row(i)
 	end)
 	UI.Tip(lq, "Liquidate this item: post it at the lowest price on the auction house (a copper under it), whatever it cost. Stays ticked until you untick it.")
 	row.liq = lq
+	-- (0.70.0, Jon) the X takes the item off the window; on a removed item it is a + that puts it back
+	local x = CreateFrame("Button", "CraftingBuddyPostRemove" .. i, row)
+	x:SetSize(16, 16)
+	x:SetPoint("LEFT", row, "LEFT", 0, 0)
+	x:SetNormalFontObject("GameFontNormal")
+	x:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	x:SetScript("OnClick", function()
+		local l = row.line
+		if l then Po.SetRemoved(l.id, not l.removed) end
+	end)
+	UI.Tip(x, function()
+		if row.line and row.line.removed then return "Put it back: it is posted again like the others." end
+		return "Take this item off the Selling window: it is not posted, and auctions of it already up are not cancelled. It stays off until you put it back (the Removed button below)."
+	end)
+	row.remove = x
 	pui.rows[i] = row
 	return row
 end
@@ -698,6 +754,7 @@ function Po.Draw()
 			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			if l.flag then row.flag:Show() else row.flag:Hide() end
+			row.remove:SetText(l.removed and "|cff00ff00+|r" or "|cffff4444X|r")
 			row.liq:SetChecked(l.liq and true or false)
 			row.liq:SetEnabled(not CB.S().postLiquidate and not l.leftover and not l.ahOnly)
 			row:Show()
@@ -709,7 +766,9 @@ function Po.Draw()
 	-- the total line: everything in the bags, revenue at today's prices after the cut, and profit over its cost
 	-- (0.34.0, Jon) and what a liquidation now would yield: everything a copper under the lowest listing
 	local units, rev, prof, unknown, lrev, lprof, upAll = 0, 0, 0, 0, 0, 0, 0
-	for _, l in ipairs(lines) do
+	local selling = {} -- (the removed items' rows are not counted)
+	for _, l in ipairs(lines) do if not l.removed then selling[#selling + 1] = l end end
+	for _, l in ipairs(selling) do
 		units = units + (l.n or 0)
 		upAll = upAll + (CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0)
 		local r, p = Po.Potential(l)
@@ -720,8 +779,8 @@ function Po.Draw()
 		lprof = lprof + (lp or 0)
 	end
 	for line, t in ipairs({ pui.total, pui.liqTotal }) do
-		local shown = #lines > 0
-		t[1]:SetText(not shown and "" or line == 1 and ("Total (%d item%s, at the prices shown)"):format(#lines, #lines == 1 and "" or "s")
+		local shown = #selling > 0
+		t[1]:SetText(not shown and "" or line == 1 and ("Total (%d item%s, at the prices shown)"):format(#selling, #selling == 1 and "" or "s")
 			or "|cffff8800If liquidated now|r (a copper under the lowest)")
 		t[2]:SetText(shown and line == 1 and tostring(units) or "")
 		t[11]:SetText(shown and line == 1 and tostring(upAll) or "")
@@ -730,7 +789,11 @@ function Po.Draw()
 		t[10]:SetText(shown and line == 1 and unknown > 0 and ("|cff888888%d without a cost|r"):format(unknown) or "")
 	end
 	local nx = Po.Next()
-	if #lines == 0 then pui.next:SetText("Nothing crafted in the bags.")
+	local away = 0
+	for _ in pairs(Po.RemovedDB()) do away = away + 1 end
+	pui.removed:SetText(Po.showRemoved and "Hide removed" or ("Removed (%d)"):format(away))
+	pui.removed:SetEnabled(away > 0)
+	if #selling == 0 then pui.next:SetText(away > 0 and "Nothing to sell but what you removed." or "Nothing crafted in the bags.")
 	elseif Po.inflight then pui.next:SetText(("|cffffd100Posting|r %s..."):format(CB.ItemLabel(Po.inflight.id)))
 	elseif nx then pui.next:SetText(("Next: |cffffffff%d %s|r at %s"):format(nx.commodity and nx.n or 1, CB.ItemLabel(nx.id), Money(nx.price)))
 	elseif not G.open then pui.next:SetText("Open the auction house to post.")
@@ -743,7 +806,7 @@ function Po.Draw()
 	for _, l in ipairs(lines) do if l.flag then flagged = flagged + 1 end end
 	if flagged > 0 then rule = ("|cffff4444%d item(s) under cost for %d+ days (red): check for Liquidate.|r"):format(flagged, tonumber(s.postFlagDays) or 2) end
 	pui.sub:SetText(rule .. " " .. (key and ("Post key: " .. key .. ".") or "No key bound: /cb postkey <key>."))
-	pui.post:SetEnabled(G.open and #lines > 0 and not Po.inflight)
+	pui.post:SetEnabled(G.open and #selling > 0 and not Po.inflight)
 	pui.liqAll:SetChecked(CB.S().postLiquidate and true or false)
 	local Cn = CB.Cancel
 	local ct = Cn and Cn.Text() or ""

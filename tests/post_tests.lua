@@ -492,3 +492,51 @@ do
 	O.Set("sellOn", false)
 	CB.db.ledger.lots[BOLT] = nil
 end
+
+print("== (0.70.0) the X takes an item off the window; the Removed button puts it back")
+do
+	local Cn = CB.Cancel
+	O.Set("sellOn", true)
+	W.setBag(BOLT, 10)
+	CB.db.ledger.lots[BOLT] = nil
+	L.Add(BOLT, 10, 5000, "craft")
+	Po.own[BOLT] = nil
+	CB.prices.faction.now[BOLT] = { low = 7000, qty = 20, t = time() }
+	Po.frame:Show()
+	Po.Draw()
+	local function rowOf(id) for i = 1, 14 do local r = _G["CraftingBuddyPostRow" .. i]; if r and r:IsShown() and r.line and r.line.id == id then return r end end end
+	local function nextIs(id) local l = Po.Next(); return l and l.id == id or false end
+	check(rowOf(BOLT) and nextIs(BOLT), "before: a row, next to post")
+	local ownWas = Cn.own
+	Cn.own = { { auctionID = 987, id = BOLT, unit = 8000, qty = 5 } }
+	local rows = { { unitPrice = 7000, quantity = 50 } }
+	Cn.Judge(BOLT, rows, true)
+	check(Cn.due[987] ~= nil, "an undercut auction of it is due to cancel")
+	W.click(rowOf(BOLT).remove)
+	Po.Draw()
+	check(CB.db.sellRemoved[BOLT] and not rowOf(BOLT) and not line(BOLT), "X: the row is gone, and kept so in the saved settings")
+	check(not nextIs(BOLT), "it is not posted")
+	check(Cn.due[987] == nil, "its auction is no longer due to cancel")
+	Cn.Judge(BOLT, rows, true)
+	check(Cn.due[987] == nil, "nor after the next reading")
+	O.Set("postLiquidate", true)
+	check(not nextIs(BOLT) and not line(BOLT), "Liquidate everything leaves it out")
+	O.Set("postLiquidate", false)
+	check(CraftingBuddyPostRemoved:GetText() == "Removed (1)", "the button counts it")
+	W.click(CraftingBuddyPostRemoved)
+	Po.Draw()
+	local r = rowOf(BOLT)
+	check(r and r.line.removed and r.line.n == 10 and not nextIs(BOLT), "Removed: its row shows, still not posted")
+	W.click(r.remove)
+	Po.Draw()
+	check(not CB.db.sellRemoved[BOLT] and rowOf(BOLT) and nextIs(BOLT) and not Po.showRemoved, "+: back, and next to post")
+	Po.SetRemoved(BOLT, true)
+	CB.AddItem.Set(BOLT)
+	CB.AddItem.cost:SetText("50s"); CB.AddItem.count:SetText("1")
+	CB.AddItem.Add()
+	check(not Po.IsRemoved(BOLT), "Add item puts it back too")
+	Cn.own, Cn.due[987] = ownWas, nil
+	Po.frame:Hide()
+	O.Set("sellOn", false)
+	CB.db.ledger.lots[BOLT] = nil
+end

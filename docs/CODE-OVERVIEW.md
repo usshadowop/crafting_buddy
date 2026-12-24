@@ -51,6 +51,7 @@ a comment that says what it does in more detail.
 | `vendors` | `[npcID] = { name, map, x, y, items = { [itemID] = true }, t }`: vendors seen, for the vendor finder (0.28.0) |
 | `log` | `{ { t, k, m, ch, step } }`: the activity log, newest 3000 (0.27.0) |
 | `setPrices` | `setPrices[itemID] = copper`: the price you set in the "Nothing listed" box, posted at while nobody lists the item (0.36.0) |
+| `sellRemoved` | `sellRemoved[itemID] = true`: taken off the Selling window with its X (`Po.SetRemoved`): not read, posted or cancelled until put back (0.70.0) |
 | `chars[..].underSince` | `underSince[itemID] = time`: since when its goods have been under what they cost (0.65.0, the red mark in the Selling window) |
 | `CraftingBuddyPricesDB[house].floor` | `floor[itemID] = { t, low, raw, line, bait, units, thin, none }`: the last verdict of `Floor.lua`, dropped after three days |
 | `cityMaps` | `cityMaps[cityName] = uiMapID`, learned when you stand in a capital, for the shipped capital sellers (`Vendors.KNOWN`; 0.33.0) |

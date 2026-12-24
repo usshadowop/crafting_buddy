@@ -4,6 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.70.0
+
+**An X on every row of the Selling window (your ask of 2026-12-24).**
+
+- **Remove an item**: the red X at the left of a row takes that item off the Selling window. It is not posted (by the
+  Post button, the key or the wheel, or by "Liquidate everything"), and auctions of it already up are not cancelled.
+  It stays off, on every character, until you put it back.
+- **Put it back**: the new "Removed (n)" button at the bottom of the window lists what you removed, below the others,
+  each with a green + that puts it back. A second click on the button hides them. Adding the item with "Add item" puts
+  it back too.
+
+Watch for: removing an item only stops the selling. Crafting and stock targets go on as before, and the units you hold
+still count as stock. "Sell in Item Sniper" still lists it.
+
+Not tested in game (the fake client only). Saved settings: a new table, `sellRemoved`; nothing else changed.
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.69.0
 
 **Close all windows, and buttons that close what they opened (your two asks of 2026-12-23; shared standards S29 and S30).**
@@ -17,7 +35,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 
 Not tested in game (the fake client only; a new test clicks every button twice). Saved settings unchanged.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/2ede6e86b42e45268b4befc832b634bed5b10931.zip
 
 ## 0.68.0
 

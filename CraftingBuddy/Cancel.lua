@@ -97,7 +97,7 @@ function Cn.Judge(id, rows, commodity, held)
 				CB.Log("cancel", "checked %s at %s: %d ahead of it (others' at or under it, yours under it; %d rows read)", CB.ItemLabel(id), Money(a.unit), ahead, #rows)
 			end
 			a.ahead, a.judged = ahead, now
-			if ahead > limit and (a.secs == nil or a.secs > Cn.LEFT) then
+			if ahead > limit and not CB.Post.IsRemoved(id) and (a.secs == nil or a.secs > Cn.LEFT) then
 				Cn.due[a.auctionID] = { a = a, ahead = ahead, at = now }
 			else
 				Cn.due[a.auctionID] = nil
@@ -184,6 +184,12 @@ function Cn.NextToRead(age)
 	for _, a in ipairs(Cn.own) do
 		if now - (Cn.readAt[a.id] or 0) > age then return a.id end
 	end
+end
+
+-- (0.70.0) an item was taken off the Selling window or put back: what was due for it is dropped, and it is read anew
+function Cn.Forget(id)
+	for aid, d in pairs(Cn.due) do if d.a.id == id then Cn.due[aid] = nil end end
+	Cn.readAt[id] = nil
 end
 
 -- the next auction due, with a fresh verdict, not cancelled already
