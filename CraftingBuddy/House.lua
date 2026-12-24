@@ -38,7 +38,7 @@ function H.Cut(house) return H.CUT[house or H.PriceHouse()] or 5 end
 -- what is left of a sale price after the cut
 function H.Net(price, house) return price * (1 - H.Cut(house) / 100) end
 
-CB.On("AUCTION_HOUSE_SHOW", function() H.lastOpened = H.Current() end)
+CB.On("AUCTION_HOUSE_SHOW", function() H.lastOpened = H.Current() end, true)
 
 CB.Command("house", function(rest)
 	local a = CB.Trim(rest):lower()

@@ -65,6 +65,74 @@ do
 	CB.Options.window:Hide()
 end
 
+print("== (0.71.0) paused, the books are still kept, and nothing is sent or said")
+do
+	local THREAD, BOLT, CLOTH = 2320, 4339, 4338
+	local S = CB.Sales.DB()
+	local recipes = { [3865] = W.recipe(3865, "Bolt of Mageweave", BOLT, 1, { { CLOTH, 5 } }) }
+	W.openTrade({ name = "Tailoring", skill = 225, max = 225, line = 197, recipes = recipes })
+	S.names["Bolt of Mageweave"] = BOLT
+	CB.Ledger.Add(BOLT, 5, 500, "craft")
+	CB.SetPaused(true, true)
+	local chat, calls = #W.chat, #W.calls
+	-- a craft
+	W.setBag(CLOTH, 10)
+	local made = #S.made
+	W.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 3865)
+	check(#S.made == made + 1, "a craft made while paused is recorded")
+	W.closeTrade()
+	-- a purchase already confirmed, answered after the pause; and one too old to be ours
+	local O = CB.Order
+	local ch = CB.Char()
+	O.inflight = { id = CLOTH, qty = 7, maxTotal = 700, total = 700, cap = 100, at = GetTime(), commodity = true, quoted = true }
+	ch.inMail = {}
+	W.fire("COMMODITY_PURCHASE_SUCCEEDED")
+	check(ch.inMail[CLOTH] and ch.inMail[CLOTH].n == 7, "a purchase on its way when the pause began is recorded")
+	O.inflight = { id = CLOTH, qty = 9, maxTotal = 900, total = 900, cap = 100, at = GetTime() - 11, commodity = true, quoted = true }
+	W.fire("COMMODITY_PURCHASE_SUCCEEDED")
+	check(ch.inMail[CLOTH].n == 7 and O.inflight == nil, "an answer long after is another addon's purchase: not counted")
+	-- the bank, and a sale from the mail
+	W.fire("BANKFRAME_OPENED")
+	check(CB.Bank.open == true, "the bank is still read")
+	W.fire("BANKFRAME_CLOSED")
+	local sold = #S.sold
+	W.inbox = { { sender = "Horde Auction House", subject = "Auction successful: Bolt of Mageweave", money = 1710, daysLeft = 30,
+		invoice = { kind = "seller", itemName = "Bolt of Mageweave", buyer = "Bob", bid = 1800, buyout = 1800, deposit = 0, consignment = 90, count = 2 } } }
+	W.fire("MAIL_SHOW"); W.fire("MAIL_INBOX_UPDATE"); W.run(0.5)
+	TakeInboxMoney(1); W.run(1)
+	W.fire("MAIL_CLOSED")
+	check(#S.sold == sold + 1 and S.sold[#S.sold].n == 2, "a sale taken from the mail while paused is recorded")
+	check(#W.chat == chat, "nothing is said in chat for any of it")
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(5)
+	check(#W.calls == calls, "and nothing is sent to the auction house")
+	check(CB.Gate.Send(function() error("sent") end) == false, "G.Send refuses while paused")
+	local reads = 0
+	CB.On("AUCTION_HOUSE_SHOW", function() reads = reads + 1 end)
+	CB.SetPaused(false, true)
+	check(reads == 1, "resumed at an auction house that opened while paused: what its opening starts, starts then")
+	W.fire("AUCTION_HOUSE_CLOSED")
+	CB.Window.Hide(); CB.Order.frame:Hide()
+	W.inbox = {}
+	W.setBag(CLOTH, 0)
+end
+
+print("== (0.71.0) idle: the AH mode switch of Item Sniper calls SetIdle; never saved, and no red X")
+do
+	local b = _G.CraftingBuddyMinimapButton
+	W.chat = {}
+	W.slash("mode crafting")
+	check(lastChat("needs Item Sniper 1.188.0") ~= nil, "/cb mode without such an Item Sniper says so")
+	CB.Window.Show()
+	CB.SetIdle(true)
+	check(CB.paused and not CB.S().paused and not CB.UserPaused() and not _G.CraftingBuddyFrame:IsShown(), "idle works as Pause does, without the saved setting")
+	check(not b.cross[1]:IsShown(), "no red X")
+	CB.SetIdle(false)
+	check(not CB.paused and _G.CraftingBuddyFrame:IsShown(), "and the windows are back after")
+	CB.SetIdle(true); CB.SetIdle(false, true)
+	check(not _G.CraftingBuddyFrame:IsShown(), "closed by a switch at the auction house, a window does not open again as the house closes")
+	CB.Window.Hide()
+end
+
 print("== every OnEvent and OnUpdate handler, hook and binding of the addon asks CB.paused first")
 do
 	-- the convention this file protects: a handler that forgets the guard runs while paused. Core.lua's one event

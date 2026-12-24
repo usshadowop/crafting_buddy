@@ -523,8 +523,7 @@ function C.Duration(secs)
 end
 local timer = CreateFrame("Frame")
 pcall(timer.RegisterUnitEvent, timer, "UNIT_SPELLCAST_START", "player")
-timer:SetScript("OnEvent", function(_, _, unit, _, spellID)
-	if CB.paused then return end -- (0.16.0) paused: see Core.lua, "Pause"
+timer:SetScript("OnEvent", function(_, _, unit, _, spellID) -- (pause-exempt: a record, Core.lua "Pause")
 	if not CB.db or CB.Secret(spellID) or not R.Get(spellID) or Times()[spellID] then return end
 	-- (the first time: the cast bar's own length, until a batch gives the real pace)
 	local _, _, _, startMs, endMs = UnitCastingInfo("player")
@@ -533,8 +532,7 @@ end)
 
 local cast = CreateFrame("Frame")
 cast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
-	if CB.paused then return end -- (0.16.0: a craft made while paused is not recorded)
+cast:SetScript("OnEvent", function(_, _, unit, guid, spellID) -- (pause-exempt: a record, Core.lua "Pause")
 	if CB.Secret(unit) or CB.Secret(spellID) or unit ~= "player" or not CB.db then return end
 	local rec = R.Get(spellID)
 	if rec then
@@ -547,7 +545,7 @@ cast:SetScript("OnEvent", function(_, _, unit, guid, spellID)
 		if b and b.id == spellID and b.done >= b.n and not b.dinged then
 			b.dinged = true
 			-- (a moment later, once the bags have the output: is there a next craft to make?)
-			CB.After(0.3, function() if C.Next() then C.Ding() end end)
+			if not CB.paused then CB.After(0.3, function() if C.Next() then C.Ding() end end) end
 		end
 	end
 end)
@@ -564,8 +562,7 @@ C.BATCH_IDLE = 4
 -- (a cast that fails or is interrupted ends the batch at once)
 local stop = CreateFrame("Frame")
 for _, e in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED" }) do pcall(stop.RegisterUnitEvent, stop, e, "player") end
-stop:SetScript("OnEvent", function(_, _, unit, _, spellID)
-	if CB.paused then return end
+stop:SetScript("OnEvent", function(_, _, unit, _, spellID) -- (pause-exempt: a record, Core.lua "Pause")
 	local b = C.last
 	if b and (spellID == nil or CB.Secret(spellID) or spellID == b.id) then b.n = b.done end
 end)
@@ -579,6 +576,7 @@ wheelBtn:SetSize(1, 1)
 wheelBtn:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -50, 50)
 wheelBtn:RegisterForClicks("AnyDown")
 wheelBtn:SetScript("OnClick", function()
+	if CB.paused then return end
 	-- (the wheel does the next step: buy or post at the auction house, craft at a profession; Stock.lua)
 	if CB.Stock and CB.Stock.WheelWanted() then CB.Stock.Step() else C.Press() end
 end)
@@ -704,7 +702,7 @@ function C.ApplyWheel()
 	if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
 	if InCombatLockdown and InCombatLockdown() then return end
 	ClearOverrideBindings(owner)
-	if CB.db and ((CB.S().craftWheel and win:IsShown() and R.open) or (CB.Stock and CB.Stock.WheelWanted())) then
+	if CB.db and not CB.paused and ((CB.S().craftWheel and win:IsShown() and R.open) or (CB.Stock and CB.Stock.WheelWanted())) then
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELUP", "CraftingBuddyWheelButton")
 		SetOverrideBindingClick(owner, true, "MOUSEWHEELDOWN", "CraftingBuddyWheelButton")
 		-- (0.47.1, Jon: "scrolling to sell" did nothing) Item Sniper override-binds the plain wheel at the auction house
@@ -857,7 +855,8 @@ CB.On("CB_PRICES", function() C.Redraw() end)
 CB.On("CB_OPTIONS", function() C.ApplyWheel() end)
 CB.On("BAG_UPDATE_DELAYED", function() C.Redraw() end)
 CB.On("CB_CRAFTED", function() C.Redraw(); CB.After(0.4, function() C.Redraw() end) end) -- (each craft: the Left column counts down)
-CB.On("PLAYER_REGEN_ENABLED", function() C.ApplyWheel() end)
+CB.On("PLAYER_REGEN_ENABLED", function() C.ApplyWheel() end, true) -- (paused in a fight: the wheel is given back after it)
+CB.On("CB_PAUSED", function() C.ApplyWheel() end)
 CB.On("TRADE_SKILL_SHOW", function()
 	-- (Recipes.lua sets R.open on the same event; a moment later, so the list is read)
 	CB.After(0.6, function()

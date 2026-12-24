@@ -69,7 +69,7 @@ function B.Count(id)
 	return (mine and mine.items and mine.items[id] or 0) + (acc and acc.items and acc.items[id] or 0)
 end
 
-CB.On("BANKFRAME_OPENED", function() B.open = true; B.Scan() end)
+CB.On("BANKFRAME_OPENED", function() B.open = true; B.Scan() end, true)
 CB.On("BANKFRAME_CLOSED", function() B.open = false end)
-CB.On("PLAYERBANKSLOTS_CHANGED", function() B.Scan() end)
-CB.On("BAG_UPDATE_DELAYED", function() if B.open then B.Scan() end end)
+CB.On("PLAYERBANKSLOTS_CHANGED", function() B.Scan() end, true)
+CB.On("BAG_UPDATE_DELAYED", function() if B.open then B.Scan() end end, true)

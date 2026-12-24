@@ -36,7 +36,7 @@ function St.MyRate(id)
 	return sold / (sold + gone)
 end
 CB.On("CB_SALES", function(id, why)
-	if CB.paused or not (CB.db and id and why) then return end
+	if not (CB.db and id and why) then return end
 	local rate = St.MyRate(id)
 	if not rate then return end
 	local rates = S.DB().rates

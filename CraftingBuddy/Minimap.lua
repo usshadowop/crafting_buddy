@@ -7,6 +7,7 @@
 	* Shown to start with. The option "Show the minimap button" (settings window and Options > AddOns), or
 	  /cb minimap [on|off], hides or shows it.
 	* Paused (0.64.0, S23 in wow_addon_notes): a red X lies over the icon until Pause is unticked.
+	* Idle by the AH mode switch (0.71.0): the icon is grey, and a left click takes the auction house (Core.lua, "Pause").
 	* The icon is the .toc's IconTexture (the one the AddOns list shows).
 
 	Saved: settings.minimap (shown or not), settings.minimapAngle (degrees around the minimap, 0 = east, 90 = north).
@@ -45,6 +46,7 @@ do
 	icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
 	icon:SetSize(18, 18)
 	icon:SetPoint("CENTER", btn, "CENTER")
+	btn.icon = icon
 	local border = btn:CreateTexture(nil, "OVERLAY")
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetSize(50, 50)
@@ -80,7 +82,10 @@ function MM.Refresh()
 	if not CB.db then return end
 	MM.Place()
 	btn:SetShown(CB.S().minimap and true or false)
-	for _, bar in ipairs(btn.cross) do bar:SetShown(CB.paused and true or false) end
+	for _, bar in ipairs(btn.cross) do bar:SetShown(CB.UserPaused()) end
+	local idle = CB.IdleOnly()
+	if btn.icon.SetDesaturated then btn.icon:SetDesaturated(idle and true or false) end
+	btn.icon:SetAlpha(idle and 0.6 or 1)
 end
 CB.On("CB_LOGIN", function() MM.Refresh() end)
 CB.On("CB_OPTIONS", function() MM.Refresh() end)
@@ -88,15 +93,18 @@ CB.On("CB_PAUSED", function() MM.Refresh() end)
 
 btn:SetScript("OnClick", function(_, button)
 	-- (0.16.0) paused: either click opens the settings, where the Pause box is
-	if button == "RightButton" or CB.paused then CB.Options.ToggleWindow()
+	if button ~= "RightButton" and CB.IdleOnly() then CB.AHMode().set("crafting") -- (0.71.0) idle: this addon takes the auction house
+	elseif button == "RightButton" or CB.paused then CB.Options.ToggleWindow()
 	elseif IsShiftKeyDown and IsShiftKeyDown() and CB.Vendors then CB.Vendors.Toggle() -- (0.42.1, Jon) the Vendor finder
 	else CB.Window.Toggle() end
 end)
 btn:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 	GameTooltip:SetText("Crafting Buddy", 1, 1, 1)
-	GameTooltip:AddLine(CB.paused and "Paused. Click: the settings (untick Pause to resume)." or "Left-click: the main window.", 0.9, 0.9, 0.9)
+	GameTooltip:AddLine(CB.IdleOnly() and "Idle: Item Sniper has this auction house (AH mode). Left-click: switch to Crafting Buddy." or CB.paused and "Paused. Click: the settings (untick Pause to resume)." or "Left-click: the main window.", 0.9, 0.9, 0.9)
 	if not CB.paused then GameTooltip:AddLine("Shift-click: the Vendor finder.", 0.9, 0.9, 0.9) end
+	local mode = CB.AHMode()
+	if mode and mode.available() then GameTooltip:AddLine("AH mode: " .. mode.TEXT[mode.get()] .. " (/cb mode).", 0.6, 0.8, 1, true) end
 	GameTooltip:AddLine("Right-click: settings.", 0.9, 0.9, 0.9)
 	GameTooltip:AddLine("Drag: move it along the edge of the minimap.", 0.6, 0.6, 0.6)
 	GameTooltip:Show()

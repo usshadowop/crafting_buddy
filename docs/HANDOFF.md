@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-24, Crafting Buddy 0.70.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-24, Crafting Buddy 0.71.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.71.0 (with Item Sniper 1.188.0): records go on while paused (`CB.On` / `CB.After` with record = true; `Core.lua`,
+  "Pause"), and `CB.SetIdle`, called by Item Sniper's `AHMode.lua` (the AH mode switch; the choice is saved there).
+  Item Sniper's `tests/ahmode_run_tests.lua` runs both real addons together. **Not yet seen in game.**
 - 0.70.0: an X on each Selling row takes the item off the window (`Po.SetRemoved`, `CraftingBuddyDB.sellRemoved`): not
   read, posted or cancelled; the "Removed (n)" button lists them with a + to put back. `CraftingBuddy.Leftovers()`
   still gives them to Item Sniper. **Not yet seen in game.**

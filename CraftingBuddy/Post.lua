@@ -499,18 +499,23 @@ function CraftingBuddy_PostPressed(keystate)
 end
 BINDING_NAME_CRAFTINGBUDDY_POST = "Crafting Buddy: post the next crafted item"
 
+-- (0.71.0) our post the answer is about; an old one is given up (a post of Item Sniper's, made while we are idle, is not it)
+local function Inflight()
+	if Po.inflight and CB.paused and GetTime() - Po.inflight.at > Po.TIMEOUT then Po.inflight = nil end
+	return Po.inflight
+end
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
-	if not Po.inflight then return end
+	if not Inflight() then return end
 	if CB.Log then CB.Log("post", "posted %d %s at %s", Po.inflight.n or 1, CB.ItemLabel(Po.inflight.id), Money(Po.inflight.price or 0)) end
 	Po.inflight, G.hold = nil, nil
 	Po.Redraw()
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_POST_ERROR", function()
-	if not Po.inflight then return end
+	if not Inflight() then return end
 	Print("the post of %s failed.", CB.ItemLabel(Po.inflight.id))
 	Po.inflight, G.hold = nil, nil
 	Po.Redraw()
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_CLOSED", function() Po.pending, Po.inflight = nil, nil end)
 
 -- keep the shown lines' prices fresh while the window is open at the auction house

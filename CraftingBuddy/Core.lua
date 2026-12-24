@@ -57,7 +57,8 @@ function CB.InitDB()
 	Table(db, "vendorBuy")  -- [itemID] = { unit, t, limited }: what a vendor charged, as seen
 	db.settingsVersion = db.settingsVersion or 1
 	CB.CheckSettings(s)
-	CB.paused = s.paused and true or false
+	CB.pausedByUser = s.paused and true or false
+	CB.paused = CB.pausedByUser or CB.idle
 	-- (2, 0.15.2) crafts were all filed as "craft"; now only the queue's outputs are. Older lots of anything that
 	-- is not the output of a ticked recipe or a stock target become "made" (still costed, not offered for sale);
 	-- this runs at CB_LOADED, once the recipes and the queue can be read
@@ -136,18 +137,35 @@ end
 -------------------------------------------------------------------------------
 
 local listeners = {}
+local records = {} -- [listener] = true: it keeps the books, so it runs while paused too (0.71.0, "Pause" below)
 local ev = CreateFrame("Frame")
+-- (0.71.0) the AH mode switch lives in Item Sniper (its AHMode.lua); nil without a build that has it
+function CB.AHMode()
+	local IS = CB.ItemSniper()
+	return IS and type(IS.AHMode) == "table" and IS.AHMode or nil
+end
 ev:SetScript("OnEvent", function(_, event, ...)
-	if CB.paused and not CB.PAUSE_OK[event] then return end -- (0.16.0) paused: nothing but loading and "closed" events
-	if CB.ASK_EVENT(event) then CB.Ask() end -- (0.49.0, S20) the player's own act: its lines show even asleep
-	for _, fn in ipairs(listeners[event] or {}) do fn(...) end
+	local mode = CB.AHMode()
+	if event == "AUCTION_HOUSE_SHOW" then
+		if mode then mode.house(true) end -- (whose auction house is it? Before anything starts)
+		CB.missedHouse = CB.paused
+	end
+	local all = not CB.paused or CB.PAUSE_OK[event] -- (0.16.0) paused: nothing but loading, "closed" events and the records
+	if not CB.paused and CB.ASK_EVENT(event) then CB.Ask() end -- (0.49.0, S20) the player's own act: its lines show even asleep
+	for _, fn in ipairs(listeners[event] or {}) do if all or records[fn] then fn(...) end end
+	if event == "AUCTION_HOUSE_CLOSED" then
+		CB.missedHouse = false
+		if mode then mode.house(false) end
+	end
 end)
 -- (0.49.0, S20) events that follow the player's own act: mail, money, crafting, a vendor, the profession window
 function CB.ASK_EVENT(event)
 	return event:find("^MAIL_") or event:find("^MERCHANT_") or event:find("^TRADE_SKILL") or event:find("^UNIT_SPELLCAST")
 		or event == "PLAYER_MONEY" or event == "CLOSE_INBOX_ITEM" or event == "UI_ERROR_MESSAGE"
 end
-function CB.On(event, fn)
+-- record = true: fn only writes down what happened, and runs while paused as well
+function CB.On(event, fn, record)
+	if record then records[fn] = true end
 	if not listeners[event] then
 		listeners[event] = {}
 		pcall(ev.RegisterEvent, ev, event) -- (an event this client does not have is left out)
@@ -182,17 +200,17 @@ end
 local timers = {}
 local tf = CreateFrame("Frame")
 tf:SetScript("OnUpdate", function()
-	if CB.paused then return end -- (0.16.0) a paused addon's timers wait; they run once it resumes
+	-- (0.16.0) a paused addon's timers wait, the records' excepted; they run once it resumes
 	if #timers == 0 then return end
 	local now = GetTime()
 	local due = {}
 	local i = 1
 	while i <= #timers do
-		if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) else i = i + 1 end
+		if timers[i].at <= now and (timers[i].record or not CB.paused) then due[#due + 1] = table.remove(timers, i) else i = i + 1 end
 	end
 	for _, t in ipairs(due) do t.fn() end
 end)
-function CB.After(seconds, fn) timers[#timers + 1] = { at = GetTime() + (seconds or 0), fn = fn } end
+function CB.After(seconds, fn, record) timers[#timers + 1] = { at = GetTime() + (seconds or 0), fn = fn, record = record } end
 
 -- a function run every `seconds` (from the first frame on), for as long as the game runs
 function CB.Every(seconds, fn)
@@ -231,7 +249,7 @@ function CB.Print(fmt, ...)
 		CB.saidN = 0
 		for k, t in pairs(CB.said) do if now - t >= CB.REPEAT_QUIET then CB.said[k] = nil end end
 	end
-	local quiet = CB.Awake and not CB.Awake() and not CB.Asking()
+	local quiet = (CB.paused or CB.Awake and not CB.Awake()) and not CB.Asking()
 	if DEFAULT_CHAT_FRAME and not quiet then DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffCrafting Buddy:|r " .. msg) end
 	-- (0.32.0, Jon) every chat line goes into the log too (the "Chat messages" kind; a warning in orange or red: "Errors")
 	if CB.Log and not CB.logging then
@@ -399,11 +417,17 @@ end
 
 -------------------------------------------------------------------------------
 -- Pause (0.16.0; the owner's standard for every addon: research/OFF-SWITCH.md in wow_addon_notes). Ticked, the
--- addon does nothing: no event reaches a listener (CB.PAUSE_OK excepted), no timer runs, no key binding, no hook
--- records anything, every window hides and none opens, until it is unticked. No /reload either way. The setting is
+-- addon does nothing: no event reaches a listener (CB.PAUSE_OK and the records excepted), no timer runs, no key
+-- binding, every window hides and none opens, until it is unticked. No /reload either way. The setting is
 -- saved, so a paused addon stays paused over a /reload. The switch stays within reach while paused: the settings
 -- window (the minimap button's right click), the page under Options > AddOns, and /cb pause.
--- CB.paused is the saved value cached as a plain boolean: every handler reads it, so it costs one table read.
+-- (0.71.0, Jon, 2026-12-24: he does not want to pause and lose the records) Paused, the books are still kept, quietly:
+-- purchases already confirmed, sales and returns from the mail, posts and cancels by whoever makes them, crafts, vendor
+-- buys, the bank, your auctions when anyone reads them. Those listeners are given to CB.On / CB.After with record =
+-- true. None of them sends anything (G.Send refuses while paused).
+-- (0.71.0) The addon is off for one of two reasons: the player's own Pause (settings.paused, saved), or idle, the AH
+-- mode switch having given this auction house to Item Sniper (CB.idle, never saved; Item Sniper's AHMode.lua decides
+-- and calls CB.SetIdle). CB.paused is true for either: every handler reads it, so it costs one table read.
 -------------------------------------------------------------------------------
 
 CB.paused = false
@@ -415,33 +439,79 @@ CB.PAUSE_OK = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD 
 
 function CB.Paused() return CB.paused end
 
-local pausedWindows = {} -- the windows that were open when the pause began, opened again when it ends
-function CB.SetPaused(on, quiet)
-	on = on and true or false
-	CB.S().paused = on
+CB.idle = false
+function CB.UserPaused() return CB.S().paused and true or false end
+function CB.IdleOnly() return CB.idle and not CB.UserPaused() end
+
+local pausedWindows = {} -- the windows that were open when the addon went off, opened again when it comes back on
+local hidByHouse -- they were closed by the auction house opening (not by a click)
+
+-- brings CB.paused in line with the two reasons. house: the auction house opening or closing is the cause
+local function Sync(house)
+	local on = CB.UserPaused() or CB.idle
 	if CB.paused == on then return end
 	CB.paused = on
-	if CB.Log then CB.Log("pause", on and "paused" or "resumed") end
 	local UI, O = CB.UI, CB.Options
 	local settings = O and O.window
 	if on then
-		pausedWindows = {}
+		pausedWindows, hidByHouse = {}, house
 		for _, win in ipairs(UI and UI.windows or {}) do
 			if win ~= settings and win:IsShown() then pausedWindows[#pausedWindows + 1] = win; win:Hide() end
 		end
-		if not quiet then CB.Print("paused: nothing runs and no window opens until Pause is unticked (the settings, or /cb pause off).") end
+		-- (a purchase not yet confirmed is let go: nothing is bought from here on)
+		local Or = CB.Order
+		if Or then
+			Or.prep = nil
+			local f = Or.inflight
+			if f and f.commodity and not f.quoted then Or.inflight, CB.Gate.hold = nil, nil end
+		end
 	else
-		for _, win in ipairs(pausedWindows) do win:Show() end
+		-- (leaving the auction house after a switch by hand opens nothing: only what its opening had closed comes back)
+		if not house or hidByHouse then for _, win in ipairs(pausedWindows) do win:Show() end end
 		pausedWindows = {}
-		if not quiet then CB.Print("resumed.") end
+		if CB.missedHouse then -- the auction house opened meanwhile: what its opening starts, starts now
+			CB.missedHouse = false
+			for _, fn in ipairs(listeners.AUCTION_HOUSE_SHOW or {}) do if not records[fn] then fn() end end
+		end
 	end
 	if O and O.RefreshAll then O.RefreshAll() end
 	CB.Fire("CB_PAUSED", on)
+	if not on then CB.Fire("CB_RECIPES") end -- (what was recorded meanwhile is drawn)
+end
+
+-- the AH mode switch (called by Item Sniper's AHMode.lua)
+function CB.SetIdle(on, house)
+	on = on and true or false
+	if CB.idle == on then return end
+	CB.idle = on
+	if CB.Log and not CB.UserPaused() then CB.Log("pause", on and "idle: Item Sniper has the auction house (AH mode)" or "no longer idle") end
+	Sync(house)
+	if CB.Minimap and CB.Minimap.Refresh then CB.Minimap.Refresh() end
+end
+
+-- the player's own switch
+function CB.SetPaused(on, quiet)
+	on = on and true or false
+	local was = CB.pausedByUser or false
+	CB.S().paused = on
+	CB.pausedByUser = on
+	if was == on then return end
+	if CB.Log then CB.Log("pause", on and "paused" or "resumed") end
+	if on then Sync() end
+	local mode = CB.AHMode()
+	if mode then mode.apply() end -- (who is idle follows from who is paused)
+	Sync()
+	if CB.Minimap and CB.Minimap.Refresh then CB.Minimap.Refresh() end
+	if quiet then return end
+	CB.Ask()
+	if on then CB.Print("paused: nothing runs and no window opens until Pause is unticked (the settings, or /cb pause off). Purchases, sales, posts, crafts and mail are still recorded.")
+	elseif CB.paused then CB.Print("resumed, but idle at this auction house: Item Sniper has it (AH mode). /cb mode crafting switches.")
+	else CB.Print("resumed.") end
 end
 
 CB.AddOption({ header = "Pause" })
 CB.AddOption({ key = "paused", kind = "check", label = "Pause Crafting Buddy", default = false,
-	help = "Switches the whole addon off without disabling it in the AddOns list and without a /reload: nothing is read, bought, crafted or posted, no key does anything, and no window opens, until this is unticked. Settings stay within reach: this window, Options > AddOns > Crafting Buddy, and /cb pause.",
+	help = "Switches the whole addon off without disabling it in the AddOns list and without a /reload: nothing is read, bought, crafted or posted, no key does anything, and no window opens, until this is unticked. The records go on: purchases, sales, posts, cancels, crafts and mail are still counted. Settings stay within reach: this window, Options > AddOns > Crafting Buddy, and /cb pause.",
 	onChange = function(v) CB.SetPaused(v) end })
 
 -------------------------------------------------------------------------------
@@ -469,12 +539,17 @@ function CB.Command(word, fn, help)
 	CB.commands[word] = { fn = fn, help = help }
 end
 
-local PAUSED_OK_WORDS = { pause = true, options = true, version = true, help = true }
+local PAUSED_OK_WORDS = { pause = true, mode = true, options = true, version = true, help = true }
 function CB.Slash(msg)
 	CB.Ask()
 	local word, rest = CB.Trim(msg):match("^(%S*)%s*(.-)$")
 	word = (word or ""):lower()
 	if CB.paused and not PAUSED_OK_WORDS[word] then
+		if CB.IdleOnly() then -- (0.71.0) idle: asking for the window is asking for the auction house
+			if word == "" then CB.AHMode().set("crafting")
+			else CB.Print("idle at this auction house: Item Sniper has it (AH mode). /cb mode crafting switches.") end
+			return
+		end
 		-- (0.16.0) paused: no command works but the ones that reach the switch; a bare /cb opens the settings
 		CB.Print("paused. /cb pause off (or untick Pause in the settings) resumes it.")
 		if word == "" and CB.Options then CB.Options.ToggleWindow() end
@@ -504,6 +579,17 @@ CB.Command("pause", function(rest)
 	local a = CB.Trim(rest):lower()
 	if a == "on" then CB.SetPaused(true)
 	elseif a == "off" then CB.SetPaused(false)
-	elseif a == "" then CB.SetPaused(not CB.paused)
-	else CB.Print("/cb pause [on | off] (now %s)", CB.paused and "paused" or "running") end
+	elseif a == "" then CB.SetPaused(not CB.UserPaused())
+	else CB.Print("/cb pause [on | off] (now %s)", CB.UserPaused() and "paused" or CB.idle and "idle: AH mode" or "running") end
 end, "pause [on|off] - switch the whole addon off or on without a /reload (also Pause in the settings)")
+CB.Command("mode", function(rest)
+	local mode = CB.AHMode()
+	if mode then mode.slash(rest) else CB.Print("the AH mode switch needs Item Sniper 1.188.0 or newer enabled beside Crafting Buddy.") end
+end, "mode [sniper|crafting|both] - which addon works at the auction house, Item Sniper or this; the idle one goes on recording")
+-- the switch on the windows used at the auction house
+CB.On("CB_LOGIN", function()
+	local mode = CB.AHMode()
+	if not mode then return end
+	mode.attach(CB.Window.frame)
+	mode.attach(CB.Order.frame)
+end)

@@ -165,7 +165,7 @@ function L.OnMerchantBuy(index, qty)
 	if CB.Sales and CB.Sales.Spent then CB.Sales.Spent(id, qty, price / stack * qty, "vendor") end
 	if CB.Log then CB.Log("vendor", "bought %d %s from a vendor for %s", qty, CB.ItemLabel(id), CB.Money(price / stack * qty)) end
 end
-if hooksecurefunc and type(_G.BuyMerchantItem) == "function" then hooksecurefunc("BuyMerchantItem", function(i, q) if not CB.paused then L.OnMerchantBuy(i, q) end end) end
+if hooksecurefunc and type(_G.BuyMerchantItem) == "function" then hooksecurefunc("BuyMerchantItem", function(i, q) L.OnMerchantBuy(i, q) end) end -- (pause-exempt: a record, Core.lua "Pause")
 
 CB.Command("cost", function(rest)
 	local name, money = CB.Trim(rest):match("^(.-)%s+(%S+)$")

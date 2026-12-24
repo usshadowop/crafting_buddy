@@ -4,6 +4,29 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.71.0
+
+**Choose Item Sniper or Crafting Buddy at the auction house, and keep the records either way (your ask of 2026-12-24).**
+The switch needs Item Sniper 1.188.0 beside it.
+
+- **New: the AH mode switch.** Three small buttons on the top edge of the main window, the Shopping window and Item
+  Sniper's window: Sniper, Crafting, Both. The addon you pick works at the auction house; the other one is idle there:
+  it sends nothing, its windows close, its keys and scroll do nothing. Away from the auction house both work. Also
+  `/cb mode sniper | crafting | both`, and a left click on the grey minimap icon of the idle addon, or a bare `/cb`,
+  switches to it. It starts on Both, which is how it was before.
+- **Changed: Pause no longer stops the records.** Before, a paused Crafting Buddy recorded nothing. Now, paused or idle,
+  it still counts purchases already confirmed, sales and returns from the mail, posts and cancels (whoever makes them),
+  crafts, reagents bought from a vendor, the bank, and your auctions whenever they are read; the ledger correction runs
+  too. It does so without chat lines; the log has them. Pause still stops reading prices, buying, crafting, posting,
+  keys and windows.
+- **Changed: "Sell in Item Sniper" while Item Sniper is idle** switches the auction house to Item Sniper.
+- **Fixed: the scroll wheel stayed taken while paused** when a profession window was open.
+
+Watch for: whether the three buttons cover anything you need above a window. Not tested in game (the fake client only,
+with both real addons loaded together). Saved settings: nothing new (the choice is saved by Item Sniper).
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
 ## 0.70.0
 
 **An X on every row of the Selling window (your ask of 2026-12-24).**
@@ -20,7 +43,7 @@ still count as stock. "Sell in Item Sniper" still lists it.
 
 Not tested in game (the fake client only). Saved settings: a new table, `sellRemoved`; nothing else changed.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/2cf5f9e7ddf1f700b5c060ece231ccc47a755e6b.zip
 
 ## 0.69.0
 

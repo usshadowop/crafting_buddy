@@ -176,7 +176,7 @@ CB.On("COMMODITY_SEARCH_RESULTS_RECEIVED", function() if CB.paused then return e
 CB.On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) if CB.paused then return end OnRows(itemID) end)
 CB.On("ITEM_SEARCH_RESULTS_UPDATED", function(key) if CB.paused then return end OnRows(key, true) end)
 CB.On("ITEM_SEARCH_RESULTS_ADDED", function(key) if CB.paused then return end OnRows(key, true) end)
-CB.On("AUCTION_HOUSE_CLOSED", function() if CB.paused then return end Cn.reading = nil end)
+CB.On("AUCTION_HOUSE_CLOSED", function() Cn.reading = nil end)
 
 -- the next item whose listings are older than `age` seconds
 function Cn.NextToRead(age)

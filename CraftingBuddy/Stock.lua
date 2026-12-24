@@ -308,7 +308,7 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	if CB.Sales and CB.Sales.Reconcile then CB.Sales.Reconcile() end
 	CB.Fire("CB_ONAH")
 	St.Run()
-end)
+end, true) -- (a record: it runs while paused)
 -- (0.38.1) An auction that has left the list without being sold or cancelled has expired: its items are on their
 -- way back by mail. They count as in the mail at once (as a cancel's do), so Auto does not restock what is coming
 -- back; opening the mailbox puts the true count. ch.ownedSeen[auctionID] = { id, n, ends, sold } is the last list.
@@ -353,10 +353,11 @@ function St.ForgetOwned(auctionID)
 	ch.inMail[e.id] = m
 end
 if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.CancelAuction then
-	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID) if not CB.paused then St.ForgetOwned(auctionID) end end)
+	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID) St.ForgetOwned(auctionID) end) -- (pause-exempt: a record, Core.lua "Pause")
 end
 
 CB.On("AUCTION_HOUSE_SHOW", function() St.wantOwned = true end)
+CB.On("CB_PAUSED", function(on) if not on and G.open then St.wantOwned = true end end)
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function() CB.After(1, function() St.wantOwned = true end) end)
 CB.Every(1, function()
 	if St.wantOwned and G.open and not (CB.Order.WantsGate and CB.Order.WantsGate()) then St.ReadOwned() end

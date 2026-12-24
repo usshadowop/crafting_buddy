@@ -151,7 +151,8 @@ do
 			local name = msg:match(pat)
 			if name then S.SoldByChat(name) return end
 		end
-	end)
+	end, true)
+
 end
 -- sales waiting in the mail since a time, per item: { n, net (after the cut; nil while a price is unknown), cost
 -- (nil while the ledger has no cost) }, and the totals
@@ -200,8 +201,8 @@ end
 -- the auctions you have up, as last read (auctionID -> { id, n }): for cancels made by any addon or by hand
 S.owned = {}
 if hooksecurefunc and C_AuctionHouse and C_AuctionHouse.CancelAuction then
-	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID)
-		if CB.paused or not CB.db then return end
+	hooksecurefunc(C_AuctionHouse, "CancelAuction", function(auctionID) -- (pause-exempt: a record, Core.lua "Pause")
+		if not CB.db then return end
 		local a = S.owned[auctionID]
 		if not (a and S.Known(a.id)) then return end
 		S.owned[auctionID] = nil
@@ -315,7 +316,7 @@ end
 
 -- the inbox now against the last look: what left it was taken
 function S.MailChanged()
-	if CB.paused or not CB.db then S.snap = nil return end -- (0.16.0: a paused addon records nothing)
+	if not CB.db then S.snap = nil return end
 	local now = S.Snap()
 	local was = S.snap
 	S.snap = now
@@ -336,8 +337,8 @@ function S.MailChanged()
 		end
 	end
 end
-CB.On("MAIL_SHOW", function() S.mailOpen = true; S.snap = nil; CB.After(0, S.MailChanged) end)
-CB.On("MAIL_INBOX_UPDATE", function() S.taking = nil; S.MailChanged() end)
+CB.On("MAIL_SHOW", function() S.mailOpen = true; S.snap = nil; CB.After(0, S.MailChanged, true) end, true)
+CB.On("MAIL_INBOX_UPDATE", function() S.taking = nil; S.MailChanged() end, true)
 CB.On("MAIL_CLOSED", function() S.mailOpen = false; S.taking = nil; S.MailChanged(); S.snap = nil end)
 
 -- (0.56.0, Jon: "queue collecting from the mailbox as an auto scroll action, so I don't have to close my windows")
@@ -375,7 +376,7 @@ end
 CB.Command("collect", function() S.TakeNextMail() end, "collect - take the next auction house mail (at the mailbox)")
 -- a take of ours or any addon's: look at the inbox once more first, so the mail being taken is in the last look
 local function BeforeTake()
-	if CB.paused or not CB.db then return end
+	if not CB.db then return end
 	S.tookAt = GetTime()
 	if S.snap then
 		-- what the last look lacked is added (it came since); what left it already is counted first
@@ -386,7 +387,7 @@ local function BeforeTake()
 end
 if hooksecurefunc then
 	for _, fn in ipairs({ "TakeInboxMoney", "TakeInboxItem", "AutoLootMailItem" }) do
-		if type(_G[fn]) == "function" then hooksecurefunc(fn, function() if not CB.paused then BeforeTake() end end) end
+		if type(_G[fn]) == "function" then hooksecurefunc(fn, function() BeforeTake() end) end -- (pause-exempt: a record, Core.lua "Pause")
 	end
 end
 
@@ -420,7 +421,7 @@ local function OnPost(kind, confirm, loc, duration, qty, a, b)
 	S.posting[#S.posting + 1] = { id = id, n = qty or 1, unit = unit, duration = duration, deposit = Deposit(kind, loc, id, duration, qty or 1), at = GetTime() }
 end
 if hooksecurefunc and C_AuctionHouse then
-	local function Hook(name, kind, confirm) hooksecurefunc(C_AuctionHouse, name, function(...) if not CB.paused then OnPost(kind, confirm, ...) end end) end -- (0.16.0: not while paused)
+	local function Hook(name, kind, confirm) hooksecurefunc(C_AuctionHouse, name, function(...) OnPost(kind, confirm, ...) end) end -- (pause-exempt: a record, Core.lua "Pause")
 	Hook("PostCommodity", "commodity", false)
 	Hook("ConfirmPostCommodity", "commodity", true)
 	Hook("PostItem", "item", false)
@@ -432,8 +433,8 @@ CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
 	if not p then return end
 	table.insert(DB().posted, { t = time(), id = p.id, n = p.n, unit = p.unit, deposit = p.deposit, ch = CB.CharKey() })
 	CB.Fire("CB_SALES", p.id)
-end)
-CB.On("AUCTION_HOUSE_POST_ERROR", function() table.remove(S.posting, 1) end)
+end, true) -- (a record: it runs while paused)
+CB.On("AUCTION_HOUSE_POST_ERROR", function() table.remove(S.posting, 1) end, true)
 CB.On("AUCTION_HOUSE_CLOSED", function() S.posting = {} end)
 
 -------------------------------------------------------------------------------
@@ -717,7 +718,7 @@ CB.On("CB_SALES", function(id) if id then S.short[id] = nil end end)
 -- Run after each read of your auctions (the On AH count is right then), and only once the bank has been read at
 -- least once. Returns the units taken off.
 function S.Reconcile()
-	if CB.paused or not CB.db then return 0 end
+	if not CB.db then return 0 end
 	local ch = CB.Char()
 	if not (ch.bank and ch.bank.at) then return 0 end
 	S.SettleWaiting()
@@ -761,4 +762,4 @@ function S.Reconcile()
 	return total
 end
 -- at login too: the repairs that need no read of your auctions (a /reload brings dropped lots back at once)
-CB.On("CB_LOADED", function() CB.After(3, function() if CB.db and not CB.paused then S.SettleWaiting(); S.Restore() end end) end)
+CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then S.SettleWaiting(); S.Restore() end end, true) end)

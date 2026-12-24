@@ -500,7 +500,7 @@ function O.Bought(id, qty, total)
 	if CB.Ledger then CB.Ledger.Add(id, qty, total / qty, "ah") end
 	O.spent = (O.spent or 0) + total
 	if CB.Sales and CB.Sales.Spent then CB.Sales.Spent(id, qty, total, "ah") end
-	if CB.S().buySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.LOOT_WINDOW_COIN_SOUND, "Master") end
+	if CB.S().buySound and SOUNDKIT and not CB.paused then pcall(PlaySound, SOUNDKIT.LOOT_WINDOW_COIN_SOUND, "Master") end
 	Print("bought %d %s for %s (%s each).", qty, CB.ItemLabel(id), Money(total), Money(total / qty))
 	if CB.Log then CB.Log("buy", "bought %d %s for %s (%s each) at the auction house", qty, CB.ItemLabel(id), Money(total), Money(total / qty)) end
 	O.Build()
@@ -532,31 +532,38 @@ CB.On("COMMODITY_PRICE_UNAVAILABLE", function()
 	G.hold = GetTime() + O.FAIL_WAIT
 	O.Redraw()
 end)
+-- (0.71.0) our purchase the answer is about. While paused nothing gives an unanswered one up (the timer below waits),
+-- so its age is looked at here: Item Sniper's purchases, made while we are idle, are not ours to count
+local function Inflight()
+	local f = O.inflight
+	if f and CB.paused and GetTime() - f.at > 10 then O.inflight = nil return nil end
+	return f
+end
 CB.On("COMMODITY_PURCHASE_SUCCEEDED", function()
-	local f = O.inflight
+	local f = Inflight()
 	if f and f.commodity then O.Bought(f.id, f.qty, f.total or f.maxTotal) end
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("COMMODITY_PURCHASE_FAILED", function()
-	local f = O.inflight
+	local f = Inflight()
 	if not (f and f.commodity) then return end
 	Print("|cffff8800the purchase of %d %s failed (someone bought some of those units first). Press again.|r", f.qty, CB.ItemLabel(f.id))
 	O.inflight = nil
 	G.hold = GetTime() + O.FAIL_WAIT
 	O.Redraw()
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
-	local f = O.inflight
+	local f = Inflight()
 	if f and not f.commodity and f.auctionID == auctionID then O.Bought(f.id, 1, f.total) end
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_SHOW_ERROR", function()
-	local f = O.inflight
+	local f = Inflight()
 	if f and not f.commodity then
 		Print("|cffff8800the auction house refused the purchase of %s.|r", CB.ItemLabel(f.id))
 		O.inflight = nil
 		G.hold = GetTime() + O.FAIL_WAIT
 		O.Redraw()
 	end
-end)
+end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_CLOSED", function() O.inflight, O.prep, O.reading, O.want = nil, nil, nil, nil; O.searched = {} end)
 -- a purchase whose answer never came is given up after 10 s
 CB.Every(1, function() if O.inflight and GetTime() - O.inflight.at > 10 then O.inflight = nil; G.hold = nil; O.Redraw() end end)
@@ -590,7 +597,7 @@ function O.ReadInbox()
 	end
 	if changed then CB.Fire("CB_RECIPES") end
 end
-CB.On("MAIL_INBOX_UPDATE", function() O.ReadInbox() end)
+CB.On("MAIL_INBOX_UPDATE", function() O.ReadInbox() end, true)
 
 -------------------------------------------------------------------------------
 -- Buying the vendor lines at an open vendor (a click of yours)

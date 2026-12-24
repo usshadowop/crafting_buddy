@@ -142,6 +142,7 @@ end
 -- why not to send now, or nil. opts.press: a key press or click of ours (your hand does not count)
 function G.Busy(opts)
 	if not G.open then return "closed" end
+	if CB.paused then return "asleep" end
 	if CB.Awake and not CB.Awake() then return "asleep" end -- (0.49.0, S20)
 	if G.hold and GetTime() < G.hold then return "ours" end
 	if C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then return "gate" end
@@ -168,6 +169,7 @@ end
 
 -- send one of ours: fn makes the call; it is marked as ours so that it does not count as someone else's
 function G.Send(fn)
+	if CB.paused then return false end -- (0.71.0) paused or idle: the records run, but nothing is sent
 	if CB.Awake and not CB.Awake() then return false end -- (0.49.0, S20) asleep: nothing to the auction house
 	G.mine = true
 	local ok, err = pcall(fn)
@@ -177,5 +179,5 @@ function G.Send(fn)
 	return ok
 end
 
-CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame() end)
+CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame() end, true)
 CB.On("AUCTION_HOUSE_CLOSED", function() G.open = false; G.hold = nil end)
