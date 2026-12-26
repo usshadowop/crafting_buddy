@@ -328,6 +328,56 @@ do
 	S.short = {}
 end
 
+print("== (0.73.0) a sale is counted once: its mail, what waited for it and what was booked, matched by price")
+do
+	local function count() return #S.DB().sold end
+	local function wait(k, id, n, price, booked, days) S.DB().soldWaiting[k] = { id = id, n = n, t = time() - (days or 0) * 86400, price = price, house = "faction", booked = booked } end
+	CB.db.ledger.lots[GLOVES] = nil; L.Add(GLOVES, 6, 10200, "craft")
+	S.DB().soldWaiting = {}
+	-- a sale booked long ago does not swallow the mail of another one
+	wait(1, GLOVES, 1, 14997, true, 7); wait(2, GLOVES, 1, 23987)
+	local before = count()
+	check(S.Record("Black Mageweave Gloves", 1, 23987, 1199) ~= nil and count() == before + 1 and S.DB().soldWaiting[2] == nil and S.DB().soldWaiting[1] ~= nil,
+		"a mail at another price than the booked sale is a sale, and its own entry waits no longer")
+	check(S.Record("Black Mageweave Gloves", 1, 14997, 749) == nil and count() == before + 1 and S.DB().soldWaiting[1] == nil, "the booked one's mail is not counted again")
+	-- the entry at the mail's price goes, not the oldest
+	wait(3, GLOVES, 1, 20000, nil, 1); wait(4, GLOVES, 1, 21000)
+	S.Record("Black Mageweave Gloves", 1, 21000, 1050)
+	check(S.DB().soldWaiting[4] == nil and S.DB().soldWaiting[3] ~= nil, "of two that wait, the one at the mail's price goes")
+	-- an entry the tab had no price for was never written down: its mail is a sale
+	S.DB().soldWaiting = {}
+	wait(5, GLOVES, 1, nil, true, 3)
+	before = count()
+	check(S.Record("Black Mageweave Gloves", 1, 22000, 1100) ~= nil and count() == before + 1, "booked without a price: its mail is counted")
+	-- one mail for several auctions
+	S.DB().soldWaiting = {}
+	wait(6, GLOVES, 20, 3980, nil, 1); wait(7, GLOVES, 20, 3980, nil, 1); wait(8, GLOVES, 8, 1592, nil, 1); wait(9, GLOVES, 20, 4020, nil, 1); wait(10, GLOVES, 30, 5970)
+	S.Record("Black Mageweave Gloves", 68, 13532, 676)
+	check(S.WaitingUnits(GLOVES) == 30 and S.DB().soldWaiting[9] ~= nil and S.DB().soldWaiting[10].n == 10 and math.abs(S.DB().soldWaiting[10].price - 1990) < 1,
+		"a mail of 68 units takes 68 off what waits, those at its price first (" .. S.WaitingUnits(GLOVES) .. " left)")
+	-- part of a mail booked already: the rest is a sale
+	S.DB().soldWaiting = {}
+	wait(11, GLOVES, 20, 4000, true, 3)
+	local sale = S.Record("Black Mageweave Gloves", 50, 10000, 500)
+	check(sale and sale.n == 30 and sale.gross == 6000 and sale.cut == 300 and S.DB().soldWaiting[11] == nil, "20 of a mail's 50 were booked: the other 30 are the sale")
+	S.DB().soldWaiting = {}
+
+	-- the sales counted wrongly before are put right, once
+	local keep, unknown = S.DB().sold, L.DB().unknown[GLOVES]
+	S.DB().sold = { { t = 100, id = GLOVES, n = 1, gross = 500, cut = 25, cost = 100, ch = "me" }, { t = 200, id = GLOVES, n = 1, gross = 500, cut = 25, cost = 0, unknown = 1, booked = true, ch = "me" } }
+	L.DB().unknown[GLOVES] = 3
+	S.DB().soldWaiting = { a = { id = GLOVES, n = 1, t = 200, price = 500, booked = true }, b = { id = GLOVES, n = 1, t = 900, price = 500 } }
+	local fix = { id = "t1", before = 300, drop = { { GLOVES, 200, 1, 501.5 } }, add = { { GLOVES, 150, 700, 35, 90 } } }
+	check(S.Repair(fix) == nil and count() == 2, "a record that is not the one expected is left alone")
+	fix.id, fix.drop[1][4] = "t2", 500
+	check(S.Repair(fix) == 1 and count() == 2 and S.DB().sold[2].t == 150 and S.DB().sold[2].cost == 90 and S.DB().sold[2].ch == "me", "the second copy goes, the missing sale is put in, in order of time")
+	check(L.DB().unknown[GLOVES] == 2 and S.DB().soldWaiting.a == nil and S.DB().soldWaiting.b ~= nil, "its unit of unknown cost goes, and what waited for a mail long taken")
+	check(S.Repair(fix) == nil and count() == 2, "once")
+	check(S.Repair(S.FIX) == nil and S.DB().repairs[S.FIX.id] == false, "the owner's repair does nothing in a record that is not his")
+	S.DB().sold, L.DB().unknown[GLOVES], S.DB().soldWaiting = keep, unknown, {}
+	CB.db.ledger.lots[GLOVES] = nil
+end
+
 print("== (0.56.0) at the mailbox the step key and the wheel take the next auction house mail")
 do
 	local St = CB.Stock

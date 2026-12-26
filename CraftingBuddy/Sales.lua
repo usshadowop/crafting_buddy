@@ -89,13 +89,16 @@ end
 function S.Record(name, n, gross, cut, t)
 	local id = S.IdOf(name)
 	if not (id and S.Known(id)) then return nil end
-	if S.TakeBooked and S.TakeBooked(id, n) then return nil end -- (0.67.0) its sale was booked from the Auctions tab
+	-- (0.67.0) units whose sale was booked from the Auctions tab already; what is left of the mail is a sale (0.73.0)
+	local booked = S.TakeBooked(id, n, gross)
+	if booked >= n then return nil end
+	if booked > 0 then gross, cut, n = gross * (n - booked) / n, (cut or 0) * (n - booked) / n, n - booked end
 	local cost, known, unknown = L.Take(id, n)
 	local sale = { t = t or time(), id = id, n = n, gross = gross, cut = cut or 0, ch = CB.CharKey(), house = CB.House and CB.House.PriceHouse() or nil }
 	sale.cost = cost
 	if unknown > 0 then sale.unknown = unknown end
 	table.insert(DB().sold, sale)
-	S.TakeWaiting(id, n)
+	S.TakeWaiting(id, n, gross)
 	local profit = S.Profit(sale)
 	Print("sold %d %s for %s%s.", n, CB.ItemLabel(id), Money(gross - (cut or 0)),
 		profit and (": profit " .. Money(profit)) or " (cost unknown: /cb cost)")
@@ -183,12 +186,43 @@ function S.Waiting(since)
 	end
 	return by, tot
 end
-function S.TakeWaiting(id, n)
-	local w, best, bk = DB().soldWaiting, nil, nil
-	for k, e in pairs(w) do
-		if e.id == id and not e.booked and (not best or (e.n == n) and best.n ~= n or (e.n == n) == (best.n == n) and e.t < best.t) then best, bk = e, k end
+-- A mail's sale was counted: what waited for it is taken off. (0.73.0) By its price first: the one of the same units
+-- and price, else units at the same price each (one mail brings several commodity auctions together), else the oldest,
+-- until the mail's units are covered. Before, one entry went per mail whatever it was up at, and the entries left over
+-- were booked as sales two days later: counted twice.
+local function SamePrice(e, n, gross) return e.price and gross and math.abs(e.price / math.max(1, e.n) - gross / n) < 0.51 end
+-- the waiting entries of an item in the order a mail of n units for gross takes them (only: a price that differs is out)
+local function InOrder(id, n, gross, booked, only)
+	local list = {}
+	for k, e in pairs(DB().soldWaiting) do
+		if e.id == id and (e.booked or false) == booked then
+			local same = SamePrice(e, n, gross)
+			local rank = (same and e.n == n and 1) or (same and 2) or (e.n == n and 3) or 4
+			if not only or rank <= 2 then list[#list + 1] = { k = k, e = e, rank = rank } end
+		end
 	end
-	if bk then w[bk] = nil end
+	table.sort(list, function(a, b)
+		if a.rank ~= b.rank then return a.rank < b.rank end
+		if a.e.t ~= b.e.t then return a.e.t < b.e.t end
+		return tostring(a.k) < tostring(b.k)
+	end)
+	return list
+end
+-- n units off a list of entries; returns the units taken
+local function Consume(list, n)
+	local left = n
+	for _, x in ipairs(list) do
+		if left <= 0 then break end
+		local e = x.e
+		local take = math.min(left, e.n or 1)
+		left = left - take
+		if take >= (e.n or 1) then DB().soldWaiting[x.k] = nil
+		else e.price, e.n = e.price and e.price * (e.n - take) / e.n or nil, e.n - take end
+	end
+	return n - left
+end
+function S.TakeWaiting(id, n, gross)
+	Consume(InOrder(id, n, gross, false), n)
 end
 function S.WaitingUnits(id, since)
 	local n = 0
@@ -660,11 +694,12 @@ function S.SettleWaiting()
 	if n > 0 then CB.Fire("CB_SALES", nil, "sales booked") end
 	return n
 end
--- a sale mail whose sale was already booked: taken off the waiting list and not counted again
-function S.TakeBooked(id, n)
-	local w = DB().soldWaiting
-	for k, e in pairs(w) do if e.booked and e.id == id and e.n == n then w[k] = nil return true end end
-	return false
+-- A sale mail whose sale was already booked: those units are taken off the waiting list and not counted again. Returns
+-- how many of the mail's units that is. (0.73.0) Only at the price it was booked at: before, any booked sale of as many
+-- units swallowed the mail, so three crafted sales of 24 Dec 2026 showed up two days late. An entry the tab gave no
+-- price for was never written down as a sale, so its mail is counted.
+function S.TakeBooked(id, n, gross)
+	return Consume(InOrder(id, n, gross, true, true), n)
 end
 
 function S.Restore()
@@ -762,4 +797,4 @@ function S.Reconcile()
 	return total
 end
 -- at login too: the repairs that need no read of your auctions (a /reload brings dropped lots back at once)
-CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then S.SettleWaiting(); S.Restore() end end, true) end)
+CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then S.Repair(S.FIX); S.SettleWaiting(); S.Restore() end end, true) end)

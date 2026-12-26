@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-24, Crafting Buddy 0.72.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-26, Crafting Buddy 0.73.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.73.0: a sale is matched to the sales already booked or waiting by price as well as count (`Sales.lua`, `TakeBooked`,
+  `TakeWaiting`); before, crafted sales at different prices were taken for one another and not booked. `SalesRepair.lua`
+  corrects the owner's old rows once (`S.FIX`, from TSM's sale rows; `sales.repairs`). **Not yet seen in game.**
 - 0.72.0 (with Item Sniper 1.191.0): Item Sniper's auto cancel covers crafted goods by this addon's rule; `Cancel.lua`
   stands down meanwhile (`Cn.Covered`) and answers its questions (`CB.CancelInfo`, `CraftPays`, `JudgeListings`,
   `IsNewFloor`). Tests: Item Sniper's `tests/ahmode_run_tests.lua`. **Not yet seen in game.**

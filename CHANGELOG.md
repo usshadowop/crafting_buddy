@@ -4,6 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
+## 0.73.0
+
+Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Each sale is counted once** ("fix any ah add on counts that you find are in err").
+
+- **A sale's mail is matched by its price.** A mail could be taken for another sale of the same item that had been booked
+  from the Auctions tab days before, so it was not counted when you took it (three crafted sales on 24 December). A mail
+  for several stacks took one of them off the "In mail" list, and the rest were booked as sales again two days later
+  (128 Silk Cloth).
+- **The sales from 17 to 24 December are put right, once, at login.** 41 that were in the record twice are taken out
+  (212 units, 33g32s) and 52 crafted sales that were missing are put in (55g74s, at what those items cost on average to
+  make). Every crafted item now has as many sales as TradeSkillMaster lists. The Sales window's profit for the whole
+  record goes from 115g93s to 111g85s.
+- "In mail" no longer lists sales whose mail you took by 24 December.
+
+What to watch for: a line in chat at the first login says what was put right. Tested in the fake client and against a copy
+of your saved file, not in the game. Saved settings: the sales list is corrected in place; `sales.repairs` is new. The new
+file `SalesRepair.lua` needs a full restart of the game, not only a /reload.
+
 ## 0.72.0
 
 **Item Sniper's auto cancel can look after your crafted auctions (your ask of 2026-12-24).** Needs Item Sniper 1.191.0.
@@ -17,7 +37,7 @@ settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` 
 
 Not tested in game (the fake client only, with both real addons loaded together). Saved settings: nothing new.
 
-Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+Build: https://github.com/usshadowop/crafting_buddy/archive/4ea12a341b3cb30b05b3d1aa9fddbfb9e8529a85.zip
 
 ## 0.71.0
 
