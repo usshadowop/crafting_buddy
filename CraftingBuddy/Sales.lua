@@ -797,4 +797,4 @@ function S.Reconcile()
 	return total
 end
 -- at login too: the repairs that need no read of your auctions (a /reload brings dropped lots back at once)
-CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then S.Repair(S.FIX); S.SettleWaiting(); S.Restore() end end, true) end)
+CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then if S.Repair then S.Repair(S.FIX) end; S.SettleWaiting(); S.Restore() end end, true) end)

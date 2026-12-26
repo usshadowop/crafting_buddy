@@ -4,9 +4,16 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.73.0
+## 0.73.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**No error when 0.73.0 is loaded with a /reload instead of a restart.** The old sales are then put right at the first
+full start of the game. Tested in the fake client only. Saved settings unchanged.
+
+## 0.73.0
+
+Build: 39c4ec1, https://github.com/usshadowop/crafting_buddy/archive/39c4ec1ecbe3e903371d58869772218fda4e84b7.zip
 
 **Each sale is counted once** ("fix any ah add on counts that you find are in err").
 

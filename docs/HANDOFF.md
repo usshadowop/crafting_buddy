@@ -1,6 +1,6 @@
 # Where the last chat left off
 
-**2026-12-26, Crafting Buddy 0.73.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-26, Crafting Buddy 0.73.1** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
