@@ -649,6 +649,17 @@ do
 	function ah.ItemBuyFrame:PlaceBid() end
 	function ah.ItemBuyFrame:BuyoutAuction() end
 	function ah.BuyDialog:BuyNow() end
+	-- (0.73.2) the lists whose rows show the game's tooltip, as Blizzard_AuctionHouseItemList.lua has them (forever branch);
+	-- the tooltip code indexes rowData without looking (Blizzard_AuctionHouseUtil.lua:53)
+	local function List(parent)
+		local l = CreateFrame("Frame", nil, parent)
+		function l:SetLineOnEnterCallback(cb) self.lineOnEnterCallback = cb end
+		function l:OnEnterListLine(line, rowData) if self.lineOnEnterCallback then self.lineOnEnterCallback(line, rowData) end end
+		l:SetLineOnEnterCallback(function(line, rowData) W.lineTooltip = rowData.itemLink or rowData.itemKey end)
+		return l
+	end
+	ah.ItemBuyFrame.ItemList = List(ah.ItemBuyFrame)
+	for _, k in ipairs({ "ItemList", "AllAuctionsList", "BidsList" }) do ah.AuctionsFrame[k] = List(ah.AuctionsFrame) end
 end
 function GetMouseFoci() return { W.mouseFocus } end
 function GetCurrentKeyBoardFocus() return W.keyFocus end

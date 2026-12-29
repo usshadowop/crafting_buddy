@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.73.1
+## 0.73.2
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**No more Lua error when you scroll an item's listings at the auction house** ("when scrolling on this listing this
+happened", Robes of Arcana, 29 December). The game's list had lost its listings but kept its blank rows, and the game's own
+tooltip code errors on a blank row (`Blizzard_AuctionHouseUtil.lua:53`, `rowData`).
+
+- **Blank rows are skipped** on the Buy tab's item page and in the Auctions tab. This also holds while Crafting Buddy is
+  paused or idle.
+- **The activity log says what came before it** (Log button, or `/cb log`, the auction house lines): the last six auction
+  house requests, who sent each and how long before.
+
+What to watch for: this stops the error, not the blank list itself. If a list goes blank, press the refresh arrow at its
+top right. What empties it is not known yet; the log line is there to find out. Tested in the fake client, not in the
+game. Saved settings unchanged.
+
+## 0.73.1
+
+Build: ae28db6, https://github.com/usshadowop/crafting_buddy/archive/ae28db64446ff7b96102873cbe052beea02d3e10.zip
 
 **No error when 0.73.0 is loaded with a /reload instead of a restart.** The old sales are then put right at the first
 full start of the game. Tested in the fake client only. Saved settings unchanged.

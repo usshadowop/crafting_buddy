@@ -97,6 +97,39 @@ end
 check((W.whisperSounds or 0) == 0, "no feature played the whisper sound")
 check(W.dupNames == nil, "every frame has a name of its own (" .. table.concat(W.dupNames or {}, ", ") .. ")")
 check(#W.violations == 0, "no restricted call outside a key press or click: " .. table.concat(W.violations, ", "))
+print("== (0.73.2) a blank row in the game's listings: no error, and the log says which requests came before")
+do
+	local CB = CraftingBuddy
+	local G, ah = CB.Gate, AuctionHouseFrame
+	CB.SetPaused(false)
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(0.1)
+	local lists = { ah.ItemBuyFrame.ItemList, ah.AuctionsFrame.ItemList, ah.AuctionsFrame.AllAuctionsList, ah.AuctionsFrame.BidsList }
+	local fine = true
+	for _, l in ipairs(lists) do
+		fine = fine and pcall(l.OnEnterListLine, l, {}, nil)
+		W.lineTooltip = nil
+		l:OnEnterListLine({}, { itemLink = "link" })
+		fine = fine and W.lineTooltip == "link"
+	end
+	check(fine, "all four lists skip a row with no listing, and a row with one still gets its tooltip")
+	local cb = lists[1].lineOnEnterCallback
+	W.fire("AUCTION_HOUSE_SHOW"); W.run(0.1)
+	check(lists[1].lineOnEnterCallback == cb, "a second opening does not wrap it again")
+	G.recent, G.blankAt = {}, nil
+	for i = 1, 8 do G.Remember("Snipe Lite", "SendSearchQuery", { itemID = i }) end
+	ah.ItemBuyFrame.itemKey = { itemID = 5770 }
+	local n = #CB.db.log
+	lists[1]:OnEnterListLine({}, nil); lists[1]:OnEnterListLine({}, nil)
+	local e = CB.db.log[#CB.db.log]
+	check(#CB.db.log == n + 1 and e.m:find("item 5770", 1, true) and e.m:find("Snipe Lite SendSearchQuery (item 8)", 1, true) and not e.m:find("(item 2)", 1, true), "logged once, with the item and the last six requests")
+	CB.SetPaused(true)
+	G.blankAt, n = nil, #CB.db.log
+	check(CB.paused and pcall(lists[1].OnEnterListLine, lists[1], {}, nil) and #CB.db.log == n, "paused: still no error, and nothing logged about it")
+	CB.SetPaused(false)
+	ah.ItemBuyFrame.itemKey = nil
+	W.fire("AUCTION_HOUSE_CLOSED")
+end
+
 -- last, after every other check: it clicks every button there is, so it may leave the fake client in any state
 print("==== every button that opens a window closes it on a second click (0.69.0, S30)")
 do

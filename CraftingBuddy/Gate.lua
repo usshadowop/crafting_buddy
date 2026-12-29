@@ -24,6 +24,23 @@ CB.Gate = G
 G.OTHERS_QUIET = 3   -- seconds with no message from anyone else before we send
 G.HAND_QUIET = 10    -- seconds after a hand action at the game's window
 
+-- (0.73.2) the last few calls that were sent, newest last, for the line in the log when a list goes blank
+G.RECENT = 6
+G.recent = {}
+function G.Remember(who, call, arg)
+	local r = G.recent
+	r[#r + 1] = { at = GetTime(), who = who, call = call, id = type(arg) == "table" and arg.itemID or nil }
+	if #r > G.RECENT then table.remove(r, 1) end
+end
+function G.RecentText()
+	local out = {}
+	for i = #G.recent, 1, -1 do
+		local c = G.recent[i]
+		out[#out + 1] = ("%s %s%s %.1f s before"):format(c.who, c.call, c.id and (" (item " .. c.id .. ")") or "", GetTime() - c.at)
+	end
+	return #out > 0 and table.concat(out, "; ") or "none"
+end
+
 -- the calls that send a message (quick start, section 5)
 G.SENDERS = { "SendBrowseQuery", "SearchForItemKeys", "RequestMoreBrowseResults", "SendSearchQuery", "SendSellSearchQuery",
 	"RefreshCommoditySearchResults", "RefreshItemSearchResults", "RequestMoreCommoditySearchResults", "RequestMoreItemSearchResults",
@@ -36,7 +53,7 @@ do
 		hooked = true
 		for _, name in ipairs(G.SENDERS) do
 			if type(C_AuctionHouse[name]) == "function" then
-				hooksecurefunc(C_AuctionHouse, name, function()
+				hooksecurefunc(C_AuctionHouse, name, function(arg)
 					local who
 					if G.mine then G.lastMine = GetTime(); who = "Crafting Buddy"
 					else
@@ -44,6 +61,7 @@ do
 						G.lastOtherWho, G.lastOtherCall = G.Who(), name
 						who = G.lastOtherWho or "the game or another addon"
 					end
+					G.Remember(who, name, arg)
 					-- (0.62.1) a call while the mouse is on the game's window can empty the list under it (the
 					-- rowData Lua error): the activity log names who made it
 					if CB.Log and not CB.paused and G.MouseOnWindow and G.MouseOnWindow() then
@@ -90,6 +108,38 @@ do
 		HookMethod(f.AuctionsFrame, "CancelSelectedAuction")
 		HookMethod(f.ItemBuyFrame, "PlaceBid"); HookMethod(f.ItemBuyFrame, "BuyoutAuction")
 		HookMethod(f.BuyDialog, "BuyNow")
+	end
+end
+
+-- (0.73.2) A list of the game's window can keep its rows after the client has dropped the listings behind them: blank
+-- rows, and the game's own tooltip code errors on each one the mouse crosses while scrolling
+-- (Blizzard_AuctionHouseUtil.lua:53, "attempt to index local 'rowData' (a nil value)") [game, 1.60.1]. These are the
+-- lists that use that tooltip [source: forever branch]. Their "mouse on a row" callback is wrapped to skip a row with
+-- no listing. Only the tooltip path reads that callback; bidding and buying do not. It holds while paused too: it only
+-- leaves out a call that would fail, and sends nothing.
+G.LISTS = { { "ItemBuyFrame", "ItemList" }, { "AuctionsFrame", "ItemList" }, { "AuctionsFrame", "AllAuctionsList" }, { "AuctionsFrame", "BidsList" } }
+G.BLANK_AGAIN = 30 -- seconds before the same thing is logged again
+function G.BlankRow(frame)
+	if CB.paused or not CB.Log then return end
+	if G.blankAt and GetTime() - G.blankAt < G.BLANK_AGAIN then return end
+	G.blankAt = GetTime()
+	local key = frame.itemKey
+	CB.Log("ah", "the auction house window's list went blank (item %s). Last calls: %s", tostring(type(key) == "table" and key.itemID or "?"), G.RecentText())
+end
+function G.GuardLists()
+	local f = _G.AuctionHouseFrame
+	if type(f) ~= "table" then return end
+	for _, path in ipairs(G.LISTS) do
+		local frame = f[path[1]]
+		local list = type(frame) == "table" and frame[path[2]]
+		local inner = type(list) == "table" and list.lineOnEnterCallback
+		if type(inner) == "function" and type(list.SetLineOnEnterCallback) == "function" and not list.craftingBuddyGuard then
+			list.craftingBuddyGuard = true
+			list:SetLineOnEnterCallback(function(line, rowData, ...)
+				if rowData == nil then G.BlankRow(frame) return end
+				return inner(line, rowData, ...)
+			end)
+		end
 	end
 end
 
@@ -179,5 +229,5 @@ function G.Send(fn)
 	return ok
 end
 
-CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame() end, true)
+CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame(); G.GuardLists(); CB.After(0, G.GuardLists, true) end, true)
 CB.On("AUCTION_HOUSE_CLOSED", function() G.open = false; G.hold = nil end)

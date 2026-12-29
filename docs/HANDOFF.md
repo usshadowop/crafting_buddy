@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-26, Crafting Buddy 0.73.1** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-29, Crafting Buddy 0.73.2** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.73.2: blank rows in the game's listings no longer raise the `rowData` error (`G.GuardLists`, Gate.lua). **Open:** what
+  empties the list. Read the log line "list went blank" in the owner's saved file (`CraftingBuddyDB.log`) after it
+  happens again: it names the last six requests. **Not yet seen in game.**
 - 0.73.0: a sale is matched to the sales already booked or waiting by price as well as count (`Sales.lua`, `TakeBooked`,
   `TakeWaiting`); before, crafted sales at different prices were taken for one another and not booked. `SalesRepair.lua`
   corrects the owner's old rows once (`S.FIX`, from TSM's sale rows; `sales.repairs`). **Not yet seen in game.**
