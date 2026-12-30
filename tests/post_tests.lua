@@ -458,6 +458,19 @@ do
 	l = any(BOLT)
 	check(l and l.status == "cancelled" and l.cancelMail == 2, "2 cancelled and still in the mail: a row that says so")
 	table.remove(CB.Sales.DB().returned)
+	-- (0.73.3) loot and materials you auction yourself get no row; what you added by hand does
+	local WOOL = 987654 -- (no recipe makes it)
+	CB.Char().onAH = { [WOOL] = { n = 25, t = time() + 5 }, [BOLT] = { n = 3, t = time() + 5 } }
+	check(any(WOOL) == nil and any(BOLT) ~= nil, "up on the AH: a row for the craft, none for what no recipe makes")
+	L.Add(WOOL, 25, 100, "ah")
+	check(any(WOOL) == nil, "bought at the auction house: still none")
+	L.Add(WOOL, 1, 100, "added")
+	check(any(WOOL) ~= nil, "added by hand: a row")
+	CB.db.ledger.lots[WOOL] = nil
+	CB.Char().onAH = {}
+	table.insert(CB.Sales.DB().returned, { t = time(), id = WOOL, n = 2, lost = 0, ch = CB.CharKey(), cancel = true, mail = true })
+	check(any(WOOL) == nil, "cancelled and in the mail: none for what no recipe makes")
+	table.remove(CB.Sales.DB().returned)
 end
 
 print("== (0.59.0) a bait listing far under the usual price is not undercut")

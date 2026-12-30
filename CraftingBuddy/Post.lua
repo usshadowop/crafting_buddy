@@ -138,6 +138,15 @@ local function UnderDays(l, net)
 	return Po.DaysUnder(l.id, l.liq)
 end
 
+-- (0.73.3, Jon: "only crafted items should show up in this menu") what the window may list without units in the bags:
+-- what a recipe of yours makes, and what you added by hand
+local function OnWindow(id)
+	if R.IsCraftedGood(id) then return true end
+	local me = CB.CharKey()
+	for _, lot in ipairs(L.DB().lots[id] or {}) do if lot.ch == me and lot.s == "added" then return true end end
+	return false
+end
+
 -- the lines: { id, n, cost, low, fresh, listed, price, floor, status, commodity, mine, vendor }
 function Po.Build()
 	local lines, seen = {}, {}
@@ -289,13 +298,14 @@ function Po.Build()
 	end
 	-- (0.55.0, Jon: "keep them listed in the selling window, that is a good spot to see everything active") items
 	-- of yours up on the auction house with none in the bags: a row each, to see; nothing is posted from them
+	-- (0.73.3, Jon) crafted or added by hand only: not the loot and materials you auction yourself
 	do
 		local St = CB.Stock
 		local listed = {}
 		for _, l in ipairs(lines) do listed[l.id] = true end
 		for id in pairs(removed) do listed[id] = true end -- (no row for these either)
 		for id in pairs(type(CB.Char().onAH) == "table" and CB.Char().onAH or {}) do
-			if not listed[id] and St and St.OnAH and St.OnAH(id) > 0 then
+			if not listed[id] and St and St.OnAH and St.OnAH(id) > 0 and OnWindow(id) then
 				local l = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true }
 				l.low, l.fresh, l.listed = Po.Lowest(id)
 				l.mine = Po.OwnLowest(id)
@@ -322,7 +332,7 @@ function Po.Build()
 		end
 		for _, l in ipairs(lines) do if waiting[l.id] then l.cancelMail = waiting[l.id] end end
 		for id, n in pairs(waiting) do
-			if not listed[id] then
+			if not listed[id] and OnWindow(id) then
 				lines[#lines + 1] = { id = id, n = 0, cost = L.GetCost(id), ahOnly = true, status = "cancelled", cancelMail = n }
 			end
 		end

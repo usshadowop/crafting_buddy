@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.73.2
+## 0.73.3
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The Selling window lists crafted items only** ("only crafted items should show up in this menu", 30 December). Since
+0.55.0 it gave a row to every auction of yours, so loot and materials you had put up yourself (Big Bear Meat, Silk
+Cloth, Jade, Liferoot) stood between the crafts.
+
+- **A row needs a recipe.** What is up on the auction house, or cancelled and waiting in the mail, gets a row only when
+  a recipe of one of your characters makes it. The totals count only those rows.
+- **Add item still works:** what you add by hand keeps its row.
+- **Liquidate everything** still lists the leftover materials in your bags while it is ticked. Once they are up on the
+  auction house they no longer have a row.
+
+What to watch for: a craft of a character whose profession window was never opened with Crafting Buddy on is not known
+as crafted. Posting and cancelling work as before. Tested in the fake client, not in the game. Saved settings unchanged.
+
+## 0.73.2
+
+Build: 009e1b1, https://github.com/usshadowop/crafting_buddy/archive/009e1b1ca1f9aa4467c55d2901acbfda6f82bfdf.zip
 
 **No more Lua error when you scroll an item's listings at the auction house** ("when scrolling on this listing this
 happened", Robes of Arcana, 29 December). The game's list had lost its listings but kept its blank rows, and the game's own
