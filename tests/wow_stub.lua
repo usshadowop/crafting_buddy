@@ -1502,6 +1502,8 @@ C_AuctionHouse = {
 		ah.lastSend = W.now + budgetExtra(); ah.readyFired = false
 		if unitPrice < (ah.postWarnBelow or 5) then return true end
 		ah.posts = ah.posts or {}
+		-- ah.postRefuse = n: refused inside the call with AUCTION_HOUSE_SHOW_ERROR n, as damaged gear is [game, 1.60.1]
+		if ah.postRefuse then W.fire("AUCTION_HOUSE_SHOW_ERROR", ah.postRefuse) return false end
 		if ah.postSilent then return false end
 		-- (1.110.0) ah.postNoEvent: the post goes through (the units leave the bags, the auction is yours) but the
 		-- game's answer (AUCTION_HOUSE_AUCTION_CREATED) never comes
@@ -1625,6 +1627,8 @@ C_AuctionHouse = {
 		restricted("PostItem")
 		if W.now - ah.lastSend < ah.throttle then W.postThrottled = (W.postThrottled or 0) + 1 end
 		ah.lastSend = W.now + budgetExtra(); ah.readyFired = false
+		-- ah.postRefuse = n: refused inside the call with AUCTION_HOUSE_SHOW_ERROR n, as damaged gear is [game, 1.60.1]
+		if ah.postRefuse then W.fire("AUCTION_HOUSE_SHOW_ERROR", ah.postRefuse) return false end
 		ah.posts = ah.posts or {}
 		ah.posts[#ah.posts + 1] = { itemID = location and location.itemID, duration = duration, quantity = quantity, buyout = buyout, bid = bid, item = true, t = W.now }
 		ah.pending[#ah.pending + 1] = { at = W.now + 0.2, kind = "created", auctionID = 5000 + #ah.posts, take = location and location.itemID and { itemID = location.itemID, qty = 1 } or nil,

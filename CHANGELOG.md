@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.73.3
+## 0.73.4
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**A post the auction house refuses says so, and no longer blocks the rest** ("doesn't appear to actually post anything",
+30 December). Your log showed the auction house refusing every piece of armour the moment it was posted. The window said
+"yours lowest" for a moment, then "due", and tried again without a word.
+
+- **The row says why:** "damaged: repair it", "soulbound" or "AH does not take it", asked of the game before posting. The
+  top of the window says when something needs a repair.
+- **A refused post gives the game's reason** in chat, in the log and in the row's tooltip, and the next item gets its
+  turn. The refused one is tried again after a minute.
+- **"yours lowest" is taken back** when the post did not go up.
+- "Waiting: a purchase is on its way" now reads "a purchase or a post is on its way".
+
+What to watch for: damage is the likely reason for the refusals, not yet seen. If a row says something else, tell me
+what. Tested in the fake client, not in the game. Saved settings unchanged.
+
+## 0.73.3
+
+Build: 850b056, https://github.com/usshadowop/crafting_buddy/archive/850b056e82e4638f1aef40d74acd0eef54c40490.zip
 
 **The Selling window lists crafted items only** ("only crafted items should show up in this menu", 30 December). Since
 0.55.0 it gave a row to every auction of yours, so loot and materials you had put up yourself (Big Bear Meat, Silk

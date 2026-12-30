@@ -506,6 +506,55 @@ do
 	CB.db.ledger.lots[BOLT] = nil
 end
 
+print("== (0.73.4) what the auction house refuses says why, is not called yours, and does not hold up the rest")
+do
+	O.Set("sellOn", true)
+	W.setBag(BOLT, 10)
+	CB.db.ledger.lots[BOLT] = nil
+	L.Add(BOLT, 10, 5000, "craft")
+	Po.own, Po.failed, Po.inflight = {}, {}, nil
+	CB.prices.faction.now[BOLT] = { low = 7000, qty = 20, t = time() }
+	local function press() W.run(3); CB.prices.faction.now[BOLT].t = time(); W.press(function() CraftingBuddy_PostPressed("down") end) end
+	check(line(BOLT).status == "post", "before: due")
+	W.unsellable = { [BOLT] = true }
+	check(line(BOLT).status == "refused" and Po.Next() == nil, "the game says it cannot be sold: said on the row, not posted")
+	C_Container.GetContainerItemDurability = function() return 20, 60 end
+	check(line(BOLT).status == "damaged", "20 of 60 durability: damaged")
+	Po.frame:Show(); Po.Draw()
+	check(Po.ui.next:GetText():find("damaged") ~= nil, "and the top of the window says to repair")
+	local n = posts()
+	press()
+	check(posts() == n and not Po.inflight, "a press posts nothing")
+	C_Container.GetContainerItemDurability, W.unsellable = nil, nil
+	check(line(BOLT).status == "post", "repaired: due again")
+	ah.postRefuse = 4
+	W.chat = {}
+	press()
+	local l = line(BOLT)
+	check(not Po.inflight and l.status == "failed" and l.why:find("ItemNotFound") and lastChat("was not posted") ~= nil, "refused inside the press: the reason in chat and on the row")
+	check(Po.OwnLowest(BOLT) == nil, "it does not count as yours up")
+	check(lastChat("posting 10") == nil and Po.Next() == nil, "no 'posting' line, and the turn passes to the next item")
+	ah.postRefuse = nil
+	W.run(Po.AGAIN + 1)
+	CB.prices.faction.now[BOLT].t = time()
+	check(line(BOLT).status == "post", "a minute later: tried again")
+	ah.postSilent = true
+	press()
+	check(Po.inflight ~= nil, "no answer yet: on its way")
+	W.run(Po.TIMEOUT + 1)
+	CB.prices.faction.now[BOLT].t = time()
+	check(not Po.inflight and line(BOLT).status == "failed" and Po.OwnLowest(BOLT) == nil, "no answer at all: given up, not called yours")
+	ah.postSilent = nil
+	Po.failed, Po.own = {}, {}
+	n = posts()
+	press()
+	W.run(1)
+	check(posts() == n + 1 and not Po.inflight and Po.failed[BOLT] == nil, "a good post still goes up")
+	Po.own = {}
+	O.Set("sellOn", false)
+	CB.db.ledger.lots[BOLT] = nil
+end
+
 print("== (0.70.0) the X takes an item off the window; the Removed button puts it back")
 do
 	local Cn = CB.Cancel

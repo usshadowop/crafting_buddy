@@ -294,6 +294,13 @@ function Po.Build()
 				if m and not ok then l.status = "hold" end
 			end
 		end
+		-- (0.73.4) due, but the auction house does not take it from the bags, or has just refused it
+		if l.status == "post" and G.open and not (Po.inflight and Po.inflight.id == id) then
+			local loc, no = Po.Where(id)
+			local f = Po.Failed(id)
+			if not loc and no then l.status = no
+			elseif f then l.status, l.why = "failed", f.why end
+		end
 		lines[#lines + 1] = l
 	end
 	-- (0.55.0, Jon: "keep them listed in the selling window, that is a good spot to see everything active") items
@@ -435,12 +442,76 @@ function Po.InMainBags(id)
 	end
 	return n
 end
+-- (0.73.4) why the auction house will not take what is in a bag slot, or nil. The game refuses damaged and bound gear
+-- the moment it is posted (AUCTION_HOUSE_SHOW_ERROR inside the press) [game, 1.60.1: that it refuses; the reason unseen]
+local function Unsellable(loc, bag, slot)
+	if not C_AuctionHouse.IsSellItemValid then return nil end
+	local ok, valid = pcall(C_AuctionHouse.IsSellItemValid, loc, false)
+	if ok and valid then return nil end
+	if C_Container.GetContainerItemDurability then
+		local cur, max = C_Container.GetContainerItemDurability(bag, slot)
+		if type(cur) == "number" and type(max) == "number" and cur < max then return "damaged" end
+	end
+	if C_Item and C_Item.IsBound then
+		local okB, bound = pcall(C_Item.IsBound, loc)
+		if okB and bound then return "bound" end
+	end
+	return "refused"
+end
+-- the first stack the auction house takes; none: nil, and why not (nil, nil: none in the bags)
 local function Where(id)
+	local why
 	for bag = 0, 4 do
 		for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-			if C_Container.GetContainerItemID(bag, slot) == id then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
+			if C_Container.GetContainerItemID(bag, slot) == id then
+				local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
+				local no = Unsellable(loc, bag, slot)
+				if not no then return loc end
+				why = why or no
+			end
 		end
 	end
+	return nil, why
+end
+Po.Where = Where
+
+-- (0.73.4) a post that did not go up: what the row shows for it is put back, and the item stands aside for a while so
+-- that the next one gets its turn (one refused item used to be tried over and over, and nothing behind it went up)
+Po.AGAIN = 60
+Po.failed = {} -- [itemID] = { at = GetTime(), why = text }
+function Po.Fail(why)
+	local p = Po.inflight
+	if not p then return end
+	Po.inflight, G.hold = nil, nil
+	local own = Po.own[p.id]
+	if own and own == p.own then Po.own[p.id] = p.ownWas end
+	Po.failed[p.id] = { at = GetTime(), why = why }
+	Print("|cffff8800%s was not posted:|r %s. Trying it again in a minute; the others go on.", CB.ItemLabel(p.id), why)
+	if CB.Log then CB.Log("error", "not posted: %d %s at %s: %s", p.n or 1, CB.ItemLabel(p.id), Money(p.price or 0), why) end
+	Po.Redraw()
+end
+function Po.Failed(id)
+	local f = Po.failed[id]
+	if f and GetTime() - f.at >= Po.AGAIN then Po.failed[id] = nil; f = nil end
+	return f
+end
+-- the game's name for an AUCTION_HOUSE_SHOW_ERROR number
+local function ErrorName(err)
+	for k, v in pairs(Enum and Enum.AuctionHouseError or {}) do if v == err then return k end end
+	return "error " .. tostring(err)
+end
+local function Posted()
+	local p = Po.inflight
+	if CB.Log then CB.Log("post", "posted %d %s at %s", p.n or 1, CB.ItemLabel(p.id), Money(p.price or 0)) end
+	Po.failed[p.id] = nil
+	Po.inflight, G.hold = nil, nil
+	Po.Redraw()
+end
+-- a post with no answer: the units left the bags, so it went up; or they did not, so it did not
+function Po.Expire()
+	local p = Po.inflight
+	if not p or GetTime() - p.at < Po.TIMEOUT then return end
+	if p.had - Po.InMainBags(p.id) >= (p.n or 1) then Posted() else Po.Fail("the auction house did not answer") end
 end
 
 -- a press: one post
@@ -450,7 +521,8 @@ local OFF = "the Selling window is off: tick it under Selling in the settings (t
 function Po.Press()
 	if not Po.On() then Print(OFF) return false end
 	if not G.open then Print("open the auction house to post.") return false end
-	if Po.inflight and GetTime() - Po.inflight.at < Po.TIMEOUT then Print("a post is still on its way.") return false end
+	Po.Expire()
+	if Po.inflight then Print("a post is still on its way.") return false end
 	local l = Po.Next()
 	if not l then
 		local r = Po.NextToRead()
@@ -477,8 +549,9 @@ function Po.Press()
 	local dur = Po.Duration()
 	local liq = l.liq
 	local qty = l.commodity and l.n or 1
-	Po.inflight = { id = l.id, n = qty, price = l.price, at = GetTime() }
-	if not Po.own[l.id] or l.price < Po.own[l.id].unit then Po.own[l.id] = { unit = l.price, t = time() } end
+	local p = { id = l.id, n = qty, price = l.price, at = GetTime(), had = Po.InMainBags(l.id), ownWas = Po.own[l.id] }
+	Po.inflight = p
+	if not Po.own[l.id] or l.price < Po.own[l.id].unit then p.own = { unit = l.price, t = time() }; Po.own[l.id] = p.own end
 	G.hold = GetTime() + 2
 	local warn
 	G.Send(function()
@@ -491,11 +564,11 @@ function Po.Press()
 				if l.commodity then C_AuctionHouse.ConfirmPostCommodity(loc, dur, qty, l.price) else C_AuctionHouse.ConfirmPostItem(loc, dur, 1, nil, l.price) end
 			end)
 		else
-			Po.inflight, G.hold = nil, nil
-			Print("the game warns that %s is far under the usual price: not posted.", Money(l.price))
+			Po.Fail(("the game warns that %s is far under the usual price"):format(Money(l.price)))
 			return false
 		end
 	end
+	if Po.inflight ~= p then return false end -- (refused inside the call: Po.Fail said so)
 	Print("posting %d %s at %s%s.", qty, CB.ItemLabel(l.id), Money(l.price), qty > 1 and " each" or "")
 	Po.Redraw()
 	return true
@@ -516,21 +589,22 @@ local function Inflight()
 end
 CB.On("AUCTION_HOUSE_AUCTION_CREATED", function()
 	if not Inflight() then return end
-	if CB.Log then CB.Log("post", "posted %d %s at %s", Po.inflight.n or 1, CB.ItemLabel(Po.inflight.id), Money(Po.inflight.price or 0)) end
-	Po.inflight, G.hold = nil, nil
-	Po.Redraw()
+	Posted()
 end, true) -- (a record: it runs while paused)
 CB.On("AUCTION_HOUSE_POST_ERROR", function()
 	if not Inflight() then return end
-	Print("the post of %s failed.", CB.ItemLabel(Po.inflight.id))
-	Po.inflight, G.hold = nil, nil
-	Po.Redraw()
+	Po.Fail("the auction house refused it")
 end, true) -- (a record: it runs while paused)
-CB.On("AUCTION_HOUSE_CLOSED", function() Po.pending, Po.inflight = nil, nil end)
+CB.On("AUCTION_HOUSE_SHOW_ERROR", function(err)
+	if not Inflight() then return end
+	Po.Fail(("the auction house refused it (%s)"):format(ErrorName(err)))
+end, true) -- (a record: it runs while paused)
+CB.On("AUCTION_HOUSE_CLOSED", function() Po.pending, Po.inflight, Po.failed = nil, nil, {} end)
 
 -- keep the shown lines' prices fresh while the window is open at the auction house
 CB.Every(0.5, function()
 	if not (Po.On() and Po.frame and Po.frame:IsShown() and G.open) then return end
+	Po.Expire()
 	if Po.pending then
 		if GetTime() - Po.pending.at > Po.TIMEOUT then Po.pending = nil end
 		return
@@ -556,8 +630,14 @@ Po.STATUS_TEXT = { post = "|cff66ccffdue|r", lowest = "|cff00ff00yours lowest|r"
 	noprice = "|cffff4444no price|r", low = "|cffffd100under your minimum|r", nocost = "|cffff8800no cost (/cb cost)|r",
 	read = "|cff888888checking...|r", hold = "|cffffd100waiting for the market|r",
 	undercut = "|cffff8800up, undercut|r", up = "|cff888888up|r", cancelled = "|cffff8800cancelled|r",
-	removed = "|cff888888removed|r" }
+	removed = "|cff888888removed|r",
+	damaged = "|cffff4444damaged: repair it|r", bound = "|cffff4444soulbound|r", refused = "|cffff4444AH does not take it|r",
+	failed = "|cffff4444refused, trying again|r" }
 Po.STATUS_HELP = {
+	damaged = "the auction house does not take damaged gear. Repair it at a vendor (Repair All mends the bags too), then it is posted",
+	bound = "it is bound to you: it cannot be auctioned",
+	refused = "the game says the auction house does not take it from your bags",
+	failed = "the last post did not go up; it is tried again within a minute, and the other items go on meanwhile",
 	removed = "you took it off this window: it is not posted, and auctions of it are not cancelled. The + at its left puts it back",
 	cancelled = "you cancelled it (or Auto cancel did): it is waiting in your mailbox. Take it from the mail and it can be posted again",
 	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel (when more than your limit are ahead) takes yours down",
@@ -687,6 +767,7 @@ local function Row(i)
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
 		if Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
+		if l.why then GameTooltip:AddLine("Why: " .. l.why .. ".", 1, 0.5, 0.2, true) end
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -812,7 +893,11 @@ function Po.Draw()
 	elseif Po.inflight then pui.next:SetText(("|cffffd100Posting|r %s..."):format(CB.ItemLabel(Po.inflight.id)))
 	elseif nx then pui.next:SetText(("Next: |cffffffff%d %s|r at %s"):format(nx.commodity and nx.n or 1, CB.ItemLabel(nx.id), Money(nx.price)))
 	elseif not G.open then pui.next:SetText("Open the auction house to post.")
-	else pui.next:SetText("Nothing may be posted now: see each line.") end
+	else
+		local broken = 0
+		for _, l in ipairs(lines) do if l.status == "damaged" then broken = broken + 1 end end
+		pui.next:SetText(broken > 0 and ("|cffff4444%d item(s) damaged:|r repair them at a vendor to post them."):format(broken) or "Nothing may be posted now: see each line.")
+	end
 	local s = CB.S()
 	local rule = s.postLiquidate and ("|cffff8800Liquidating:|r %d%% under the lowest, no minimum."):format(tonumber(s.postLiqPct) or 10)
 		or "Posts at the market price, whatever the goods cost you, as long as it beats a vendor."
@@ -844,6 +929,7 @@ CB.On("CB_LEDGER", function() Po.Redraw() end)
 CB.On("CB_ONAH", function() Po.Redraw() end)
 CB.On("BAG_UPDATE_DELAYED", function() Po.Redraw() end)
 CB.On("AUCTION_HOUSE_CLOSED", function() Po.Redraw() end)
+CB.On("UPDATE_INVENTORY_DURABILITY", function() Po.Redraw() end)
 UI.OnShow(win, function() Po.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) pui.offset = math.max(0, pui.offset - delta * 3); Po.Draw() end)
 
