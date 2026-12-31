@@ -23,36 +23,106 @@ local Print, Money = CB.Print, CB.Money
 local Vd = { KNOWN = {}, pick = 1 }
 CB.Vendors = Vd
 
--- (0.33.0, Jon: capital cities only) sellers in the six capitals, from Wowhead's WoW Forever database (17 Dec 2026),
--- for vendors not visited yet. Partial: threads, dyes, bleach and salt at the tailoring supplier, and the trade and
--- reagent vendors that sell Coarse Thread, Bleach and Empty Vials; other vendor goods are not looked up yet, and a
--- vendor may sell more than listed. A vendor once visited is learned in game and its own record wins. The map comes
--- from the city's name (Vd.CityMap): learned when you stand in that city, else the usual map ID [unverified for Forever].
+-- (0.33.0, Jon: capital cities only) sellers in the six capitals, from Wowhead's WoW Forever item pages, for vendors
+-- not visited yet. (0.76.0, 31 Dec 2026) every capital seller of 34 crafting goods: thread, dye, bleach, salt, vials, flux,
+-- coal, spices, stocks, wood, rods, seeds, Arcane Powder. No x, y: the place is not known yet (no pin; Ping still
+-- works). A vendor once visited is learned in game and its own record wins. The map comes from the city's name
+-- (Vd.CityMap): learned when you stand in that city, else the usual map ID.
 Vd.KNOWN = {
-	[3005] = { name = "Mahu", city = "Thunder Bluff", x = 0.434, y = 0.438, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 8343, 10290, 14341 } },
-	[8363] = { name = "Shadi Mistrunner", city = "Thunder Bluff", x = 0.404, y = 0.634, items = { 2324, 3371 } },
-	[3014] = { name = "Nida Winterhoof", city = "Thunder Bluff", x = 0.492, y = 0.394, items = { 3371 } },
-	[5817] = { name = "Shimra", city = "Orgrimmar", x = 0.478, y = 0.806, items = { 2320, 2324, 3371 } },
-	[3367] = { name = "Felika", city = "Orgrimmar", x = 0.534, y = 0.570, items = { 2320, 2324, 3371 } },
-	[3364] = { name = "Borya", city = "Orgrimmar", x = 0.630, y = 0.512, items = { 2320, 2324 } },
-	[3366] = { name = "Tamar", city = "Orgrimmar", x = 0.624, y = 0.454, items = { 2320 } },
-	[3348] = { name = "Kor'geld", city = "Orgrimmar", x = 0.560, y = 0.334, items = { 3371 } },
-	[4561] = { name = "Daniel Bartlett", city = "Undercity", x = 0.640, y = 0.388, items = { 2320, 2324, 3371 } },
-	[4577] = { name = "Millie Gregorian", city = "Undercity", x = 0.704, y = 0.294, items = { 2320, 2324 } },
-	[4775] = { name = "Felicia Doan", city = "Undercity", x = 0.638, y = 0.492, items = { 2320, 2324, 3371 } },
-	[4589] = { name = "Joseph Moore", city = "Undercity", x = 0.702, y = 0.580, items = { 2320 } },
-	[4610] = { name = "Algernon", city = "Undercity", x = 0.514, y = 0.744, items = { 3371 } },
-	[4585] = { name = "Ezekiel Graves", city = "Undercity", x = 0.754, y = 0.514, items = { 3371 } },
-	[1286] = { name = "Edna Mullby", city = "Stormwind City", x = 0.644, y = 0.714, items = { 2324, 3371 } },
-	[1347] = { name = "Alexandra Bolero", city = "Stormwind City", x = 0.532, y = 0.814, items = { 2324 } },
-	[1257] = { name = "Keldric Boucher", city = "Stormwind City", x = 0.630, y = 0.748, items = { 3371 } },
-	[5100] = { name = "Fillius Fizzlespinner", city = "Ironforge", x = 0.384, y = 0.734, items = { 2320, 2324, 3371 } },
-	[8681] = { name = "Outfitter Eric", city = "Ironforge", x = 0.432, y = 0.292, items = { 2320, 2324 } },
-	[5178] = { name = "Soolie Berryfizz", city = "Ironforge", x = 0.664, y = 0.544, items = { 3371 } },
-	[4229] = { name = "Mythrin'dir", city = "Darnassus", x = 0.610, y = 0.174, items = { 2320, 2324, 3371 } },
-	[4168] = { name = "Elynna", city = "Darnassus", x = 0.642, y = 0.214, items = { 2324 } },
-	[4226] = { name = "Ulthir", city = "Darnassus", x = 0.554, y = 0.232, items = { 3371 } },
-	[3561] = { name = "Kyrai", city = "Darnassus", x = 0.324, y = 0.200, items = { 3371 } },
+	[3313] = { name = "Trak'gen", city = "Orgrimmar", items = { 4470, 11291 } },
+	[3323] = { name = "Horthus", city = "Orgrimmar", items = { 17020, 17034, 17035 } },
+	[3333] = { name = "Shankys", city = "Orgrimmar", items = { 6530 } },
+	[3334] = { name = "Rekkul", city = "Orgrimmar", items = { 3371, 3372, 8925 } },
+	[3335] = { name = "Hagrus", city = "Orgrimmar", items = { 17020, 17034, 17035 } },
+	[3346] = { name = "Kithas", city = "Orgrimmar", items = { 4470, 6217, 11291 } },
+	[3348] = { name = "Kor'geld", city = "Orgrimmar", x = 0.560, y = 0.334, items = { 3371, 3372, 8925 } },
+	[3350] = { name = "Asoran", city = "Orgrimmar", items = { 4470, 11291 } },
+	[3351] = { name = "Magenius", city = "Orgrimmar", items = { 17020, 17034, 17035 } },
+	[3356] = { name = "Sumi", city = "Orgrimmar", items = { 2880, 3466, 3857 } },
+	[3358] = { name = "Gorina", city = "Orgrimmar", items = { 2880, 3466, 3857 } },
+	[3364] = { name = "Borya", city = "Orgrimmar", x = 0.630, y = 0.512, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[3366] = { name = "Tamar", city = "Orgrimmar", x = 0.624, y = 0.454, items = { 2320, 2321, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[3367] = { name = "Felika", city = "Orgrimmar", x = 0.534, y = 0.570, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343 } },
+	[3400] = { name = "Xen'to", city = "Orgrimmar", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[3405] = { name = "Zeal'aya", city = "Orgrimmar", items = { 3371, 3372, 8925 } },
+	[3413] = { name = "Sovik", city = "Orgrimmar", items = { 2880, 3466, 4399, 4400 } },
+	[5817] = { name = "Shimra", city = "Orgrimmar", x = 0.478, y = 0.806, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343 } },
+	[4553] = { name = "Ronald Burch", city = "Undercity", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[4555] = { name = "Eleanor Rusk", city = "Undercity", items = { 4470, 11291 } },
+	[4561] = { name = "Daniel Bartlett", city = "Undercity", x = 0.640, y = 0.388, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343 } },
+	[4562] = { name = "Thomas Mordan", city = "Undercity", items = { 17020, 17034, 17035 } },
+	[4574] = { name = "Lizbeth Cromwell", city = "Undercity", items = { 6530 } },
+	[4575] = { name = "Hannah Akeley", city = "Undercity", items = { 17020, 17034, 17035 } },
+	[4577] = { name = "Millie Gregorian", city = "Undercity", x = 0.704, y = 0.294, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[4585] = { name = "Ezekiel Graves", city = "Undercity", x = 0.754, y = 0.514, items = { 3371, 3372, 8925 } },
+	[4587] = { name = "Elizabeth Van Talen", city = "Undercity", items = { 2880, 3466, 4399, 4400 } },
+	[4589] = { name = "Joseph Moore", city = "Undercity", x = 0.702, y = 0.580, items = { 2320, 2321, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[4597] = { name = "Samuel Van Brunt", city = "Undercity", items = { 2880, 3466, 3857 } },
+	[4599] = { name = "Sarah Killian", city = "Undercity", items = { 2880, 3466, 3857 } },
+	[4610] = { name = "Algernon", city = "Undercity", x = 0.514, y = 0.744, items = { 3371, 3372, 8925 } },
+	[4615] = { name = "Katrina Alliestar", city = "Undercity", items = { 3371, 3372, 8925 } },
+	[4617] = { name = "Thaddeus Webb", city = "Undercity", items = { 4470, 6217, 11291 } },
+	[4775] = { name = "Felicia Doan", city = "Undercity", x = 0.638, y = 0.492, items = { 2320, 2321, 2324, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4399, 4400, 6217, 6260, 6530 } },
+	[2999] = { name = "Taur Stonehoof", city = "Thunder Bluff", items = { 2880, 3466, 3857 } },
+	[3002] = { name = "Kurm Stonehoof", city = "Thunder Bluff", items = { 2880, 3466, 3857 } },
+	[3005] = { name = "Mahu", city = "Thunder Bluff", x = 0.434, y = 0.438, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[3010] = { name = "Mani Winterhoof", city = "Thunder Bluff", items = { 3371, 3372, 8925 } },
+	[3012] = { name = "Nata Dawnstrider", city = "Thunder Bluff", items = { 4470, 6217, 11291 } },
+	[3014] = { name = "Nida Winterhoof", city = "Thunder Bluff", x = 0.492, y = 0.394, items = { 3371, 3372, 8925 } },
+	[3027] = { name = "Naal Mistrunner", city = "Thunder Bluff", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[3029] = { name = "Sewa Mistrunner", city = "Thunder Bluff", items = { 6530 } },
+	[8361] = { name = "Chepi", city = "Thunder Bluff", items = { 17020, 17034, 17035 } },
+	[8362] = { name = "Kuruk", city = "Thunder Bluff", items = { 4470, 11291 } },
+	[8363] = { name = "Shadi Mistrunner", city = "Thunder Bluff", x = 0.404, y = 0.634, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343 } },
+	[1257] = { name = "Keldric Boucher", city = "Stormwind City", x = 0.630, y = 0.748, items = { 3371, 3372, 8925, 17020, 17034, 17035 } },
+	[1275] = { name = "Kyra Boucher", city = "Stormwind City", items = { 17020, 17034, 17035 } },
+	[1285] = { name = "Thurman Mullby", city = "Stormwind City", items = { 4470, 11291 } },
+	[1286] = { name = "Edna Mullby", city = "Stormwind City", x = 0.644, y = 0.714, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343, 8925 } },
+	[1307] = { name = "Charys Yserian", city = "Stormwind City", items = { 17020, 17034, 17035 } },
+	[1308] = { name = "Owen Vaughn", city = "Stormwind City", items = { 17020, 17034, 17035 } },
+	[1313] = { name = "Maria Lumere", city = "Stormwind City", items = { 3371, 3372, 8925 } },
+	[1318] = { name = "Jessara Cordell", city = "Stormwind City", items = { 4470, 6217, 11291 } },
+	[1325] = { name = "Jasper Fel", city = "Stormwind City", items = { 3371, 3372, 8925 } },
+	[1326] = { name = "Sloan McCoy", city = "Stormwind City", items = { 3371, 3372, 8925 } },
+	[1347] = { name = "Alexandra Bolero", city = "Stormwind City", x = 0.532, y = 0.814, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[1351] = { name = "Brother Cassius", city = "Stormwind City", items = { 17020, 17034, 17035 } },
+	[5483] = { name = "Erika Tate", city = "Stormwind City", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[5494] = { name = "Catherine Leland", city = "Stormwind City", items = { 6530 } },
+	[5503] = { name = "Eldraeith", city = "Stormwind City", items = { 3371, 3372, 8925 } },
+	[5512] = { name = "Kaita Deepforge", city = "Stormwind City", items = { 2880, 3466, 3857 } },
+	[5514] = { name = "Brooke Stonebraid", city = "Stormwind City", items = { 2880, 3466, 3857 } },
+	[5519] = { name = "Billibub Cogspinner", city = "Stormwind City", items = { 2880, 3466, 4399, 4400 } },
+	[5565] = { name = "Jillian Tanner", city = "Stormwind City", items = { 2320, 2321, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[4256] = { name = "Golnir Bouldertoe", city = "Ironforge", items = { 2880, 3466, 3857 } },
+	[4259] = { name = "Thurgrum Deepforge", city = "Ironforge", items = { 2880, 3466, 3857 } },
+	[5100] = { name = "Fillius Fizzlespinner", city = "Ironforge", x = 0.384, y = 0.734, items = { 2320, 2321, 2324, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4399, 4400, 6217, 6530 } },
+	[5101] = { name = "Bryllia Ironbrand", city = "Ironforge", items = { 4470, 11291 } },
+	[5110] = { name = "Barim Jurgenstaad", city = "Ironforge", items = { 17020, 17034, 17035 } },
+	[5128] = { name = "Bombus Finespindle", city = "Ironforge", items = { 2320, 2321, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[5138] = { name = "Gwina Stonebranch", city = "Ironforge", items = { 3371, 3372, 8925 } },
+	[5151] = { name = "Ginny Longberry", city = "Ironforge", items = { 17020, 17034, 17035 } },
+	[5154] = { name = "Poranna Snowbraid", city = "Ironforge", items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[5158] = { name = "Tilli Thistlefuzz", city = "Ironforge", items = { 4470, 6217, 11291 } },
+	[5160] = { name = "Emrul Riknussun", city = "Ironforge", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[5162] = { name = "Tansy Puddlefizz", city = "Ironforge", items = { 6530 } },
+	[5163] = { name = "Burbik Gearspanner", city = "Ironforge", items = { 2320, 2321, 2324, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4399, 4400, 6217, 6530 } },
+	[5169] = { name = "Tynnus Venomsprout", city = "Ironforge", items = { 3371, 3372, 8925 } },
+	[5175] = { name = "Gearcutter Cogspinner", city = "Ironforge", items = { 2880, 3466, 4399, 4400 } },
+	[5178] = { name = "Soolie Berryfizz", city = "Ironforge", x = 0.664, y = 0.544, items = { 3371, 3372, 8925 } },
+	[8681] = { name = "Outfitter Eric", city = "Ironforge", x = 0.432, y = 0.292, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[3561] = { name = "Kyrai", city = "Darnassus", x = 0.324, y = 0.200, items = { 3371, 3372, 8925 } },
+	[3562] = { name = "Alaindia", city = "Darnassus", items = { 17020, 17034, 17035 } },
+	[4168] = { name = "Elynna", city = "Darnassus", x = 0.642, y = 0.214, items = { 2320, 2321, 2324, 2325, 2604, 2605, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[4170] = { name = "Ellandrieth", city = "Darnassus", items = { 4470, 11291 } },
+	[4216] = { name = "Chardryn", city = "Darnassus", items = { 3371, 3372, 8925 } },
+	[4220] = { name = "Cyroen", city = "Darnassus", items = { 17020, 17034, 17035 } },
+	[4222] = { name = "Voloren", city = "Darnassus", items = { 6530 } },
+	[4223] = { name = "Fyldan", city = "Darnassus", items = { 2678, 2692, 3713, 4470, 11291 } },
+	[4225] = { name = "Saenorion", city = "Darnassus", items = { 2320, 2321, 2325, 2604, 2605, 4289, 4291, 4340, 4341, 4342, 6260, 6261, 8343, 10290, 14341 } },
+	[4226] = { name = "Ulthir", city = "Darnassus", x = 0.554, y = 0.232, items = { 3371, 3372, 8925 } },
+	[4228] = { name = "Vaean", city = "Darnassus", items = { 4470, 6217, 11291 } },
+	[4229] = { name = "Mythrin'dir", city = "Darnassus", x = 0.610, y = 0.174, items = { 2320, 2321, 2324, 2325, 2604, 2605, 2678, 2692, 2880, 3371, 3372, 3466, 3713, 3857, 4289, 4291, 4340, 4341, 4342, 4399, 4400, 6217, 6260, 6530, 8343 } },
+	[4241] = { name = "Mydrannul", city = "Darnassus", items = { 4470 } },
 }
 for _, v in pairs(Vd.KNOWN) do
 	local set = {}
@@ -61,6 +131,13 @@ for _, v in pairs(Vd.KNOWN) do
 end
 Vd.CITY_MAPS = { ["Orgrimmar"] = 1454, ["Thunder Bluff"] = 1456, ["Undercity"] = 1458, ["Stormwind City"] = 1453,
 	["Ironforge"] = 1455, ["Darnassus"] = 1457 }
+-- the capitals of the other faction: their shipped sellers are left out
+Vd.SIDE = { ["Orgrimmar"] = "Horde", ["Thunder Bluff"] = "Horde", ["Undercity"] = "Horde",
+	["Stormwind City"] = "Alliance", ["Ironforge"] = "Alliance", ["Darnassus"] = "Alliance" }
+local function OtherSide(city)
+	local mine = UnitFactionGroup and UnitFactionGroup("player")
+	return (mine == "Horde" or mine == "Alliance") and Vd.SIDE[city] and Vd.SIDE[city] ~= mine or false
+end
 function Vd.CityMap(city)
 	if not city then return nil end
 	local learned = CB.db and CB.db.cityMaps and CB.db.cityMaps[city]
@@ -92,12 +169,23 @@ local function NpcID(guid)
 	return tonumber(id)
 end
 
--- where you stand: map, x, y (0..1), or nil
+-- the map you are on: the city's own when you stand in a part of it that has a map to itself
+function Vd.HereMap()
+	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+	local at = map
+	for _ = 1, 4 do
+		local info = at and C_Map.GetMapInfo and C_Map.GetMapInfo(at)
+		if not info then break end
+		if Vd.CITY_MAPS[info.name] then return at end
+		at = info.parentMapID
+	end
+	return map or Vd.CityMap(GetRealZoneText and GetRealZoneText())
+end
+-- where you stand: map, x, y (0..1); the map alone when the game gives no place on it
 function Vd.Here()
-	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
-	local map = C_Map.GetBestMapForUnit("player")
-	local pos = map and C_Map.GetPlayerMapPosition(map, "player")
-	if not pos then return nil end
+	local map = Vd.HereMap()
+	local pos = map and C_Map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+	if not pos then return map end
 	local x, y = pos:GetXY()
 	return map, x, y
 end
@@ -124,7 +212,14 @@ CB.On("MERCHANT_SHOW", function() if CB.paused then return end Vd.LearnCity(); V
 CB.On("ZONE_CHANGED_NEW_AREA", function() if CB.paused then return end Vd.LearnCity() end)
 CB.On("AUCTION_HOUSE_SHOW", function() if CB.paused then return end Vd.LearnCity() end)
 
--- every vendor known to sell an item: { id, name, map, x, y, dist } nearest first (same map), then the rest
+local function Place(v, vmap)
+	if v.city then return v.city end
+	for city in pairs(Vd.CITY_MAPS) do if vmap and Vd.CityMap(city) == vmap then return city end end
+	local info = vmap and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(vmap)
+	return info and info.name or nil
+end
+
+-- every vendor known to sell an item: { id, name, map, x, y, here, dist, place }: this map's nearest first, then the rest
 function Vd.Sellers(item)
 	local out = {}
 	local map, px, py = Vd.Here()
@@ -133,18 +228,28 @@ function Vd.Sellers(item)
 			local d
 			local vmap = v.map or Vd.CityMap(v.city)
 			if map and vmap == map and v.x and px then d = math.sqrt((v.x - px) ^ 2 + (v.y - py) ^ 2) end
-			out[#out + 1] = { id = id, name = v.name, map = vmap, x = v.x, y = v.y, dist = d, city = v.city, seed = v.seed }
+			out[#out + 1] = { id = id, name = v.name, map = vmap, x = v.x, y = v.y, dist = d, here = (map and vmap == map) or false,
+				place = Place(v, vmap), city = v.city, seed = v.seed }
 		end
 	end
 	local seen = {}
 	for id, v in pairs(CB.db and DB() or {}) do add(id, v); seen[id] = true end
-	for id, v in pairs(Vd.KNOWN) do if not seen[id] then add(id, v) end end
+	for id, v in pairs(Vd.KNOWN) do if not seen[id] and not OtherSide(v.city) then add(id, v) end end
 	table.sort(out, function(a, b)
+		if a.here ~= b.here then return a.here end
 		if (a.dist ~= nil) ~= (b.dist ~= nil) then return a.dist ~= nil end
 		if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
 		return (a.name or "") < (b.name or "")
 	end)
 	return out
+end
+
+-- (0.76.0, Jon: "still showing undercity vendors even though I'm in orgrimmar") the sellers where you are; those of
+-- other places only when nobody here is known to sell it
+function Vd.Local(sellers)
+	local out = {}
+	for _, s in ipairs(sellers) do if s.here then out[#out + 1] = s end end
+	return #out > 0 and out or sellers
 end
 
 -- what the queue still needs from vendors: { id, left, sellers }
@@ -155,7 +260,7 @@ function Vd.Needs()
 	local out = {}
 	for _, l in ipairs(O.lines) do
 		if O.FromVendor(l) then
-			out[#out + 1] = { id = l.id, left = l.left, sellers = Vd.Sellers(l.id) }
+			out[#out + 1] = { id = l.id, left = l.left, sellers = Vd.Local(Vd.Sellers(l.id)) }
 		end
 	end
 	return out
@@ -173,6 +278,7 @@ function Vd.Stops(needs)
 	end
 	-- (0.44.0, Jon) fewest stops first: the vendor who sells the most of what is still needed (nearest on a tie),
 	-- then the next for what is left, and so on. One vendor with everything beats a nearer one with part of it.
+	-- (0.76.0) vendors where you are come before any elsewhere, however much those sell
 	local function nearer(a, b)
 		if (a.v.dist ~= nil) ~= (b.v.dist ~= nil) then return a.v.dist ~= nil end
 		if a.v.dist and b.v.dist and a.v.dist ~= b.v.dist then return a.v.dist < b.v.dist end
@@ -186,7 +292,11 @@ function Vd.Stops(needs)
 			if not used[st] then
 				local items = {}
 				for _, id in ipairs(st.items) do if left[id] then items[#items + 1] = id end end
-				if #items > 0 and (not best or #items > #bestItems or (#items == #bestItems and nearer(st, best))) then
+				local here, bestHere = st.v.here and true or false, best and best.v.here and true or false
+				local wins = not best
+				if best and here ~= bestHere then wins = here
+				elseif best then wins = #items > #bestItems or (#items == #bestItems and nearer(st, best)) end
+				if #items > 0 and wins then
 					best, bestItems = st, items
 				end
 			end
@@ -199,16 +309,24 @@ function Vd.Stops(needs)
 	-- the others after the route, nearest first, for "Next vendor"
 	local rest = {}
 	for _, st in ipairs(list) do if not used[st] then rest[#rest + 1] = st end end
-	table.sort(rest, function(a, b) if nearer(a, b) then return true end if nearer(b, a) then return false end return #a.items > #b.items end)
+	table.sort(rest, function(a, b)
+		local ah, bh = a.v.here and true or false, b.v.here and true or false
+		if ah ~= bh then return ah end
+		if nearer(a, b) then return true end if nearer(b, a) then return false end
+		return #a.items > #b.items
+	end)
 	for _, st in ipairs(rest) do route[#route + 1] = st end
 	return route
 end
 
 -- the map pin and the game's arrow to a vendor
 function Vd.Pin(v)
+	-- (its place not known: an earlier pin of ours would point at another vendor)
+	if v and not v.x and Vd.pinned and C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint); Vd.pinned = nil end
 	if not (v and v.map and v.x and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return false end
 	if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(v.map) then return false end
 	local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(v.map, v.x, v.y))
+	if ok then Vd.pinned = true end
 	if ok and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
 	return ok
 end
@@ -240,7 +358,7 @@ do
 		local st = vui.stop
 		if not st then return end
 		local hit = UnitExists("target") and UnitName("target") == st.v.name
-		if not hit then Print("%s is not in sight: follow the map arrow, then Ping again.", st.v.name) end
+		if not hit then Print("%s is not in sight: %s, then Ping again.", st.v.name, st.v.x and "follow the map arrow" or "its spot is not known yet: ask a guard or look around") end
 	end)
 	UI.Tip(ping, function()
 		local st = vui.stop
@@ -277,7 +395,10 @@ local function Row(i)
 	return row
 end
 
-local function Dist(d) return d and ("%d yd"):format(math.floor(d * 1000 + 0.5)) or "other zone" end -- (a rough guess: a city map is about 1000 yards across)
+local function Dist(v)
+	if v.dist then return ("%d yd"):format(math.floor(v.dist * 1000 + 0.5)) end
+	return v.here and "here, spot not known" or v.place or "other zone"
+end -- (a rough guess: a city map is about 1000 yards across)
 
 function Vd.Draw()
 	if not (CB.db and win:IsShown()) then return end
@@ -294,7 +415,7 @@ function Vd.Draw()
 			local names = {}
 			for k, s in ipairs(n.sellers) do
 				if k > 3 then names[#names + 1] = ("+%d more"):format(#n.sellers - 3) break end
-				names[#names + 1] = ("%s (%s)"):format(s.name, Dist(s.dist))
+				names[#names + 1] = ("%s (%s)"):format(s.name, Dist(s))
 			end
 			row.cells[3]:SetText(#names > 0 and table.concat(names, ", ") or "|cffff8800no seller known yet: open one vendor that sells it once|r")
 			row:Show()
@@ -307,7 +428,7 @@ function Vd.Draw()
 	elseif vui.stop then
 		local labels = {}
 		for _, id in ipairs(vui.stop.items) do labels[#labels + 1] = CB.ItemLabel(id) end
-		vui.next:SetText(("Go to |cffffffff%s|r (%s, %d of %d): %s"):format(vui.stop.v.name, Dist(vui.stop.v.dist), Vd.pick, #vui.stops, table.concat(labels, ", ")))
+		vui.next:SetText(("Go to |cffffffff%s|r (%s, %d of %d): %s"):format(vui.stop.v.name, Dist(vui.stop.v), Vd.pick, #vui.stops, table.concat(labels, ", ")))
 	else
 		vui.next:SetText("|cffff8800No seller known yet.|r Open any vendor that sells these once, and Crafting Buddy remembers who and where.")
 	end
@@ -345,6 +466,16 @@ CB.On("AUCTION_HOUSE_CLOSED", function()
 	if CB.paused then return end
 	if not (CB.db and CB.S().vendorFind) then return end
 	CB.After(0.5, function() Vd.Open(true) end)
+end)
+-- (0.76.0) another zone while the box is open: its vendors, and the pin on the first of them
+CB.On("ZONE_CHANGED_NEW_AREA", function()
+	if CB.paused or not win:IsShown() then return end
+	CB.After(1, function()
+		if CB.paused or not win:IsShown() then return end
+		Vd.pick = 1
+		Vd.Draw()
+		if vui.stop then Vd.Pin(vui.stop.v) end
+	end)
 end)
 -- (0.42.1) opened by hand (shift-click on the minimap button, /cb vendors): always, saying when nothing is needed
 function Vd.Toggle() if win:IsShown() then win:Hide() else Vd.Open(false, true) end end

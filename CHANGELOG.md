@@ -4,9 +4,28 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.75.0
+## 0.76.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The Vendor finder lists the vendors of the city you are in** ("still showing undercity vendors even though I'm in
+orgrimmar", 31 December). It put the vendor who sells the most of your list first, wherever that vendor was. You had opened
+Daniel Bartlett in the Undercity, so all he sells was known, while little was known of Orgrimmar's vendors.
+
+- **Your city first.** When anyone here sells an item, only vendors here are listed for it. When nobody here is known to,
+  the others are listed with their city's name. Fewest stops still decides within the city.
+- **It follows you.** Change zones with the box open and the list, the Ping button and the pin change too.
+- **94 vendors known before a visit, up from 24,** in all six capitals: who sells thread, dyes, vials, flux, coal, spices,
+  wood, rods, stocks and enchanting seeds (Stranglethorn Seed: Horthus, Hagrus and Magenius in Orgrimmar).
+- **The other faction's capitals are left out.**
+
+What to watch for: 70 of the new vendors say "here, spot not known": no pin until you open that vendor once. Ping works when
+you are near. The vendor list comes from Wowhead's WoW Forever pages. Tested in the fake client, not in the game. Saved
+settings unchanged.
+
+## 0.75.0
+
+Build: 1ae89bc, https://github.com/usshadowop/crafting_buddy/archive/1ae89bc392035d6b67d863aac3b46f053e2a45e1.zip
 
 **A recipe you tick yourself is made, whatever it earns** (your choice, 30 December: "my tick wins"). Lesser Wizard Oil,
 ticked by hand, was held because it earned 11% and Minimum profit is 20%.

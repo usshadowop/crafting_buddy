@@ -495,7 +495,67 @@ do
 	local mahu
 	for _, s in ipairs(list) do if s.id == 3005 then mahu = s end end
 	check(mahu and mahu.city == "Thunder Bluff" and mahu.map == Vd.CityMap("Thunder Bluff") and math.abs(mahu.x - 0.434) < 0.001, "Mahu sells Fine Thread, in Thunder Bluff")
-	check(#Vd.Sellers(2324) >= 6, "Bleach: a seller in each capital")
+	local cities = {}
+	for _, s in ipairs(Vd.Sellers(2324)) do if s.city then cities[s.city] = true end end
+	check(cities["Orgrimmar"] and cities["Undercity"] and cities["Thunder Bluff"] and not cities["Stormwind City"], "Bleach: a seller in each Horde capital, none in the Alliance's")
+	W.faction = "Alliance"
+	cities = {}
+	for _, s in ipairs(Vd.Sellers(2324)) do if s.city then cities[s.city] = true end end
+	check(cities["Stormwind City"] and cities["Ironforge"] and cities["Darnassus"] and not cities["Orgrimmar"], "an Alliance character: the other way round")
+	W.faction = nil
+end
+
+print("== (0.76.0) in Orgrimmar the finder lists Orgrimmar's vendors, not one visited in the Undercity that sells more")
+do
+	local Vd = CB.Vendors
+	local wasWhere, wasVendors, wasInfo, wasClear = W.where, CB.db.vendors, C_Map.GetMapInfo, C_Map.ClearUserWaypoint
+	local names = { [1454] = { name = "Orgrimmar", parentMapID = 1411 }, [1458] = { name = "Undercity", parentMapID = 1420 },
+		[9001] = { name = "Cleft of Shadow", parentMapID = 1454 }, [1411] = { name = "Durotar", parentMapID = 1414 } }
+	C_Map.GetMapInfo = function(id) return names[id] end
+	C_Map.ClearUserWaypoint = function() W.waypoint = nil end
+	-- the owner's saved record of Daniel Bartlett
+	CB.db.vendors = { [4561] = { name = "Daniel Bartlett", map = 1458, x = 0.641, y = 0.375, items = { [3372] = true, [2320] = true, [2321] = true, [4291] = true } } }
+	local function needs(...)
+		local out = {}
+		for _, id in ipairs({ ... }) do out[#out + 1] = { id = id, left = 1, sellers = Vd.Local(Vd.Sellers(id)) } end
+		return out
+	end
+	local function all(list, map) for _, n in ipairs(list) do for _, s in ipairs(n.sellers) do if s.map ~= map then return false, s.name end end end return true end
+	W.where = { map = 1454, x = 0.55, y = 0.6 }
+	local n = needs(3372, 2321, 4291)
+	check(all(n, 1454) and #n[1].sellers > 0, "every seller listed is in Orgrimmar")
+	local stops = Vd.Stops(n)
+	check(stops[1].v.map == 1454 and #stops[1].items == 3, "the first stop has all three, in Orgrimmar: " .. stops[1].v.name)
+	n = needs(17035)
+	check(all(n, 1454) and #n[1].sellers == 3 and n[1].sellers[1].here and not n[1].sellers[1].x, "Stranglethorn Seed: Orgrimmar's reagent vendors, their spot not known")
+	W.waypoint = {}; Vd.pinned = true
+	Vd.Pin(n[1].sellers[1])
+	check(W.waypoint == nil, "no spot known: our earlier pin goes")
+	W.where = { map = 9001, x = 0.5, y = 0.5 }
+	check(all(needs(3372), 1454), "in the Cleft of Shadow: still Orgrimmar")
+	W.where = { map = 1458, x = 0.6, y = 0.4 }
+	n = needs(3372, 2321)
+	check(all(n, 1458) and Vd.Stops(n)[1].v.name == "Daniel Bartlett", "in the Undercity: its own vendors")
+	W.where = { map = 1411, x = 0.5, y = 0.1 }
+	n = needs(3372)
+	check(#n[1].sellers > 5 and not n[1].sellers[1].here and n[1].sellers[1].place, "nobody known here: the others, with their city's name")
+	-- one elsewhere that sells more does not go before one here
+	stops = Vd.Stops({ { id = 1, left = 1, sellers = { { id = 1, name = "HereOne", here = true } } },
+		{ id = 2, left = 1, sellers = { { id = 2, name = "Away" } } }, { id = 3, left = 1, sellers = { { id = 2, name = "Away" } } } })
+	check(stops[1].v.name == "HereOne" and stops[2].v.name == "Away", "vendors here first")
+	-- the open box follows you to another city
+	R.ClearQueue(); W.setBag(2321, 0); W.setBag(4339, 4)
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	R.Pick(12053, true)
+	W.where = { map = 1458, x = 0.6, y = 0.4 }
+	Vd.pick = 1; CraftingBuddyVendors:Show(); Vd.Draw()
+	check(CraftingBuddyVendorPing:GetAttribute("macrotext"):find("Daniel Bartlett", 1, true), "open in the Undercity: Daniel Bartlett")
+	W.where = { map = 1454, x = 0.55, y = 0.6 }
+	W.fire("ZONE_CHANGED_NEW_AREA"); W.run(2)
+	check(not CraftingBuddyVendorPing:GetAttribute("macrotext"):find("Daniel Bartlett", 1, true) and W.waypoint and W.waypoint.uiMapID == 1454, "then in Orgrimmar: a vendor there, with the pin")
+	CraftingBuddyVendors:Hide(); R.ClearQueue()
+	W.where, CB.db.vendors, C_Map.GetMapInfo, C_Map.ClearUserWaypoint = wasWhere, wasVendors, wasInfo, wasClear
+	CB.db.cityMaps = nil
 end
 
 print("== an auction that expires counts as in the mail; one that sold or was cancelled does not")

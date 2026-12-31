@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2026-12-31, Crafting Buddy 0.75.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-31, Crafting Buddy 0.76.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.76.0: the Vendor finder lists the vendors where you are (`Vd.Local`, `Vd.HereMap`, `here` first in `Vd.Stops`), redraws
+  on a zone change, and ships 94 capital sellers. **Open:** 70 of them have no x, y (Wowhead asked for a human check
+  before the NPC pages were read); a visit fills each in. **Not yet seen in game.**
 - 0.75.0: a recipe ticked by hand is never held for its profit (`R.Held`, `R.Warn`, Recipes.lua); a queue entry with
   `restock` or `market` still is. `q.own` keeps the ticked number while a stock target raises it. **Not yet seen in game.**
 - 0.74.0: "Show all" tick box on the main window's filter row (`S().showAll`, `W.Listed`, Window.lua): the list ignores
