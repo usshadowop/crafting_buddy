@@ -87,6 +87,27 @@ do
 	ui.search:SetText(""); ui.search._scripts.OnTextChanged(ui.search); W.run(1)
 end
 
+print("== Show all lists what the filters leave out, and Auto mode does not follow it (0.74.0)")
+do
+	local s = CB.S()
+	s.minProfit = 100000000; s.minRate = 0.99; s.maxCost = 1; s.canMake = true; Win.Refresh(); W.run(1)
+	check(names() == "", "the filters leave nothing")
+	CraftingBuddyShowAll:SetChecked(not CraftingBuddyShowAll:GetChecked()); W.click(CraftingBuddyShowAll); W.run(1) -- (the game ticks it before OnClick)
+	check(s.showAll and names() == "#Tailoring,Bolt of Linen Cloth,Brown Linen Shirt", "Show all: every recipe: " .. names())
+	-- a recipe that loses money, with the 0c filter of the owner's screenshot
+	local was = CB.Prices.Profit
+	CB.Prices.Profit = function(...) local p = was(...); if p and p.profit then p.profit = -5000 end; return p end
+	s.minProfit = 0; s.minRate = nil; s.maxCost = nil; s.canMake = false; Win.Refresh(); W.run(1)
+	check(names() == "#Tailoring,Bolt of Linen Cloth,Brown Linen Shirt", "losing recipes are listed")
+	s.autoOn = true
+	check(next(CB.Stock.AutoTargets(R.Makers())) == nil, "Auto mode queues none of them")
+	s.autoOn = false
+	CraftingBuddyShowAll:SetChecked(not CraftingBuddyShowAll:GetChecked()); W.click(CraftingBuddyShowAll); W.run(1) -- (the game ticks it before OnClick)
+	check(not s.showAll and names() == "", "unticked: the filters are back")
+	CB.Prices.Profit = was
+	s.minProfit = nil; Win.Refresh(); W.run(1)
+end
+
 print("== a right-click hides a recipe")
 do
 	W.click(ui.rows[2], "RightButton")

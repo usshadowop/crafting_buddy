@@ -9,7 +9,8 @@
 	TSM's region sale rate, your own sale rate (Stats.lua). A right-click hides a recipe; Show hidden lists them.
 	Every column heading sorts; a second click turns the order round; the order is saved.
 	Filters: search (name, output or reagent), Min rate, Min profit, Max cost, Station, Can make now, Skill-ups
-	only, Show hidden. A queued (ticked) recipe always stays in the list.
+	only, Show hidden. A queued (ticked) recipe always stays in the list. Show all (0.74.0) lists every recipe whatever
+	the filters say; only the search and Show hidden still count. It changes the list alone, not Auto mode.
 ]]
 
 local CB = _G.CraftingBuddy
@@ -231,6 +232,11 @@ do
 		"Only recipes whose output you hold some of (bags and bank).")
 	own:SetPoint("TOPLEFT", 820, -91)
 	ui.holdOut = own
+	-- (0.74.0, Jon: "a tickbox that shows all recipes ... even those that are negative profit")
+	local all = UI.Check(win, "CraftingBuddyShowAll", "Show all", function(on) S().showAll = on; ui.offset = 0; Changed() end,
+		"Every recipe you know, the ones that lose money too: the filters in this row (Min rate, Min profit, Max cost, station and the tick boxes) are set aside while it is ticked and come back when you untick it. The search still works. Recipes you hid stay hidden (Show hidden), and what binds when picked up is left out: it cannot be sold. Auto mode still goes by the filters.")
+	all:SetPoint("TOPLEFT", 950, -91)
+	ui.showAll = all
 
 	-- the headings: a click sorts by the column, a second click turns the order round
 	ui.heads = {}
@@ -569,8 +575,15 @@ function W.Filters(d)
 	if s.maxCost and not (d.p and d.p.cost and d.p.cost <= s.maxCost) then return false end
 	return true
 end
+-- is a recipe in the window's list? The filters' answer, or with Show all every recipe that can be sold. Kept apart
+-- from W.Passes, which Auto mode (Stock.lua) asks: showing a losing recipe must never queue it.
+function W.Listed(d)
+	if not S().showAll then return W.Passes(d) end
+	return d.picked or not (d.rec.out and CB.BoP(d.rec.out))
+end
 function W.Filtering()
 	local s = S()
+	if s.showAll then return ui.filter ~= "" end
 	return (s.station or s.skillUp or s.canMake or s.holdOut or s.minRate or s.minProfit or s.maxCost or ui.filter ~= "") and true or false
 end
 
@@ -594,7 +607,7 @@ function W.Build()
 				if ui.filter == "" or hay:find(ui.filter, 1, true) then
 					local d = { recipeID = id, rec = rec, prof = pname, picked = ch.queue[id] and true or false, hidden = isHidden, makers = makers }
 					d.p = P.Profit(rec, makers)
-					if W.Passes(d) then
+					if W.Listed(d) then
 						d.sv = SortValue(d, key)
 						recs[#recs + 1] = d
 						flat[#flat + 1] = d
@@ -713,7 +726,7 @@ do
 	ui.autoKeeps = auto
 	-- (0.52.0, Jon: "can we put it as a tickbox in the main window?") the Auto mode switch, beside its count
 	local on = UI.Check(win, "CraftingBuddyAutoMode", "Auto mode", function(v) CB.Options.Set("autoOn", v and true or false); Changed() end,
-		"Auto mode: every recipe this window shows with its filters as they are now gets the Auto keeps count as a stock target, and its crafts go on the queue by themselves while it pays. Same as the setting in the cog's Stock section. Nothing new is queued while Pause buying (Shopping window) is ticked; a recipe you tick by hand then still queues up to Auto keeps.")
+		"Auto mode: every recipe that passes this window's filters as they are now (Show all does not count) gets the Auto keeps count as a stock target, and its crafts go on the queue by themselves while it pays. Same as the setting in the cog's Stock section. Nothing new is queued while Pause buying (Shopping window) is ticked; a recipe you tick by hand then still queues up to Auto keeps.")
 	on:SetPoint("BOTTOMLEFT", 280, 12)
 	ui.autoMode = on
 end
@@ -802,6 +815,7 @@ function W.Draw()
 	ui.canMake:SetChecked(s.canMake and true or false)
 	ui.skillUp:SetChecked(s.skillUp and true or false)
 	ui.holdOut:SetChecked(s.holdOut and true or false)
+	ui.showAll:SetChecked(s.showAll and true or false)
 	ui.showHiddenCheck:SetChecked(ui.showHidden and true or false)
 	local nHidden = R.HiddenCount()
 	ui.showHiddenCheck.label:SetText(nHidden > 0 and ("Show hidden (%d)"):format(nHidden) or "Show hidden")

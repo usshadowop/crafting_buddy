@@ -4,9 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.73.4
+## 0.74.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Show all: a tick box that lists every recipe, the losing ones too** ("a tickbox that shows all recipes ... even those
+that are negative profit", 30 December). It is on the main window, at the right end of the filter row.
+
+- **Ticked,** the filters (Min rate, Min profit, Max cost, Station, Can make now, Skill-ups only, I hold the output) are
+  set aside. Your numbers stay in their boxes and count again when you untick it. The tick is remembered.
+- **The search and Show hidden still work.** Items that bind when picked up stay out: they cannot be sold.
+- **Auto mode is not affected:** it goes by the filters, so it never queues a recipe only Show all lists.
+
+What to watch for: a losing recipe you tick is still held in the Crafting window ("under your minimum") while the setting
+that holds crafts that do not pay is on. Tested in the fake client, not in the game. Saved settings: one new, unticked.
+
+## 0.73.4
+
+Build: ef8bcfc, https://github.com/usshadowop/crafting_buddy/archive/ef8bcfce880a91d50b0ecc3bc9602af113d1dfa9.zip
 
 **A post the auction house refuses says so, and no longer blocks the rest** ("doesn't appear to actually post anything",
 30 December). Your log showed the auction house refusing every piece of armour the moment it was posted. The window said
