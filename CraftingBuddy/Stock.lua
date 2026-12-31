@@ -186,7 +186,12 @@ function St.Restock()
 				l.status = "off"
 			elseif not ok then
 				l.status, l.why = "nopay", why
-				if q and q.restock then CB.Char().queue[m.recipeID] = nil end
+				if q and q.restock then CB.Char().queue[m.recipeID] = nil
+				elseif q and q.own then
+					-- (0.75.0) ticked by hand, then raised to the target: back to the number ticked, which is made all the same
+					q.crafts, q.own = q.own > 0 and q.own or nil, nil
+					if R.Left(m.recipeID) <= 0 then CB.Char().queue[m.recipeID] = nil end
+				end
 			elseif over then
 				-- (0.23.0, Jon) the stock is worth the limit already: nothing new until some sells; a restock
 				-- already under way (a craft made) keeps its made count but asks for no more
@@ -215,6 +220,7 @@ function St.Restock()
 				elseif q.restock then
 					q.crafts = (q.made or 0) + want
 				elseif R.Left(m.recipeID) < want then
+					q.own = q.own or q.crafts or 0 -- (what the owner ticked: 0 is Crafts of each)
 					q.crafts = (q.made or 0) + want
 				end
 			end

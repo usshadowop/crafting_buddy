@@ -367,16 +367,28 @@ function R.BoP(id)
 	return rec and rec.out and CB.BoP(rec.out) or false
 end
 R.BOP_WHY = "binds when picked up: Crafting Buddy never crafts it"
-function R.Held(id)
-	if CB.db and CB.Char().queue[id] and R.BoP(id) then return R.BOP_WHY end
-	if not (CB.db and CB.S().holdLoss and CB.Stock and CB.Stock.Pays) then return nil end
-	local q = CB.Char().queue[id]
-	if not q then return nil end
+-- (0.75.0, Jon: "my tick wins") only what the addon queued by itself is held: a restock (Auto mode, stock targets) or
+-- Market profitable. A recipe ticked by hand is bought for and made whatever it earns; R.Warn says when it is under.
+local function Unpaid(id)
 	local rec = R.Get(id)
-	if not (rec and rec.out) then return nil end
+	if not (rec and rec.out and CB.Stock and CB.Stock.Pays) then return nil end
 	local ok, why = CB.Stock.Pays(rec)
 	if ok or why == "no price" then return nil end
 	return why or "does not pay"
+end
+local function ByHand(q) return not (q.restock or q.market) end
+function R.Held(id)
+	if CB.db and CB.Char().queue[id] and R.BoP(id) then return R.BOP_WHY end
+	if not (CB.db and CB.S().holdLoss) then return nil end
+	local q = CB.Char().queue[id]
+	if not q or ByHand(q) then return nil end
+	return Unpaid(id)
+end
+-- why a recipe ticked by hand would be held if it were not (under the minimum, a loss), or nil
+function R.Warn(id)
+	local q = CB.db and CB.Char().queue[id]
+	if not q or not ByHand(q) or R.BoP(id) then return nil end
+	return Unpaid(id)
 end
 -- how many crafts a queued recipe is for: its own number, else Crafts of each; and whether it has its own
 function R.Crafts(id)
@@ -444,9 +456,10 @@ function R.SetCrafts(id, text)
 	elseif n >= 1 then
 		ch.queue[id] = ch.queue[id] or { made = 0, at = time() }
 		ch.queue[id].crafts = n
+		ch.queue[id].own = nil
 	else
 		ch.autoCount[id] = nil
-		if ch.queue[id] then ch.queue[id].crafts = nil end
+		if ch.queue[id] then ch.queue[id].crafts, ch.queue[id].own = nil, nil end
 	end
 	R.Changed()
 end

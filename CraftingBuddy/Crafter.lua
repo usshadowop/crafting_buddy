@@ -30,7 +30,7 @@ CB.AddOption({ key = "craftAuto", kind = "check", label = "Open with the profess
 CB.AddOption({ key = "craftDing", kind = "check", label = "Ding when the next craft is ready", default = true,
 	help = "A bell (the ready check sound) when a batch Crafting Buddy started has finished and the next craft can be made: your cue to scroll or press again. Never the whisper sound." })
 CB.AddOption({ key = "holdLoss", kind = "check", label = "Hold crafts that no longer pay", default = true,
-	help = "A queued craft whose item now sells at a loss (or under your Selling minimum) is not made, and its materials are freed for the other crafts or for Selling. It is made again by itself once it pays." })
+	help = "A craft queued by Auto mode, a stock target or Market profitable whose item now sells at a loss (or under your Selling minimum) is not made, and its materials are freed for the other crafts or for Selling. It is made again by itself once it pays. A recipe you tick yourself is never held: its line says when it is under the minimum." })
 CB.AddOption({ key = "openProf", kind = "check", label = "Open the profession a craft needs", default = true,
 	help = "When the next craft belongs to a profession whose window is not open (Tailoring, say), a press of Craft, the step key or the scroll wheel opens that profession's window first; the next press crafts. Off: it only tells you which one to open." })
 
@@ -86,6 +86,7 @@ function C.Build()
 			local t = seen[id]
 			if t then
 				t.held = R.Held(id)
+				t.warn = R.Warn(id)
 				C.heldSeen = C.heldSeen or {}
 				if (t.held and true or false) ~= (C.heldSeen[id] or false) then
 					C.heldSeen[id] = t.held and true or false
@@ -675,7 +676,7 @@ function C.MarketQueue()
 		if q then
 			q.crafts = R.Crafts(c.id) + c.n
 		else
-			ch.queue[c.id] = { made = 0, at = time(), crafts = c.n }
+			ch.queue[c.id] = { made = 0, at = time(), crafts = c.n, market = true } -- (held again if it stops paying)
 		end
 		if ch.autoOff then ch.autoOff[c.id] = nil end
 		total = total + c.profit * c.n
@@ -773,6 +774,8 @@ local function Row(i)
 		GameTooltip:AddLine("Click: craft all of it" .. (t.open and "" or (" (opens " .. t.prof .. " first)")) .. ".", 0.4, 1, 0.4)
 		GameTooltip:AddLine(t.first and "Made first: the queue's recipes use it, and making it is cheaper than buying it (or its materials are held)."
 			or "On the queue.", 0.8, 0.8, 0.8, true)
+		if t.held then GameTooltip:AddLine("Held: " .. t.held .. "." .. (t.held ~= R.BOP_WHY and " Settings > Selling: Minimum profit." or ""), 1, 0.55, 0.1, true)
+		elseif t.warn then GameTooltip:AddLine("You ticked it, so it is made all the same: " .. t.warn .. ".", 1, 0.55, 0.1, true) end
 		for _, r in ipairs(t.rec.reagents or {}) do
 			if not r.opt then
 				local have = CB.InBags(r.id)
@@ -801,7 +804,7 @@ function C.Draw()
 			local c = row.cells
 			local b = C.last
 			local going = b and b.id == t.id and b.done < b.n and C.Busy()
-			c[1]:SetText((going and "|cff66ccff>> |r" or (t == t0 and "|cff00ff00> |r" or "")) .. t.rec.name .. (t.first and " |cffffd100(first)|r" or "")
+			c[1]:SetText((going and "|cff66ccff>> |r" or (t == t0 and "|cff00ff00> |r" or "")) .. (t.warn and "|cffff9040! |r" or "") .. t.rec.name .. (t.first and " |cffffd100(first)|r" or "")
 				.. (going and (" |cff66ccff%d of %d made|r"):format(b.done, b.n) or ""))
 			c[2]:SetText(tostring(t.left))
 			c[3]:SetText(t.can > 0 and tostring(math.min(t.can, t.left)) or "|cffff60600|r")
@@ -814,6 +817,7 @@ function C.Draw()
 			else
 				c[4]:SetText("|cff00ff00ready|r")
 			end
+			if t.warn then c[4]:SetText((c[4]:GetText() or "") .. " |cffff9040(under minimum)|r") end
 			local secs = C.Time(t.id)
 			c[5]:SetText(secs and C.Duration(secs * t.left) or "|cff888888not timed|r")
 			row:Show()

@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.74.0
+## 0.75.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**A recipe you tick yourself is made, whatever it earns** (your choice, 30 December: "my tick wins"). Lesser Wizard Oil,
+ticked by hand, was held because it earned 11% and Minimum profit is 20%.
+
+- **Altered: the hold.** A recipe ticked by hand is never held for its profit. Shopping lists its materials and Craft makes it.
+- **A warning instead:** its line in the Crafting window has an orange "!" and "(under minimum)"; the tooltip gives the figures.
+- **Still held under the minimum:** what Auto mode, a stock target or Market profitable queued.
+- **A stock target does not add to it:** if a target had raised the number you ticked and the item stops paying, the
+  number goes back to yours.
+
+What to watch for: recipes you ticked before this build count as ticked by hand, so any that were held are now bought for
+and made. Untick what you do not want. Tested in the fake client, not in the game. Saved settings unchanged.
+
+## 0.74.0
+
+Build: 4b48106, https://github.com/usshadowop/crafting_buddy/archive/4b481064b7b276788ddf584e2e679efa717f90db.zip
 
 **Show all: a tick box that lists every recipe, the losing ones too** ("a tickbox that shows all recipes ... even those
 that are negative profit", 30 December). It is on the main window, at the right end of the filter row.

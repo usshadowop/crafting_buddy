@@ -67,6 +67,7 @@ do
 	check(row(BOLT).n == 2 and row(CLOTH).n == 40, "as crafts are made, the rest comes free")
 	CB.Char().queue[MAKE_GLOVES] = { made = 0, at = time(), crafts = 5 }
 	O.Set("holdLoss", true)
+	CB.Char().queue[MAKE_GLOVES].market = true -- (a recipe ticked by hand is never held)
 	price(GLOVES, 100)
 	check(R.Held(MAKE_GLOVES) ~= nil and row(BOLT).n == 6, "a recipe held because it no longer pays keeps nothing")
 	price(GLOVES, 9000)

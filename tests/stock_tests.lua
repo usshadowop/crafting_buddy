@@ -387,6 +387,26 @@ do
 	W.fire("AUCTION_HOUSE_CLOSED")
 end
 
+print("== (0.75.0) a hand tick raised to a stock target goes back to the ticked number when it stops paying")
+do
+	local BOLT_ID = 4339
+	local now, was = CB.prices.faction.now, St.Pays
+	local s = CB.S()
+	local target, auto, pause = CB.Char().stock[BOLT_ID], s.autoOn, s.pauseBuying
+	R.ClearQueue(); s.autoOn = false
+	R.Pick(3865, true); R.SetCrafts(3865, "2")
+	CB.Char().stock[BOLT_ID] = 500
+	St.Pays = function() return true end
+	St.Restock()
+	check(R.Left(3865) > 2, "it pays: raised to the target: " .. R.Left(3865))
+	St.Pays = function() return false, "under your minimum" end
+	St.Restock()
+	check(R.Queued(3865) and R.Left(3865) == 2 and not R.Held(3865), "it does not: the 2 ticked stay, and are not held")
+	St.Pays = was
+	CB.Char().stock[BOLT_ID], s.autoOn = target, auto
+	R.ClearQueue()
+end
+
 print("== the activity log: purchases, posts, cancels, restocks with their time; a window and an export")
 do
 	local n0 = #(CB.db.log or {})

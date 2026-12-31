@@ -1,10 +1,12 @@
 # Where the last chat left off
 
-**2026-12-31, Crafting Buddy 0.74.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2026-12-31, Crafting Buddy 0.75.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.75.0: a recipe ticked by hand is never held for its profit (`R.Held`, `R.Warn`, Recipes.lua); a queue entry with
+  `restock` or `market` still is. `q.own` keeps the ticked number while a stock target raises it. **Not yet seen in game.**
 - 0.74.0: "Show all" tick box on the main window's filter row (`S().showAll`, `W.Listed`, Window.lua): the list ignores
   the filters; Auto mode still asks `W.Passes`. **Not yet seen in game.**
 - 0.73.4: armour was refused at once by the auction house (`AUCTION_HOUSE_SHOW_ERROR` inside the press, owner's log of

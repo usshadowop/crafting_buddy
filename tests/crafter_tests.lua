@@ -228,6 +228,7 @@ do
 	W.openTrade(tailoring()); W.run(1)
 	R.ClearQueue()
 	R.Pick(12053, true); R.SetCrafts(12053, "2")
+	CB.Char().queue[12053].market = true -- (queued by Market profitable, not by hand)
 	W.setBag(4339, 4); W.setBag(2321, 4); W.setBag(4338, 0)
 	CB.S().makeSub = false
 	local now = CB.prices.faction.now
@@ -247,6 +248,16 @@ do
 	t = C.Next()
 	check(t and t.id == 12053, "the option off: made even at a loss")
 	CB.S().holdLoss = true
+	-- (0.75.0, Jon) ticked by hand: made and bought for at a loss, with a warning on its row
+	check(R.Held(12053) and not R.Warn(12053), "queued by the addon: held")
+	CB.Char().queue[12053].market = nil
+	t = C.Next()
+	check(t and t.id == 12053 and not t.held and t.warn:find("under your minimum"), "ticked by hand: made, with the reason to warn")
+	W.setBag(4339, 0); R.Changed()
+	check((CB.Prices.Need() or {})[4339], "and its materials are on the shopping list")
+	C.frame:Show(); C.Draw()
+	check(C.ui.rows[1].cells[4]:GetText():find("under minimum", 1, true), "its row says so")
+	W.setBag(4339, 4)
 	now[4339], now[2321], now[10024] = nil, nil, nil
 	W.closeTrade(); W.run(1); C.frame:Hide(); R.ClearQueue()
 end
