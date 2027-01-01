@@ -4,9 +4,34 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.83.0
+## 0.84.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Sold at a profit or at a loss, average profit, sell-through and net profit a craft** (you asked, 1 January), so an item that
+sells well after many cancellations stands out from one that does not sell.
+
+- **Main window, four new columns, last 30 days.** "Profit/loss": units sold at a profit, at a loss, and the share at a profit
+  ("19/0 100%"). "Avg profit": what a unit sold left on average. "Sell-thru": units sold for each unit crafted,
+  cancellations left out. "Per craft": net profit for each unit crafted. A click on a heading sorts by it; hover a recipe for
+  the same in words.
+- **Sales and profit (Stats button), the same figures** over the range you pick: At profit, At loss, % profit, Avg profit,
+  Sell-thru, Per craft. The line at the top gives the totals.
+- **How it is counted:** a sale is at a profit when what came in after the cut covers what the item cost. Avg profit also takes
+  off the deposits lost on that item's cancelled and expired auctions, so many cancellations show there. Per
+  craft spreads that same profit over every unit crafted, sold or not, so unsold stock pulls it down.
+- **Filled in from the start of your record, 17 December:** the figures are worked out from the saved crafts, sales and returns, so
+  they are there at once. Sales whose cost was missing are taken at what crafting the item had cost on average until then.
+- **"-" for bolts and other parts** your recipes use up: most of them never go up for sale.
+- **Altered: the main window** is 172 wider, and Recipe and Reagents are narrower; hover a recipe for all its reagents.
+
+What to watch for: profit counts once the gold is taken from the mail (sell-through counts the sale at once). An item sold
+before it was ever seen crafted is in neither count. Auto mode and the filters do not use the new figures. Tested in the fake client and on a copy of your saved file, not in the game.
+Saved settings did not change.
+
+## 0.83.0
+
+Build: 18025dd, https://github.com/usshadowop/crafting_buddy/archive/18025dd359123cae8d3452063efb3f483ccb8ee4.zip
 
 **"Craft all materials first", a tick box at the bottom left of the Crafting window** (you asked, 1 January).
 

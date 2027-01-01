@@ -66,6 +66,43 @@ do
 	check(g.profit == 30000 - 1500 - 10200 - 300, "profit after the cut, the cost and the deposit lost")
 	check(tot.profit == g.profit, "the total")
 	check(St.MyRate(GLOVES) == 0.5, "my sale rate: 1 of 2")
+	-- (0.84.0) sold at a profit / at a loss, the share, and the average profit
+	check(g.won == 1 and g.lostN == 0 and g.wonPct == 1 and g.avgProfit == 18000, "1 at a profit, none at a loss, 1g80s a unit after the lost deposit")
+	table.insert(S.DB().sold, { t = time(), id = GLOVES, n = 2, gross = 10000, cut = 500, cost = 20000, ch = "x" })
+	table.insert(S.DB().sold, { t = time() - 86400, id = GLOVES, n = 1, gross = 10000, cut = 500, cost = 0, unknown = 1, ch = "x" }) -- (before any craft of it)
+	table.insert(S.DB().sold, { t = time() - 40 * 86400, id = GLOVES, n = 5, gross = 10000, cut = 500, cost = 0, ch = "x" })
+	CB.Fire("CB_SALES", GLOVES)
+	local r = St.Record(GLOVES)
+	check(r and r.won == 1 and r.lostN == 2 and math.abs(r.wonPct - 1 / 3) < 0.001, "2 at a loss; a sale of unknown cost is in neither, one of 40 days ago not in the 30 days")
+	check(r and math.abs(r.avgProfit - (18300 - 10500 - 300 * 3 / 4) / 3) < 0.01, "the average, with the known units' part of the deposits: " .. tostring(r and r.avgProfit))
+	check(St.RecordText(r):find("1/2", 1, true) and St.RecordText(r):find("33%%"), "the main window's cell: " .. St.RecordText(r))
+	local u = S.DB().sold[#S.DB().sold - 1]
+	u.t = time()
+	CB.Fire("CB_SALES", GLOVES)
+	check(St.Record(GLOVES).lostN == 3, "a sale of unknown cost after a craft is taken at the average craft cost")
+	u.t = time() - 86400
+	CB.Fire("CB_SALES", GLOVES)
+	check(St.Record(99999) == nil, "nothing sold: nothing")
+	-- sell-through and net profit a craft: 4 sold, 2 crafted here (the others before); then 8 crafted
+	check(r.sellThrough == 1, "sell-through is at most 100%")
+	S.DB().made[#S.DB().made].n = 8
+	CB.Fire("CB_SALES", GLOVES)
+	r = St.Record(GLOVES)
+	check(r.sellThrough == 0.5 and math.abs(r.perCraft - r.avgProfit * 4 / 8) < 0.01, "4 of 8 crafted sold, the profit over all 8: " .. tostring(r.perCraft))
+	S.DB().soldWaiting.x = { id = GLOVES, n = 2, t = time(), price = 30000 }
+	CB.Fire("CB_SALES", GLOVES)
+	r = St.Record(GLOVES)
+	check(r.sellThrough == 0.75 and math.abs(r.perCraft - r.avgProfit * 4 / 6) < 0.01, "2 more in the mail: sold, their gold not counted yet")
+	S.DB().soldWaiting.x = nil
+	local keep = S.DB().sold
+	S.DB().sold = {}
+	CB.Fire("CB_SALES", GLOVES)
+	r = St.Record(GLOVES)
+	check(r.sellThrough == 0 and r.perCraft == -300 / 8 and r.wonPct == nil and St.RecordWords(r):find("0 sold of 8", 1, true), "none sold: only the lost deposits")
+	S.DB().sold = keep
+	S.DB().made[#S.DB().made].n = 2
+	for _ = 1, 3 do table.remove(S.DB().sold) end
+	CB.Fire("CB_SALES", GLOVES)
 	check(CB.Window.MyRate(GLOVES) == 0.5, "the main window's My rate column reads it")
 	St.frame:Show()
 	check(St.ui.rows[1] and St.ui.rows[1]:IsShown(), "the window draws its lines")

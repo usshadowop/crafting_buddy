@@ -20,7 +20,7 @@ local Print, Money = CB.Print, CB.Money
 local W = {}
 CB.Window = W
 
-local CW, ROWS, ROW_H, ROWS_Y = 1194, 18, 18, -136
+local CW, ROWS, ROW_H, ROWS_Y = 1366, 18, 18, -136
 local win = UI.Window("CraftingBuddyFrame", { title = "Crafting Buddy", width = CW, height = -ROWS_Y + ROWS * ROW_H + 70, cog = true })
 UI.AddMinimizeAll(win) -- (0.33.0, S16)
 UI.AddCloseAll(win) -- (0.69.0, S29)
@@ -31,22 +31,29 @@ W.ui = ui
 
 -- the columns: key (sort key), heading, x, width, justify
 W.COLS = {
-	{ key = "name", text = "Recipe", x = 41, w = 230 },
-	{ key = "crafts", text = "Crafts", x = 274, w = 36, nosort = true },
-	{ key = "reagents", text = "Reagents, per craft", x = 312, w = 268, nosort = true },
-	{ key = "station", text = "Station", x = 584, w = 80 },
-	{ key = "cost", text = "Cost", x = 666, w = 70, j = "RIGHT" },
-	{ key = "costBuy", text = "Buy mats", x = 738, w = 70, j = "RIGHT" },
-	{ key = "costMake", text = "Craft mats", x = 810, w = 70, j = "RIGHT" },
-	{ key = "profit", text = "Profit", x = 882, w = 72, j = "RIGHT" },
-	{ key = "margin", text = "Margin", x = 956, w = 46, j = "RIGHT" },
-	{ key = "rate", text = "TSM rate", x = 1004, w = 50, j = "RIGHT" },
-	{ key = "myRate", text = "My rate", x = 1056, w = 50, j = "RIGHT" },
-	{ key = "onAH", text = "On AH", x = 1110, w = 44, j = "RIGHT" },
+	{ key = "name", text = "Recipe", x = 41, w = 210 },
+	{ key = "crafts", text = "Crafts", x = 254, w = 36, nosort = true },
+	{ key = "reagents", text = "Reagents, per craft", x = 292, w = 190, nosort = true },
+	{ key = "station", text = "Station", x = 486, w = 80 },
+	{ key = "cost", text = "Cost", x = 568, w = 70, j = "RIGHT" },
+	{ key = "costBuy", text = "Buy mats", x = 640, w = 70, j = "RIGHT" },
+	{ key = "costMake", text = "Craft mats", x = 712, w = 70, j = "RIGHT" },
+	{ key = "profit", text = "Profit", x = 784, w = 72, j = "RIGHT" },
+	{ key = "margin", text = "Margin", x = 858, w = 46, j = "RIGHT" },
+	{ key = "rate", text = "TSM rate", x = 906, w = 50, j = "RIGHT" },
+	{ key = "myRate", text = "My rate", x = 958, w = 50, j = "RIGHT" },
+	-- (0.84.0, Jon) what has sold, apart from how often it had to be listed (Stats.lua, St.Record)
+	{ key = "won", text = "Profit/loss", x = 1012, w = 78, j = "RIGHT" },
+	{ key = "avgProfit", text = "Avg profit", x = 1094, w = 66, j = "RIGHT" },
+	{ key = "sellThrough", text = "Sell-thru", x = 1163, w = 52, j = "RIGHT" },
+	{ key = "perCraft", text = "Per craft", x = 1218, w = 66, j = "RIGHT" },
+	{ key = "onAH", text = "On AH", x = 1288, w = 40, j = "RIGHT" },
 }
 W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craft", costBuy = "cost a craft, its reagents bought as they are",
 	costMake = "cost a craft, the reagents you can make made from their own", profit = "profit a craft",
-	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate", onAH = "how many of yours are up at the auction house" }
+	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate",
+	won = "the share of your sales made at a profit (last 30 days: units sold at a profit / at a loss)", avgProfit = "what a unit you sold left on average, after the cut, its cost and lost deposits (last 30 days)",
+	sellThrough = "units sold for each unit crafted, cancellations left out (last 30 days)", perCraft = "net profit for each unit crafted, after the cut, the cost and every lost deposit (last 30 days)", onAH = "how many of yours are up at the auction house" }
 
 -- how many of yours are up at the auction house (Stock.lua: the last list of your auctions, with posts and sales since)
 local function OnAH(id) return id and CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(id) or nil end
@@ -54,6 +61,8 @@ local function OnAH(id) return id and CB.Stock and CB.Stock.OnAH and CB.Stock.On
 -- your own sale rate of an item (Stats.lua), or nil
 local function MyRate(id) return CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id) or nil end
 W.MyRate = MyRate
+-- your sales of an item at a profit and at a loss (Stats.lua), or nil
+local function Record(id) return CB.Stats and CB.Stats.Record and CB.Stats.Record(id) or nil end
 
 -------------------------------------------------------------------------------
 -- Top: what is known, when prices were read, the materials cost
@@ -369,7 +378,7 @@ local function Row(i)
 	row.cells = cells
 	row.crafts = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
 	row.crafts:SetSize(30, 16)
-	row.crafts:SetPoint("LEFT", 276, 0)
+	row.crafts:SetPoint("LEFT", 256, 0)
 	row.crafts:SetAutoFocus(false)
 	if row.crafts.SetNumeric then row.crafts:SetNumeric(true) end
 	if row.crafts.SetMaxLetters then row.crafts:SetMaxLetters(4) end
@@ -467,6 +476,9 @@ function W.RowTooltip(self)
 	end
 	local rate, mine = P.SaleRate(rec.out), rec.out and CB.Stats and CB.Stats.BothRates and CB.Stats.BothRates(rec.out)
 	GameTooltip:AddLine(("Sale rate: TSM %s; yours %s."):format(rate and ("%.2f"):format(rate) or "none", mine or "none yet"), 0.8, 0.8, 0.8, true)
+	local sold = Record(rec.out)
+	local words = sold and CB.Stats.RecordWords(sold)
+	if words then GameTooltip:AddLine("Last 30 days: " .. words, 0.8, 0.8, 0.8, true) end
 	local best = CB.History and rec.out and CB.History.BestText(rec.out)
 	if best then GameTooltip:AddLine("Price history: " .. best, 0.8, 0.8, 0.8, true) end
 	local diff = R.Difficulty(rec)
@@ -521,6 +533,11 @@ local function SortValue(d, key)
 	if key == "margin" then return d.p and d.p.margin end
 	if key == "rate" then return P.SaleRate(d.rec.out) end
 	if key == "myRate" then return MyRate(d.rec.out) end
+	if key == "won" or key == "avgProfit" or key == "sellThrough" or key == "perCraft" then
+		local r = Record(d.rec.out)
+		if not r then return nil end
+		return r[key == "won" and "wonPct" or key]
+	end
 	if key == "onAH" then return OnAH(d.rec.out) end
 end
 
@@ -682,6 +699,11 @@ local function DrawRecipe(row, d)
 	local rate, mine = P.SaleRate(rec.out), MyRate(rec.out)
 	c.rate:SetText(rate and ("%.2f"):format(rate) or "|cff888888-|r")
 	c.myRate:SetText(mine and ("%.2f"):format(mine) or "|cff888888-|r")
+	local sold = Record(rec.out)
+	c.won:SetText(CB.Stats and CB.Stats.RecordText(sold) or "")
+	c.avgProfit:SetText(CB.Stats and CB.Stats.Signed(sold and sold.avgProfit) or "")
+	c.sellThrough:SetText(CB.Stats and CB.Stats.PctText(sold and sold.sellThrough) or "")
+	c.perCraft:SetText(CB.Stats and CB.Stats.Signed(sold and sold.perCraft) or "")
 	local up = OnAH(rec.out)
 	c.onAH:SetText(up and up > 0 and tostring(up) or "|cff888888-|r")
 end
@@ -865,10 +887,10 @@ function W.IsShown() return win:IsShown() and true or false end
 
 CB.Command("sort", function(rest)
 	local a = CB.Trim(rest)
-	if not W.SORT_TEXT[a] then Print("sort by: name, station, cost, profit, margin, rate, myRate, onAH (now %s%s).", S().sort, S().sortDesc and ", highest first" or "") return end
+	if not W.SORT_TEXT[a] then Print("sort by: name, station, cost, profit, margin, rate, myRate, won, avgProfit, sellThrough, perCraft, onAH (now %s%s).", S().sort, S().sortDesc and ", highest first" or "") return end
 	W.SetSort(a)
 	Print("sorted by %s, %s first.", W.SORT_TEXT[a], S().sortDesc and "highest" or "lowest")
-end, "sort name|station|cost|profit|margin|rate|myRate|onAH - the list's order (again: turned round)")
+end, "sort name|station|cost|profit|margin|rate|myRate|won|avgProfit|sellThrough|perCraft|onAH - the list's order (again: turned round)")
 
 -- (0.33.0, S16) Minimize all: its look follows windows opening and closing by themselves; /cb windows minimize | expand
 CB.Every(1, function() if not CB.paused then UI.RefreshMinimizeAll() end end)

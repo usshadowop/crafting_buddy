@@ -68,6 +68,87 @@ CB.On("CB_SALES", function(id, why)
 	end
 end)
 
+-- (0.84.0, Jon: "a sold at profit / sold at loss counter and a ratio ... an avg profit secured column") Units sold at a
+-- profit (or even) and at a loss, each sale after the cut and its cost. Units the ledger had no cost for are taken at what
+-- the ones crafted until then cost on average (the craft record); never crafted before the sale: in neither.
+-- avgProfit: what a unit sold left on average, with the deposits lost on listings that came back taken off as well.
+local function CraftCost(id, t)
+	local c, n = 0, 0
+	for _, m in ipairs(S.DB().made) do if m.id == id and m.t <= t and m.cost then c, n = c + m.cost, n + m.n end end
+	return n > 0 and c / n or nil
+end
+local function Tally(r, e)
+	local p = S.Profit(e)
+	if not p then
+		local each = CraftCost(e.id, e.t)
+		if not each then return end
+		p = (e.gross or 0) - (e.cut or 0) - (e.cost or 0) - each * e.unknown
+	end
+	if p >= 0 then r.won = r.won + e.n else r.lostN = r.lostN + e.n end
+	r.kept = r.kept + p
+end
+-- (0.84.0, Jon) sellThrough: units sold (in the mail too) for each unit crafted, whatever was cancelled on the way, at most
+-- 1 (some were crafted before the time range). perCraft: the profit of what sold, less every deposit lost, for each unit
+-- crafted; units sold whose gold is still in the mail are left out of it. Neither for a part your recipes use up.
+local function Share(r, part)
+	local n = r.won + r.lostN
+	if n > 0 then
+		r.wonPct = r.won / n
+		-- (units of unknown cost carry their part of the deposits)
+		r.avgProfit = (r.kept - r.lost * n / math.max(n, r.sold)) / n
+	end
+	if r.made > 0 and not part[r.id] then
+		r.sellThrough = math.min(1, (r.sold + r.inMail) / r.made)
+		local of = math.max(r.made - r.inMail, r.sold)
+		if of > 0 and (n > 0 or r.sold == 0) then r.perCraft = ((r.avgProfit and r.avgProfit * r.sold) or -r.lost) / of end
+	end
+end
+-- the items a known recipe takes as a reagent: [itemID] = true
+local function Parts()
+	local part = {}
+	if CB.Recipes and CB.Recipes.Each then
+		for who in pairs(CB.db.chars) do
+			CB.Recipes.Each(function(_, rec) for _, g in ipairs(rec.reagents or {}) do if g.id then part[g.id] = true end end end, who)
+		end
+	end
+	return part
+end
+-- one item's line over the last 30 days, for the main window, or nil when nothing was crafted, listed or sold: every
+-- item is worked out at once and kept until a sale, post, craft or return changes it
+local record, recordAt
+function St.Record(id)
+	if not (CB.db and id) then return nil end
+	if not record or time() - recordAt > 60 then
+		record, recordAt = {}, time()
+		for _, r in ipairs((St.Rows(St.RATE_DAYS))) do record[r.id] = r end
+	end
+	return record[id]
+end
+function St.Forget() record = nil end
+-- "12/1 92%", green from 90% up, red under half
+function St.RecordText(r)
+	if not (r and r.wonPct) then return "|cff888888-|r" end
+	return ("%d/%d %s%d%%|r"):format(r.won, r.lostN, St.PctColor(r.wonPct), math.floor(r.wonPct * 100 + 0.5))
+end
+function St.PctColor(p) return p >= 0.9 and "|cff00ff00" or p >= 0.5 and "|cffffff00" or "|cffff6060" end
+function St.Signed(v)
+	if not v then return "|cff888888-|r" end
+	v = math.floor(v + 0.5)
+	return v < 0 and ("|cffff6060-" .. Money(-v) .. "|r") or Money(v)
+end
+-- a line in words for the tooltips
+function St.RecordWords(r)
+	local out = {}
+	if r.wonPct then out[#out + 1] = ("Sold at a profit: %d, at a loss: %d (%d%% at a profit). On average %s a unit, after the cut, the cost and %s of deposits lost in all."):format(
+		r.won, r.lostN, math.floor(r.wonPct * 100 + 0.5), St.Signed(r.avgProfit), Money(r.lost)) end
+	if r.sellThrough then
+		out[#out + 1] = ("Sell-through: %d sold of %d crafted (%d%%), cancellations left out.%s"):format(r.sold + r.inMail, r.made, math.floor(r.sellThrough * 100 + 0.5),
+			r.perCraft and (" Net profit for each one crafted: %s, every lost deposit taken off."):format(St.Signed(r.perCraft)) or "")
+	end
+	return #out > 0 and table.concat(out, " ") or nil
+end
+function St.PctText(p) return p and ("%s%d%%|r"):format(St.PctColor(p), math.floor(p * 100 + 0.5)) or "|cff888888-|r" end
+
 -- the lines of the table over the last `days` days (0: all): { id, made, posted, sold, inMail, returned, gross, net,
 -- cost, unknown (units sold with no cost), lost, profit (nil while unknown units remain), pending (what the sales in
 -- the mail should bring; nil while one has no price or no cost) }; and the totals
@@ -77,7 +158,8 @@ function St.Rows(days)
 	local function row(id)
 		local r = by[id]
 		if not r then
-			r = { id = id, made = 0, posted = 0, sold = 0, inMail = 0, returned = 0, cancelled = 0, gross = 0, net = 0, cost = 0, unknown = 0, lost = 0 }
+			r = { id = id, made = 0, posted = 0, sold = 0, inMail = 0, returned = 0, cancelled = 0, gross = 0, net = 0, cost = 0, unknown = 0, lost = 0,
+				won = 0, lostN = 0, kept = 0 }
 			by[id] = r
 			list[#list + 1] = r
 		end
@@ -95,15 +177,16 @@ function St.Rows(days)
 			r.net = r.net + (e.gross or 0) - (e.cut or 0)
 			r.cost = r.cost + (e.cost or 0)
 			r.unknown = r.unknown + (e.unknown or 0)
+			Tally(r, e)
 		end
 	end
-	local waiting = S.Waiting(since)
+	local waiting, part = S.Waiting(since), Parts()
 	for id, w in pairs(waiting) do
 		local r = row(id)
 		r.inMail = w.n
 		if w.unpriced == 0 and w.uncosted == 0 then r.pending = w.net - w.cost end
 	end
-	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0, inMail = 0, pending = 0, pendingUnknown = 0 }
+	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0, inMail = 0, pending = 0, pendingUnknown = 0, won = 0, lostN = 0 }
 	for _, r in ipairs(list) do
 		tot.inMail = tot.inMail + r.inMail
 		if r.pending then tot.pending = tot.pending + r.pending elseif r.inMail > 0 then tot.pendingUnknown = tot.pendingUnknown + r.inMail end
@@ -113,6 +196,8 @@ function St.Rows(days)
 		r.profit = r.unknown == 0 and (r.net - r.cost - r.lost) or nil
 		tot.net, tot.cost, tot.lost, tot.sold = tot.net + r.net, tot.cost + r.cost, tot.lost + r.lost, tot.sold + r.sold
 		tot.unknown = tot.unknown + r.unknown
+		Share(r, part)
+		tot.won, tot.lostN = tot.won + r.won, tot.lostN + r.lostN
 		if r.profit then tot.profit = tot.profit + r.profit end
 	end
 	return list, tot
@@ -136,7 +221,7 @@ end
 -- The window
 -------------------------------------------------------------------------------
 
-local SW, ROWS, ROW_H, ROWS_Y = 960, 16, 18, -70
+local SW, ROWS, ROW_H, ROWS_Y = 1322, 16, 18, -70
 local win = UI.Window("CraftingBuddyStats", { title = "Sales and profit", width = SW, height = -ROWS_Y + ROWS * ROW_H + 70, x = 0, y = -40 })
 win:EnableMouseWheel(true)
 St.frame = win
@@ -156,6 +241,12 @@ St.COLS = {
 	{ key = "cost", text = "Cost", x = 695, w = 80, j = "RIGHT" },
 	{ key = "lost", text = "Deposits", x = 780, w = 60, j = "RIGHT" },
 	{ key = "profit", text = "Profit", x = 845, w = 90, j = "RIGHT" },
+	{ key = "won", text = "At profit", x = 940, w = 52, j = "RIGHT" },
+	{ key = "lostN", text = "At loss", x = 995, w = 46, j = "RIGHT" },
+	{ key = "wonPct", text = "% profit", x = 1044, w = 50, j = "RIGHT" },
+	{ key = "avgProfit", text = "Avg profit", x = 1097, w = 70, j = "RIGHT" },
+	{ key = "sellThrough", text = "Sell-thru", x = 1170, w = 54, j = "RIGHT" },
+	{ key = "perCraft", text = "Per craft", x = 1227, w = 70, j = "RIGHT" },
 }
 
 local function RangeText() return St.range > 0 and ("Last %d days"):format(St.range) or "All time" end
@@ -231,11 +322,13 @@ local function Row(i)
 		GameTooltip:SetText(CB.ItemLabel(r.id))
 		GameTooltip:AddLine(("Sold %d of %d posted; %d came back (%d cancelled, %d expired)."):format(r.sold, r.posted, r.returned, r.cancelled, r.returned - r.cancelled), 1, 1, 1, true)
 		GameTooltip:AddLine("Share of ended auctions that sold, last 30 days: " .. St.BothRates(r.id) .. ".", 0.8, 0.8, 0.8, true)
+		local words = St.RecordWords(r)
+		if words then GameTooltip:AddLine(words, 0.8, 0.8, 0.8, true) end
 		if r.inMail > 0 then
 			GameTooltip:AddLine(("%d more sold, gold still in the mail: counted as Sold once you take it%s."):format(r.inMail,
 				r.pending and (", should bring about " .. Money(r.pending)) or ""), 0.4, 1, 0.4, true)
 		end
-		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no cost in the ledger: /cb cost <item> <price> sets one."):format(r.unknown), 1, 0.6, 0.2, true) end
+		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no cost in the ledger: /cb cost <item> <price> sets one. At profit, At loss and the averages take what crafting it cost on average."):format(r.unknown), 1, 0.6, 0.2, true) end
 		GameTooltip:AddLine("Profit = after the cut - cost (first in, first out) - deposits lost on returned auctions (an estimate).", 0.7, 0.7, 0.7, true)
 		GameTooltip:AddLine("Ctrl-click: price history.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
@@ -280,6 +373,10 @@ function St.Draw()
 			c[8]:SetText(r.rate and ("%.2f"):format(r.rate) or "|cff888888-|r")
 			c[9]:SetText(money(r.net)); c[10]:SetText(r.unknown > 0 and "|cffff8800?|r" or money(r.cost)); c[11]:SetText(money(r.lost))
 			c[12]:SetText(r.profit and ((r.profit < 0 and "|cffff6060-" .. Money(-r.profit) .. "|r") or Money(r.profit)) or "|cffff8800?|r")
+			c[13]:SetText(num(r.won)); c[14]:SetText(r.lostN > 0 and ("|cffff6060%d|r"):format(r.lostN) or num(0))
+			c[15]:SetText(St.PctText(r.wonPct))
+			c[16]:SetText(St.Signed(r.avgProfit))
+			c[17]:SetText(St.PctText(r.sellThrough)); c[18]:SetText(St.Signed(r.perCraft))
 			row:Show()
 		elseif row then
 			row.data = nil
@@ -292,13 +389,15 @@ function St.Draw()
 		if tot.pending ~= 0 or tot.pendingUnknown == 0 then inMail = inMail .. (" (about %s more once taken%s)"):format(Money(tot.pending),
 			tot.pendingUnknown > 0 and (", %d units unpriced"):format(tot.pendingUnknown) or "") end
 	end
-	sui.total:SetText(("%s: %d sold, %s after the cut, profit %s%s%s"):format(RangeText(), tot.sold, Money(tot.net), Money(tot.profit),
+	local known = tot.won + tot.lostN
+	local share = known > 0 and (", %d at a profit and %d at a loss (%d%%)"):format(tot.won, tot.lostN, math.floor(tot.won / known * 100 + 0.5)) or ""
+	sui.total:SetText(("%s: %d sold%s, %s after the cut, profit %s%s%s"):format(RangeText(), tot.sold, share, Money(tot.net), Money(tot.profit),
 		tot.unknown > 0 and (" (%d units with no cost left out)"):format(tot.unknown) or "", inMail))
 	sui.note:SetText(#list == 0 and "Nothing yet: sales are recorded when you take their gold from the mail, posts when the house takes them." or
 		"Sold counts when you take the gold from the mail; In mail is sold, gold on its way (the Auctions tab, or the buyer-found line in chat).")
 end
 St.Redraw = UI.Throttled(function() St.Draw() end, 0.2)
-CB.On("CB_SALES", function() St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)
+CB.On("CB_SALES", function() St.Forget(); St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)
 UI.OnShow(win, function() St.Draw() end)
 win:SetScript("OnMouseWheel", function(_, delta) sui.offset = math.max(0, sui.offset - delta * 3); St.Draw() end)
 
