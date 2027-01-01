@@ -702,7 +702,9 @@ function S.TakeBooked(id, n, gross)
 	return Consume(InOrder(id, n, gross, true, true), n)
 end
 
-function S.Restore()
+-- fresh: the list of your auctions was just read, so what is up, or sold with its mail to come, counts as held too
+-- (0.79.2: a lot taken off by mistake comes back while the item is still up)
+function S.Restore(fresh)
 	if not CB.db then return 0 end
 	local me, total = CB.CharKey(), 0
 	local made = DB().made
@@ -713,6 +715,7 @@ function S.Restore()
 		if id and m.ch == me and not seen[id] and R.IsCraftedGood(id) then
 			seen[id] = true
 			local have = CB.InBags(id) + (CB.Bank and CB.Bank.Count(id) or 0)
+			if fresh then have = have + (CB.Stock and CB.Stock.OnAH(id) or 0) + S.WaitingUnits(id) end
 			local missing = have - L.Units(id)
 			-- (never more than the record says this character crafted, less the crafted lots still in hand)
 			local crafted = 0
@@ -757,7 +760,7 @@ function S.Reconcile()
 	local ch = CB.Char()
 	if not (ch.bank and ch.bank.at) then return 0 end
 	S.SettleWaiting()
-	S.Restore()
+	S.Restore(true)
 	local me = CB.CharKey()
 	local P, St = CB.Prices, CB.Stock
 	local total, now = 0, time()

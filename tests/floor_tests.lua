@@ -112,27 +112,22 @@ do
 	Cn.Read, Cn.reading = read, nil
 	Cn.WindowShowsListings = shows
 
-	print("== (0.79.1) the auction house takes no request: Selling says so, the log too, and one is tried every 20 s")
+	print("== (0.79.1) the auction house takes no request: Selling says so, and the log")
 	local G, ready, sent = CB.Gate, C_AuctionHouse.IsThrottledMessageSystemReady, 0
 	local search, logged = C_AuctionHouse.SearchForItemKeys, nil
 	C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
 	C_AuctionHouse.SearchForItemKeys = function() sent = sent + 1; G.lastMine = GetTime() end
 	local log = CB.Log
-	CB.Log = setmetatable({}, { __index = log, __call = function(_, k, fmt, ...) if k == "ah" and fmt:find("has taken no request", 1, true) then logged = fmt:format(...) end return log(k, fmt, ...) end })
+	CB.Log = setmetatable({}, { __index = log, __call = function(_, k, fmt, ...) if k == "ah" and fmt:find("has not answered", 1, true) then logged = fmt:format(...) end return log(k, fmt, ...) end })
 	G.shutAt, G.lastOther, G.lastMine = nil, GetTime(), GetTime()
 	Po.readAt, CB.prices.faction.now[BOLT], CB.prices.faction.floor, Po.pending, CB.Reader.pending = {}, nil, {}, nil, nil
 	W.run(10)
 	check(sent == 0 and Po.waiting == "gate" and G.Busy() == "gate", "shut for 10 s: nothing is sent")
 	check(Po.ui.next:GetText():find("not read yet", 1, true) and Po.ui.next:GetText():find("throttle", 1, true), "the window says why (" .. tostring(Po.ui.next:GetText()) .. ")")
 	check(not logged, "not in the log yet")
-	W.run(13)
-	check(sent == 1 and logged and logged:find("Last calls", 1, true), "after 20 s: one request tried, and the log has the last calls (" .. sent .. ")")
-	check(G.Busy({ press = true }) == "gate", "a press never goes past the shut gate")
-	W.run(40)
-	check(sent == 3, "then one every 20 s (" .. sent .. ")")
-	G.lastOther = GetTime()
-	W.run(15)
-	check(sent == 3, "another addon sending: no tries (" .. sent .. ")")
+	W.run(60)
+	check(sent == 0 and logged and logged:find("Last calls", 1, true), "after 20 s: the log has the last calls; nothing is sent into the block")
+	check(Po.ui.next:GetText():find("not answering (", 1, true) and not G.Why("gate"):find("%d"), "the window counts the seconds, the chat line does not")
 	C_AuctionHouse.IsThrottledMessageSystemReady, C_AuctionHouse.SearchForItemKeys, CB.Log = ready, search, log
 	W.run(1)
 	check(G.ShutFor() < 1, "open again: the count starts over")

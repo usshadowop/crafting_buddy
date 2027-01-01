@@ -328,6 +328,38 @@ do
 	S.short = {}
 end
 
+print("== (0.79.2) the auction house not answering: its list of your auctions is not gone by; a lot taken off by mistake comes back")
+do
+	local St, G, ready, openWas, answeredWas = CB.Stock, CB.Gate, C_AuctionHouse.IsThrottledMessageSystemReady, CB.Gate.open, CB.Gate.answered
+	local num, info, made = C_AuctionHouse.GetNumOwnedAuctions, C_AuctionHouse.GetOwnedAuctionInfo, S.DB().made
+	local up = 1
+	C_AuctionHouse.GetNumOwnedAuctions = function() return up end
+	C_AuctionHouse.GetOwnedAuctionInfo = function() return { auctionID = 8801, itemKey = { itemID = GLOVES }, quantity = 1, buyoutAmount = 20000, status = 0, timeLeftSeconds = 7000 } end
+	CB.db.ledger.lots[GLOVES] = nil; L.Add(GLOVES, 1, 10200, "craft")
+	S.DB().made = { { id = GLOVES, n = 1, cost = 10200, ch = CB.CharKey(), t = time() } }
+	S.DB().soldWaiting, S.short = {}, {}
+	W.setBag(GLOVES, 0)
+	CB.Char().inMail = {}
+	G.open, G.answered = true, true
+	St.OnOwned()
+	check(St.OnAH(GLOVES) == 1, "1 up")
+	C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
+	G.answered, up = false, 0
+	St.OnOwned(); W.run(61); St.OnOwned()
+	check(St.OnAH(GLOVES) == 1 and L.Crafted(GLOVES) == 1 and St.ownedHeld, "no answer yet, an empty list, twice: still 1 up, the lot stays")
+	up = 1
+	W.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED")
+	check(not St.ownedHeld and G.Answering() and St.OnAH(GLOVES) == 1, "the first answer: the list is read")
+	CB.db.ledger.lots[GLOVES] = nil
+	St.OnOwned()
+	check(L.Crafted(GLOVES, nil, true) == 1 and CB.db.ledger.lots[GLOVES][1].c == 10200, "a lot taken off by mistake, the item still up: put back at its cost")
+	St.OnOwned()
+	check(L.Crafted(GLOVES, nil, true) == 1, "once")
+	C_AuctionHouse.IsThrottledMessageSystemReady, C_AuctionHouse.GetNumOwnedAuctions, C_AuctionHouse.GetOwnedAuctionInfo = ready, num, info
+	G.open, G.answered, S.DB().made = openWas, answeredWas, made
+	CB.Char().onAH, CB.Char().ownedSeen, CB.db.ledger.lots[GLOVES], S.short = {}, {}, nil, {}
+end
+
 print("== (0.73.0) a sale is counted once: its mail, what waited for it and what was booked, matched by price")
 do
 	local function count() return #S.DB().sold end

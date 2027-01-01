@@ -189,22 +189,30 @@ function G.ItemSniperScanning()
 	return false
 end
 
--- (0.79.1, Jon: the Selling window sat on "checking..." for minutes) The gate can stay shut: in his log of 1 January
--- every request was refused with "throttle" for 8 minutes, through a close and reopen of the auction house [game,
--- 1.60.1; the cause unseen]. G.ShutFor: seconds it has been seen shut without a break. After G.STUCK seconds the log
--- gets the last calls, once a minute; and when nobody has sent anything for that long either, one background
--- request goes out anyway, every G.STUCK seconds: a new message may set it going again [unverified]. Never a press.
+-- (0.79.1, Jon: the Selling window sat on "checking..." for minutes) The auction house can stop answering: on
+-- 2027-01-01 the gate stayed shut from about 21:20 UTC through reopens and /reloads, the game's own Auctions tab sat
+-- on "Searching..." too, and requests sent anyway got no answer [game, 1.60.1]. G.ShutFor: seconds it has been seen
+-- shut without a break; after G.STUCK the log gets the last calls, once a minute.
+-- (0.79.2) G.Answering: false from the opening until the first answer (or the gate seen open). Until then the client
+-- can still fire OWNED_AUCTIONS_UPDATED with a list that lacks auctions that are up [game]: Stock.lua waits for it.
 G.STUCK = 20
 local function Shut() return (C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady()) and true or false end
 function G.ShutFor() return G.shutAt and Shut() and GetTime() - G.shutAt or 0 end
-local function Retry() return G.ShutFor() >= G.STUCK and GetTime() - math.max(G.lastOther, G.lastMine) >= G.STUCK end
-CB.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() G.shutAt = nil end)
+function G.Answering() return not G.open or G.answered or not Shut() end
+local function Answered()
+	if not G.open then return end
+	G.answered = true
+	if CB.Stock and CB.Stock.ownedHeld then CB.Stock.OnOwned() end
+end
+CB.On("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED", Answered, true)
+CB.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() G.shutAt = nil; Answered() end, true)
 CB.Every(0.25, function()
-	if not (G.open and Shut()) then G.shutAt = nil return end
+	if not G.open then G.shutAt = nil return end
+	if not Shut() then G.shutAt = nil; if not G.answered then Answered() end return end
 	G.shutAt = G.shutAt or GetTime()
 	if G.ShutFor() >= G.STUCK and CB.Log and GetTime() - (G.saidStuck or -100) >= 60 then
 		G.saidStuck = GetTime()
-		CB.Log("ah", "the auction house has taken no request for %d s (throttle). Last calls: %s", G.ShutFor(), G.RecentText())
+		CB.Log("ah", "the auction house has not answered for %d s. Last calls: %s", G.ShutFor(), G.RecentText())
 	end
 end)
 
@@ -214,7 +222,7 @@ function G.Busy(opts)
 	if CB.paused then return "asleep" end
 	if CB.Awake and not CB.Awake() then return "asleep" end -- (0.49.0, S20)
 	if G.hold and GetTime() < G.hold then return "ours" end
-	if Shut() and ((opts and opts.press) or not Retry()) then return "gate" end
+	if Shut() then return "gate" end
 	if G.ItemSniperScanning() then return "itemsniper" end
 	-- (a press, and the shopping order's reads, only wait for the gate and Item Sniper's scan: seen in game, Item
 	-- Sniper's background reads, with its windows closed, kept the order on "another addon" for good)
@@ -234,9 +242,8 @@ function G.Why(why)
 	if why == "others" and G.lastOtherWho then
 		return ("%s is using the auction house (%s)"):format(G.lastOtherWho, G.lastOtherCall or "a request")
 	end
-	if why == "gate" and G.ShutFor() >= G.STUCK then
-		return ("the auction house has taken no request for %d s (throttle)"):format(G.ShutFor())
-	end
+	-- (no seconds in it: CB.Print says the same line once in 5 s, and a count made every line a new one)
+	if why == "gate" and G.ShutFor() >= G.STUCK then return "the auction house is not answering" end
 	return G.REASON[why] or tostring(why)
 end
 
@@ -252,5 +259,5 @@ function G.Send(fn)
 	return ok
 end
 
-CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.Hook(); G.HookFrame(); G.GuardLists(); CB.After(0, G.GuardLists, true) end, true)
+CB.On("AUCTION_HOUSE_SHOW", function() G.open = true; G.answered, G.shutAt = false, nil; G.Hook(); G.HookFrame(); G.GuardLists(); CB.After(0, G.GuardLists, true) end, true)
 CB.On("AUCTION_HOUSE_CLOSED", function() G.open = false; G.hold = nil end)

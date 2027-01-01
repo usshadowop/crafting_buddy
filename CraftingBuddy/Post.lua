@@ -925,7 +925,7 @@ function Po.Draw()
 		for _, l in ipairs(lines) do if l.status == "read" then unread = unread + 1 end end
 		for _, l in ipairs(lines) do if l.status == "damaged" then broken = broken + 1 end end
 		if unread > 0 and broken == 0 then
-			pui.next:SetText(Po.waiting and ("|cffff8800%d price(s) not read yet:|r %s."):format(unread, G.Why(Po.waiting)) or ("Reading %d price(s)..."):format(unread))
+			pui.next:SetText(Po.waiting and ("|cffff8800%d price(s) not read yet:|r %s."):format(unread, G.Why(Po.waiting) .. (Po.waiting == "gate" and G.ShutFor() >= G.STUCK and (" (%d s)"):format(G.ShutFor()) or "")) or ("Reading %d price(s)..."):format(unread))
 		else pui.next:SetText(broken > 0 and ("|cffff4444%d item(s) damaged:|r repair them at a vendor to post them."):format(broken) or "Nothing may be posted now: see each line.") end
 	end
 	local s = CB.S()

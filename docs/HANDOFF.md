@@ -1,14 +1,14 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.79.1** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.79.2** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
-- 0.79.1: Selling stuck on "checking...": the owner's log of 1 January has every request refused with "throttle" from about
-  21:20 to 21:29 UTC, a reopen included. Selling names the wait (`Po.waiting`), `G.ShutFor` / `G.STUCK` (Gate.lua) log the
-  last calls and try one background request every 20 s. **Open: what shuts the gate;** read "has taken no request" in
-  `CraftingBuddyDB.log`. **Not yet seen in game.**
+- 0.79.2 / 0.79.1: the auction house stopped answering on 1 January (21:20 UTC on): the game's own Auctions tab hung too, the
+  first request after each opening (TSM's `QueryOwnedAuctions`) got no answer, nor did ten tries of ours. Selling names the
+  wait; `G.Answering` (Gate.lua) holds the owned list back (`St.OnOwned`) until a first answer; `S.Restore(true)` puts back
+  lots of items that are up. **Open: what blocks it; whether the three lots came back.** **Not yet seen in game.**
 - 0.79.0: `rateCancels` (Stats.lua; the box "Count cancels" on the filter row) and the one-time repair of the returned rows
   (`S.FIX_RETURNS`, SalesRepair.lua). `S.ListingCost` always counts cancels. **Not yet seen in game.**
 - 0.78.0: a Selling row with none in the bags shows, in grey, what your auctions of it bring (`Po.UpPotential`, Post.lua); the

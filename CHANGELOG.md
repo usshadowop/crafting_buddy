@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.79.1
+## 0.79.2
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The ledger no longer loses items while the auction house is not answering** (1 January: a Tuxedo Jacket, a Crimson Silk Robe
+and a Cindercloth Robe were taken off the ledger although the game's Auctions tab still listed them).
+
+- **The list of your auctions waits for a first answer.** After the auction house opens, nothing is counted from that list
+  until the auction house has answered something. Before, a short list was believed.
+- **Items taken off by mistake come back.** A crafted item that is up, or sold with its gold still in the mail, and has no
+  cost in the ledger gets it back from the craft record at the next good read. This should restore those three.
+- **The retry of 0.79.1 is taken out.** Ten tries in 3.5 minutes got no answer.
+- **Fewer chat lines.** 0.79.1 wrote a new "taken no request for N s" line every second while you scrolled; now one line in
+  5 seconds. The seconds are on the Selling window.
+
+What to watch for: this does not cure the auction house not answering; the game's own window hangs as well.
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.79.1
+
+Build: 26e5856, https://github.com/usshadowop/crafting_buddy/archive/26e585662743425c3681821702602ef53abf3199.zip
 
 **Selling says what it is waiting for, instead of "checking..." for minutes** (1 January: five items sat on "checking...";
 your log shows the auction house refused every request from about 21:20 to 21:29 UTC, through a close and reopen).

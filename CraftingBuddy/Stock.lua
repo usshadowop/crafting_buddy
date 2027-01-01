@@ -280,8 +280,12 @@ function St.ReadOwned()
 	St.wantOwned = nil
 	return G.Send(function() C_AuctionHouse.QueryOwnedAuctions({}) end)
 end
-CB.On("OWNED_AUCTIONS_UPDATED", function()
+function St.OnOwned()
 	if not (CB.db and C_AuctionHouse.GetNumOwnedAuctions) then return end
+	-- (0.79.2, Jon: a Tuxedo Jacket, a Crimson Silk Robe and a Cindercloth Robe that were up were "taken off" the
+	-- ledger) nothing has been answered since the house opened: this list is not to be gone by. Read at the answer.
+	St.ownedHeld = not G.Answering() or nil
+	if St.ownedHeld then return end
 	local counts, soldN = {}, {}
 	local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
 	local Sa = CB.Sales
@@ -314,7 +318,8 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	if CB.Sales and CB.Sales.Reconcile then CB.Sales.Reconcile() end
 	CB.Fire("CB_ONAH")
 	St.Run()
-end, true) -- (a record: it runs while paused)
+end
+CB.On("OWNED_AUCTIONS_UPDATED", St.OnOwned, true) -- (a record: it runs while paused)
 -- (0.38.1) An auction that has left the list without being sold or cancelled has expired: its items are on their
 -- way back by mail. They count as in the mail at once (as a cancel's do), so Auto does not restock what is coming
 -- back; opening the mailbox puts the true count. ch.ownedSeen[auctionID] = { id, n, ends, sold } is the last list.
