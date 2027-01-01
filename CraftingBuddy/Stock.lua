@@ -202,7 +202,7 @@ function St.Restock()
 				end
 			elseif CB.Order.Paused() and not (q and R.Left(m.recipeID) > 0) then
 				-- (0.42.0, Jon) Pause buying: selling down; nothing new is queued (what is queued already goes on)
-				l.status, l.why = "sellingdown", "Pause buying is ticked: no new crafts"
+				l.status, l.why = "sellingdown", "Pause new crafts is ticked"
 			elseif CB.Order.Paused() then
 				-- (0.66.0, Jon) a recipe ticked by hand while paused still means "make it": Auto mode's count,
 				-- less what is held, not Crafts of each; a restock under way is not raised
@@ -565,7 +565,7 @@ function St.Draw()
 	end
 	local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_STEP")
 	local auto = CB.S().autoOn and ("|cffffd100Auto mode:|r %d of each recipe the filters show; %d %s. "):format(tonumber(CB.S().autoStock) or 3, waiting,
-		(CB.Order.Paused() and "waiting: Pause buying is ticked, so nothing new is queued" or "waiting until they pay")) or ""
+		(CB.Order.Paused() and "waiting: Pause new crafts is ticked, so nothing new is queued" or "waiting until they pay")) or ""
 	local cap = tonumber(CB.S().stockMaxValue)
 	if cap and cap > 0 then
 		auto = (St.full and ("|cffff8800No new stock:|r %s. "):format(St.full) or ("Stock worth %s of your %s limit. "):format(Money(St.stockWorth or 0), Money(cap))) .. auto

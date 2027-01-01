@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.79.2
+## 0.79.3
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The "Pause buying" box is renamed "Pause new crafts (the queue is still bought)"**, in the Shopping window and the settings. What it
+does has not changed: no restocking and no Auto mode crafts, while the materials of crafts already queued, and of recipes
+you tick yourself, are still bought. The old name read as "buys nothing".
+
+What to watch for: to stop the next-step key and the scroll wheel from buying, untick Buy under Automation in the settings; to stop
+purchases at vendors, untick "Buy vendor mats when a vendor opens".
+Tested in the fake client, not in the game. Saved settings did not change (the tick is kept).
+
+## 0.79.2
+
+Build: 4c08802, https://github.com/usshadowop/crafting_buddy/archive/4c08802d1a1dbe03520544ca491f484a91f144ba.zip
 
 **The ledger no longer loses items while the auction house is not answering** (1 January: a Tuxedo Jacket, a Crimson Silk Robe
 and a Cindercloth Robe were taken off the ledger although the game's Auctions tab still listed them).

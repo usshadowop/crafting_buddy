@@ -45,8 +45,8 @@ CB.AddOption({ key = "vendorOverPct", kind = "number", label = "Up to % over the
 	help = "With the box above ticked: the most over the vendor's price a vendor-sold reagent may cost at the auction house, in percent. 25: up to a quarter over it." })
 CB.AddOption({ key = "vendorAuto", kind = "check", label = "Buy vendor mats when a vendor opens", default = true,
 	help = "When you open a vendor, buys the reagents the shopping order says to buy from a vendor (thread, vials, dye) that this vendor sells, only as many as the queue still needs, and says in chat what it bought." })
-CB.AddOption({ key = "buyPaused", kind = "check", label = "Pause buying", default = false,
-	help = "Ticked: sell down what you hold. The crafts already queued are still bought for and made, but nothing new goes on the queue: no restocking and no Auto mode crafts until you untick it. Posting goes on. The same tick box is at the bottom of the Shopping window.",
+CB.AddOption({ key = "buyPaused", kind = "check", label = "Pause new crafts (the queue is still bought)", default = false,
+	help = "Called Pause buying until 0.79.3. Ticked: sell down what you hold. The crafts already queued are still bought for and made, but nothing new goes on the queue: no restocking and no Auto mode crafts until you untick it. Posting goes on. The same tick box is at the bottom of the Shopping window.",
 	onChange = function() O.Redraw() end })
 CB.AddOption({ key = "buySound", kind = "check", label = "Coin sound after each purchase", default = true,
 	help = "Plays the loot-coin sound when a purchase goes through." })
@@ -367,7 +367,7 @@ function O.Step()
 end
 CB.Every(0.25, function() O.Step() end)
 
--- (0.42.0, Jon) "Pause buying" is a sell-down mode: the crafts already queued are still bought for and made, but
+-- (0.42.0, Jon; kept on 2027-01-01, the box renamed in 0.79.3 from "Pause buying") a sell-down mode: the crafts already queued are still bought for and made, but
 -- nothing new is queued (no restock, no Auto mode) until it is unticked.
 -- The press. Runs the restricted call at once from what was read; never searches inside it.
 function O.Paused() return CB.db and CB.S().buyPaused and true or false end
@@ -704,8 +704,8 @@ do
 	craftB:SetPoint("BOTTOMRIGHT", -12, 10)
 	-- (0.21.0, Jon) gold now, spent, profit, unsold crafted goods
 	-- (0.24.0, Jon) pause buying
-	local pause = UI.Check(win, "CraftingBuddyPauseBuying", "Pause buying", function(on) CB.Options.Set("buyPaused", on) end,
-		"Ticked: sell down what you hold. What is already queued is still bought and made; nothing new is queued (no restocks, no Auto mode) until you untick it.")
+	local pause = UI.Check(win, "CraftingBuddyPauseBuying", "Pause new crafts (the queue is still bought)", function(on) CB.Options.Set("buyPaused", on) end,
+		"Ticked: sell down what you hold. What is already queued, and any recipe you tick yourself, is still bought for and made; nothing new is queued (no restocks, no Auto mode) until you untick it.")
 	pause:SetPoint("BOTTOMLEFT", 196, 10)
 	oui.pause = pause
 	-- (0.27.0) three lines that never wrap (two wrapped lines drew over each other in game)
