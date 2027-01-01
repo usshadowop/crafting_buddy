@@ -291,6 +291,80 @@ do
 	CB.Char().inMail = {}
 end
 
+print("== (0.81.0) Aggressive mode: due when yours are not the lowest and the lowest is in the profit window")
+do
+	local Cn, Po = CB.Cancel, CB.Post
+	local keepLots, keepS = CB.db.ledger.lots[BOLT], {}
+	for _, k in ipairs({ "postMinPct", "postMinGold", "postAboveCost", "postLiquidate" }) do keepS[k] = CB.S()[k] end
+	local keepList, keepUsual = CB.Sales.ListingCost, CB.History.Usual
+	CB.Sales.ListingCost = function() return 50 end
+	CB.History.Usual = function() return nil end
+	CB.db.ledger.lots[BOLT] = nil
+	L.Add(BOLT, 5, 450, "craft") -- (450 + 50 for posting = 500 each; 20% over: 600 after the 5% cut, 632 listed)
+	local cost = L.GetCost(BOLT) + 50
+	local edge = math.ceil(cost * 1.2 / 0.95)
+	O.Set("postMinPct", 20); O.Set("postMinGold", nil); O.Set("postAboveCost", false); O.Set("postLiquidate", false)
+	local function judge(own, ...)
+		Cn.own, Cn.due, Cn.sent = own, {}, {}
+		local rows = {}
+		for _, r in ipairs({ ... }) do rows[#rows + 1] = { unitPrice = r[1], quantity = r[2], numOwnerItems = r[3] or 0 } end
+		Cn.Judge(BOLT, rows, true)
+		return own[1]
+	end
+	local function mine(unit, id, secs) return { auctionID = id or 9501, id = BOLT, unit = unit, qty = 1, secs = secs or 80000 } end
+	judge({ mine(1000) }, { 900, 1 }, { 1000, 1, 1 })
+	check(Cn.Count() == 0, "off: 1 ahead is within the limit of 2")
+	local b = Po.ui.aggressive
+	b:GetScript("OnClick")(b)
+	check(CB.S().cancelAggressive == true and Cn.Limit() == 0, "the button turns it on")
+	Po.frame:Show(); Po.Draw()
+	check(b:GetText():find("ON", 1, true), "and says so")
+	check(Cn.own[1].judged == nil and next(Cn.readAt) == nil, "the old verdicts are dropped: read anew")
+	judge({ mine(1000) }, { 900, 1 }, { 1000, 1, 1 })
+	check(Cn.Count() == 1, "1 ahead, in the window: due")
+	judge({ mine(1000) }, { 1000, 2, 1 })
+	check(Cn.Count() == 1, "somebody at the same price: due")
+	judge({ mine(1000, nil, 600) }, { 900, 1 })
+	check(Cn.Count() == 1, "ten minutes left: due all the same")
+	judge({ mine(1000) }, { 1000, 1, 1 }, { 1100, 9 })
+	check(Cn.Count() == 0 and not Cn.own[1].keep, "yours the lowest: not due")
+	judge({ mine(1000) }, { edge + 1, 1 })
+	check(Cn.Count() == 1, "the repost just meets the minimum: due")
+	local a = judge({ mine(1000) }, { edge, 50 })
+	check(Cn.Count() == 0 and a.keep and a.keep:find("under your minimum", 1, true), "a copper less, 50 ahead: left up, and why: " .. tostring(a.keep))
+	O.Set("postMinGold", 1000)
+	judge({ mine(1000) }, { 900, 1 })
+	check(Cn.Count() == 0, "the minimum in gold counts too")
+	O.Set("postMinGold", nil)
+	Po.LiqDB()[BOLT] = true
+	judge({ mine(1000) }, { 200, 1 })
+	check(Cn.Count() == 1, "liquidating: no minimum")
+	Po.LiqDB()[BOLT] = nil
+	judge({ mine(1000), mine(850, 9502) }, { 900, 5 })
+	check(Cn.Count() == 0 and Cn.own[1].keep, "another of yours is the lowest: not due")
+	-- a likely bait under it does not count; too few listed to tell: the repost is at the usual price, no better than yours
+	CB.History.Usual = function() return 1001 end
+	judge({ mine(1000) }, { 300, 1 }, { 1000, 1, 1 })
+	check(Cn.Count() == 0, "a bait under it: not due")
+	judge({ mine(1000) }, { 300, 1 }, { 950, 1 }, { 1000, 1, 1 })
+	check(Cn.Count() == 0, "it would go up again at the price it has: not due, no going round")
+	CB.History.Usual = function() return nil end
+	local keepNet = CB.Ledger.GetCost
+	CB.Ledger.GetCost = function() return nil end
+	local pays = St.Pays
+	St.Pays = function() return false end
+	judge({ mine(1000) }, { 900, 1 })
+	check(Cn.Count() == 0, "cost not known and the craft does not pay: left up")
+	CB.Ledger.GetCost, St.Pays = keepNet, pays
+	b:GetScript("OnClick")(b)
+	check(not CB.S().cancelAggressive and Cn.Limit() == 2, "a second click turns it off: the limit is back")
+	CB.Sales.ListingCost, CB.History.Usual = keepList, keepUsual
+	CB.db.ledger.lots[BOLT] = keepLots
+	for _, k in ipairs({ "postMinPct", "postMinGold", "postAboveCost", "postLiquidate" }) do CB.S()[k] = keepS[k] end
+	Cn.own, Cn.due, Cn.sent = {}, {}, {}
+	Po.frame:Hide()
+end
+
 print("== max stock value: no new stock while the crafted goods held are worth the limit")
 do
 	local GOODS = 99996

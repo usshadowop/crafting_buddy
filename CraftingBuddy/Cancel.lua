@@ -15,6 +15,10 @@
 	  Selling window, /cb cancel, the Cancel key, or (with "Auto cancel" ticked) the next-step key or scroll wheel
 	  when nothing is to be posted. One auction a press. A verdict older than Cn.FRESH seconds is read again first.
 	  The units come back by mail; the deposit is lost (the auction house returns it only with a sale).
+	* (0.81.0, Jon) Aggressive mode (the button in the Selling window): instead of the rule above, an auction is due as
+	  soon as yours are not the lowest (one unit of somebody else under it or at its price is enough, however little time
+	  it has left), but only while the price it would go up again at is in the profit window: the Selling minimum over
+	  what it cost, and more than a vendor pays (Cn.InWindow). Under that it is left up, and a.keep says why.
 	* (0.72.0, Jon) Item Sniper's auto cancel can look after the crafted goods too, by this file's rule. While it does
 	  (Cn.Covered) nothing is read, due or cancelled here, so the two never cancel the same auction. What it asks of
 	  Crafting Buddy is under "For Item Sniper" at the end; the answers are the same while this addon is idle.
@@ -34,6 +38,47 @@ Cn.TIMEOUT = 6
 
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
 	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first), together with your own auctions of it priced under it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
+CB.AddOption({ key = "cancelAggressive", kind = "check", label = "Aggressive mode: cancel whenever yours are not the lowest", default = false,
+	help = "Also the Aggressive button in the Selling window. Ticked: an auction of yours is due to be cancelled as soon as somebody else lists the item for the same or less, as long as the lowest price still brings your minimum profit over what it cost (Minimum profit % and gold, or Craft at anything above cost) and more than a vendor pays. Under that it stays up. It takes the place of the number above. Likely baits are ignored. Each cancel loses that auction's deposit.",
+	onChange = function() Cn.Restart() end })
+function Cn.Aggressive() return CB.S().cancelAggressive and true or false end
+-- more units than this ahead of an auction make it due
+function Cn.Limit() return Cn.Aggressive() and 0 or tonumber(CB.S().cancelAhead) or 2 end
+-- the rule has changed: every verdict is dropped and the listings are read anew
+function Cn.Restart()
+	Cn.due, Cn.readAt = {}, {}
+	for _, a in ipairs(Cn.own) do a.ahead, a.judged, a.keep = nil, nil, nil end
+	Cn.Redraw()
+end
+
+-- (0.81.0) is a price in the profit window of an item? true, or false and why not. An item being liquidated has no minimum.
+function Cn.InWindow(id, price)
+	if CB.S().postLiquidate or CB.Post.LiqDB()[id] then return true end
+	local net = CB.House.Net(price)
+	local vendor = CB.Post.VendorPrice(id)
+	if vendor and net <= vendor then return false, ("at %s it would bring no more than a vendor pays"):format(Money(price)) end
+	local cost = CB.Ledger.GetCost(id)
+	if not cost then
+		if CB.CraftPays(id) then return true end
+		return false, "what it cost is not known, and crafting it does not pay your minimum now"
+	end
+	local ok, need = CB.Stock.Enough(net, cost + CB.Sales.ListingCost(id))
+	if ok then return true end
+	return false, ("at %s it would bring %s after the cut, under your minimum of %s"):format(Money(price), Money(math.floor(net)), Money(math.ceil(need)))
+end
+
+-- Aggressive mode's verdict: is auction a due? low: the lowest price of others (baits left out). false, and why it is
+-- left up when somebody is ahead of it.
+local function AggressiveDue(a, low)
+	if not low or low > a.unit then return false end
+	for _, b in ipairs(Cn.own) do
+		if b.id == a.id and b.unit < low and not Cn.sent[b.auctionID] then return false, "another of yours is the lowest" end
+	end
+	local ok, why = Cn.InWindow(a.id, math.max(1, low - 1))
+	if ok then return true end
+	return false, why
+end
+
 -- (0.72.0) Item Sniper's auto cancel is on, live and running at this auction house, crafted goods included
 function Cn.Covered()
 	local IS = CB.ItemSniper()
@@ -68,7 +113,7 @@ CB.On("OWNED_AUCTIONS_UPDATED", function()
 	for _, a in ipairs(Cn.own or {}) do before[a.auctionID] = a end
 	for _, a in ipairs(own) do
 		local b = before[a.auctionID]
-		if b then a.ahead, a.judged = b.ahead, b.judged end
+		if b then a.ahead, a.judged, a.keep = b.ahead, b.judged, b.keep end
 	end
 	Cn.own = own
 	-- (an auction no longer on the list: sold, cancelled or run out; nothing is due for it any more)
@@ -82,7 +127,7 @@ end)
 -- the verdict on the auctions of one item, from the rows just read
 -- held: rows the client had at hand, not just read
 function Cn.Judge(id, rows, commodity, held)
-	local limit = tonumber(CB.S().cancelAhead) or 2
+	local aggressive, limit = Cn.Aggressive(), Cn.Limit()
 	local now = time()
 	-- (0.65.0) likely baits do not count as ahead: the next post would not go under them either, so cancelling for
 	-- them lost the deposit and put the item back at the same price, round after round
@@ -90,12 +135,13 @@ function Cn.Judge(id, rows, commodity, held)
 	local line = v and v.bait and v.line or 0
 	for _, a in ipairs(Cn.own) do
 		if a.id == id then
-			local ahead = 0
+			local ahead, low = 0, nil
 			for _, r in ipairs(rows) do
 				local p = r.unitPrice or r.buyoutAmount
 				if p and not CB.Secret(p) and p <= a.unit and p >= line then -- (0.45.2, Jon: the same price counts as ahead)
 					local theirs = (r.quantity or 1) - (commodity and (r.numOwnerItems or 0) or (r.containsOwnerItem and (r.quantity or 1) or 0))
 					ahead = ahead + math.max(0, theirs)
+					if theirs > 0 and (not low or p < low) then low = p end
 				end
 			end
 			-- (0.61.0, Jon: "include my own in the undercut") your own auctions of it priced under this one count too
@@ -106,8 +152,14 @@ function Cn.Judge(id, rows, commodity, held)
 			if CB.Log and (a.ahead ~= ahead or not a.judged) then
 				CB.Log("cancel", "checked %s at %s: %d ahead of it (others' at or under it, yours under it; %d rows read)", CB.ItemLabel(id), Money(a.unit), ahead, #rows)
 			end
-			a.ahead, a.judged = ahead, now
-			if ahead > limit and not CB.Post.IsRemoved(id) and (a.secs == nil or a.secs > Cn.LEFT) then
+			a.ahead, a.judged, a.keep = ahead, now, nil
+			local due
+			if aggressive then
+				-- (too few listed to tell a bait: the next post goes by the usual price, as in Post.lua)
+				if low and v and v.thin then low = math.max(low, math.floor(CB.History.Usual(id) or low)) end
+				due, a.keep = AggressiveDue(a, low)
+			else due = ahead > limit and (a.secs == nil or a.secs > Cn.LEFT) end
+			if due and not CB.Post.IsRemoved(id) then
 				Cn.due[a.auctionID] = { a = a, ahead = ahead, at = now }
 			else
 				Cn.due[a.auctionID] = nil
@@ -232,7 +284,8 @@ function Cn.Press()
 				return false
 			end
 		end
-		Print("nothing to cancel: no auction of yours has more than %d ahead of it.", tonumber(CB.S().cancelAhead) or 2)
+		if Cn.Aggressive() then Print("nothing to cancel: yours are the lowest, or the lowest price is outside your profit window.")
+		else Print("nothing to cancel: no auction of yours has more than %d ahead of it.", Cn.Limit()) end
 		return false
 	end
 	local why = G.Busy({ press = true })
@@ -300,7 +353,8 @@ Cn.Redraw = function() if CB.Post and CB.Post.Redraw then CB.Post.Redraw() end e
 -------------------------------------------------------------------------------
 
 -- What the rule needs to know of an item; nil when no recipe of this character makes it (it is not ours to cancel):
---   limit    more units than this ahead of an auction make it due ("Cancel when more than N are ahead")
+--   limit    more units than this ahead of an auction make it due ("Cancel when more than N are ahead"; aggressive: 0)
+--   aggressive  (0.81.0) Aggressive mode: due only while CB.InProfitWindow(id, the price it would go up at) too
 --   removed  taken off the Selling window with its X: never cancelled
 --   lots     units the ledger has as crafted to sell: what can be put up again
 --   cost     what a unit cost, the deposits expected to be lost included; nil when not known
@@ -308,8 +362,14 @@ Cn.Redraw = function() if CB.Post and CB.Post.Redraw then CB.Post.Redraw() end e
 function CB.CancelInfo(id)
 	if not (CB.db and id and Made()[id]) then return nil end
 	local cost = CB.Ledger.GetCost(id)
-	return { limit = tonumber(CB.S().cancelAhead) or 2, removed = CB.Post.IsRemoved(id), lots = CB.Ledger.Crafted(id, nil, true),
+	return { limit = Cn.Limit(), aggressive = Cn.Aggressive(), removed = CB.Post.IsRemoved(id), lots = CB.Ledger.Crafted(id, nil, true),
 		cost = cost and cost + CB.Sales.ListingCost(id) or nil, usual = CB.History.Usual(id) }
+end
+
+-- (0.81.0) Aggressive mode: is this price in the item's profit window? true, or false and why not.
+function CB.InProfitWindow(id, price)
+	if not CB.db then return false, "not loaded yet" end
+	return Cn.InWindow(id, price)
 end
 
 -- Goods under what they cost go up only while crafting them pays at today's prices (Post.lua, 0.44.0): does it?

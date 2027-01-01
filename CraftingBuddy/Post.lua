@@ -276,9 +276,9 @@ function Po.Build()
 			-- (0.59.0: with a bait below, yours at or under the usual price counts as lowest)
 			l.status = "lowest"
 			-- (0.45.3, Jon) tied with others at the same price: not "yours lowest" when Cancel counts them ahead
-			local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
+			local Cn, lim = CB.Cancel, CB.Cancel.Limit()
 			for _, a in ipairs(Cn and Cn.own or {}) do
-				if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim then l.status = "tied"; l.ahead = a.ahead end
+				if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim and not a.keep then l.status = "tied"; l.ahead = a.ahead end
 			end
 		elseif not l.price then l.status = "noprice"
 		elseif l.liq then l.status = "post"
@@ -321,9 +321,9 @@ function Po.Build()
 				if v and v.bait then l.bait, l.baitUnits, l.market = v.bait, v.units, v.low or (l.mine and l.mine >= v.line and l.mine) end
 				if l.mine and l.low and l.mine <= (l.market or l.low) then
 					l.status = "lowest"
-					local Cn, lim = CB.Cancel, tonumber(s.cancelAhead) or 2
+					local Cn, lim = CB.Cancel, CB.Cancel.Limit()
 					for _, a in ipairs(Cn and Cn.own or {}) do
-						if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim then l.status = "tied"; l.ahead = a.ahead end
+						if a.id == id and a.unit == l.mine and (a.ahead or 0) > lim and not a.keep then l.status = "tied"; l.ahead = a.ahead end
 					end
 				elseif l.mine and l.low then l.status = "undercut"
 				else l.status = "up" end
@@ -646,7 +646,7 @@ Po.STATUS_HELP = {
 	failed = "the last post did not go up; it is tried again within a minute, and the other items go on meanwhile",
 	removed = "you took it off this window: it is not posted, and auctions of it are not cancelled. The + at its left puts it back",
 	cancelled = "you cancelled it (or Auto cancel did): it is waiting in your mailbox. Take it from the mail and it can be posted again",
-	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel (when more than your limit are ahead) takes yours down",
+	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel takes yours down when more than your limit are ahead, or in Aggressive mode while the lowest price is in your profit window",
 	up = "none in your bags; yours are up on the auction house (no fresh reading of the lowest listing yet)",
 	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
 	tied = "others are listed at your price (or under it), more than your Cancel limit: the Cancel button takes yours down, and it is posted again a copper under",
@@ -675,7 +675,8 @@ do
 	cb:SetPoint("BOTTOMRIGHT", -12, 10)
 	UI.Tip(cb, function()
 		local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CANCEL")
-		return ("Cancels the next auction of yours that more than %d units of other sellers are listed under: one per press. It comes back by mail; the deposit is lost. "):format(tonumber(CB.S().cancelAhead) or 2)
+		return (CB.Cancel.Aggressive() and "Aggressive mode: cancels the next auction of yours that is not the lowest while the lowest price is in your profit window: one per press. It comes back by mail; the deposit is lost. "
+			or ("Cancels the next auction of yours that more than %d units of other sellers are listed under: one per press. It comes back by mail; the deposit is lost. "):format(CB.Cancel.Limit()))
 			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy.")
 	end)
 	pui.cancel = cb
@@ -688,8 +689,18 @@ do
 	rm:SetPoint("RIGHT", cb, "LEFT", -6, 0)
 	pui.removed = rm
 	ad:SetPoint("RIGHT", rm, "LEFT", -6, 0)
+	-- (0.81.0, Jon) Aggressive mode: the same as the setting; its rule is in Cancel.lua
+	local ag = UI.Button(win, "CraftingBuddyAggressive", "Aggressive: off", 120, function() CB.Options.Set("cancelAggressive", not CB.Cancel.Aggressive()); Po.Redraw() end)
+	ag:SetPoint("RIGHT", ad, "LEFT", -6, 0)
+	UI.Tip(ag, function()
+		return (CB.Cancel.Aggressive() and "Aggressive mode is ON; click to turn it off. " or "Aggressive mode is off; click to turn it on. ")
+			.. "On: an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the lowest price is still in your profit window (your minimum profit over what it cost, and more than a vendor pays). "
+			.. ("Off: only when more than %d are ahead. "):format(tonumber(CB.S().cancelAhead) or 2)
+			.. "Each press of Cancel takes down one; the next-step key and the scroll wheel do too when Cancel is ticked under Automation in the settings. Each cancel loses the deposit."
+	end)
+	pui.aggressive = ag
 	pui.cancelText = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
-	pui.cancelText:SetPoint("RIGHT", ad, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
+	pui.cancelText:SetPoint("RIGHT", ag, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
 	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
@@ -773,6 +784,9 @@ local function Row(i)
 		if rev and (l.n or 0) > 0 then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
 			prof and (prof >= 0 and (", " .. Money(prof) .. " profit") or (", a loss of " .. Money(-prof))) or ""), 1, 1, 1, true) end
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
+		for _, a in ipairs(CB.Cancel.own) do
+			if a.id == l.id and a.keep then GameTooltip:AddLine(("Aggressive mode leaves yours at %s up: %s."):format(Money(a.unit), a.keep), 1, 0.82, 0, true) break end
+		end
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
 		if l.status == "read" and not G.open then GameTooltip:AddLine("The auction house is closed: its price is read when you open it. The prices shown are the last ones read.", 1, 0.82, 0, true)
@@ -945,12 +959,17 @@ function Po.Draw()
 		-- (0.45.4) say how many were checked, and what holds up the rest
 		local checked = 0
 		for _, a in ipairs(Cn.own) do if a.judged then checked = checked + 1 end end
-		ct = ("%d auction(s) of yours up, %d checked; none has more than %d ahead of it."):format(#Cn.own, checked, tonumber(CB.S().cancelAhead) or 2)
+		local left = 0
+		for _, a in ipairs(Cn.own) do if a.keep then left = left + 1 end end
+		ct = ("%d auction(s) of yours up, %d checked; "):format(#Cn.own, checked)
+			.. (not Cn.Aggressive() and ("none has more than %d ahead of it."):format(Cn.Limit())
+				or left > 0 and ("%d not the lowest but left up (hover the row)."):format(left) or "none to cancel.")
 		if checked < #Cn.own then
 			ct = ct .. (Cn.waiting and (" The rest wait: " .. G.Why(Cn.waiting) .. ".") or (Cn.reading and " Checking now." or ""))
 		end
 	end
 	pui.cancelText:SetText(ct)
+	pui.aggressive:SetText(CB.Cancel.Aggressive() and "|cff00ff00Aggressive: ON|r" or "Aggressive: off")
 	pui.cancel:SetEnabled(G.open and Cn and Cn.Count() > 0 or false)
 end
 Po.Redraw = UI.Throttled(function() Po.Draw() end, 0.15)

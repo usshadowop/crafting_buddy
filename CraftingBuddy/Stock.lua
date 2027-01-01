@@ -44,7 +44,7 @@ CB.AddOption({ key = "autoCraft", kind = "check", label = "Craft", default = tru
 CB.AddOption({ key = "autoPost", kind = "check", label = "Sell (post)", default = true,
 	help = "Ticked: the next-step key and the scroll wheel post your crafted goods (with the Selling window on). Unticked: they never post; the Post button and key still do." })
 CB.AddOption({ key = "cancelAuto", kind = "check", label = "Cancel", default = false,
-	help = "Off to start with. Ticked: when there is nothing to post, the next-step key and the scroll wheel cancel the next auction of yours that others have undercut (Settings > Selling: Cancel when more than N are ahead), one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
+	help = "Off to start with. Ticked: when there is nothing to post, the next-step key and the scroll wheel cancel the next auction of yours that others have undercut (Settings > Selling: Cancel when more than N are ahead, or Aggressive mode), one per press. The game lets a cancel happen only from a key press or click, so it never cancels on its own." })
 CB.AddOption({ key = "stepWheel", kind = "check", label = "Scroll wheel does the next step", default = true,
 	help = "At the auction house, a turn of the scroll wheel (over the world, not over a list) buys the next reagent, or posts the next crafted item when there is nothing to buy (with the Selling window on). With a profession window open it makes the next craft. If Item Sniper also uses the wheel at the auction house, whichever addon set it last has the plain wheel: Ctrl+scroll is always Crafting Buddy's (Item Sniper uses Shift+scroll)." })
 
@@ -96,19 +96,22 @@ function St.Count(id)
 	return held + ah, held, ah
 end
 
+-- is `value` (after the cut) enough over `cost` under the Selling minimum, for `make` items? ok, and the least that is
+function St.Enough(value, cost, make)
+	local s = CB.S()
+	if s.postAboveCost then return value > cost, cost end
+	local need = math.max(cost * (1 + (tonumber(s.postMinPct) or 0) / 100), cost + (tonumber(s.postMinGold) or 0) * (make or 1))
+	return value >= need, need
+end
+
 -- does a recipe still pay under the Selling minimum? ok, and why not
 function St.Pays(rec)
 	local p = P.Profit(rec)
 	if not (p and p.value and p.cost) then return false, "no price" end
-	local s = CB.S()
 	local make = math.max(1, rec.make or 1)
-	if s.postAboveCost then
-		if p.value > p.cost then return true end
-		return false, "not above cost"
-	end
-	local need = p.cost * (1 + (tonumber(s.postMinPct) or 0) / 100)
-	need = math.max(need, p.cost + (tonumber(s.postMinGold) or 0) * make)
-	if p.value >= need then return true end
+	local ok, need = St.Enough(p.value, p.cost, make)
+	if ok then return true end
+	if CB.S().postAboveCost then return false, "not above cost" end
 	return false, ("under your minimum (%s after the cut, needs %s)"):format(Money(p.value / make), Money(need / make))
 end
 

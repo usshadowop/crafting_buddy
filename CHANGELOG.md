@@ -4,9 +4,30 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.80.1
+## 0.81.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Aggressive mode: an "Aggressive: off / ON" button at the bottom of the Selling window** (you asked, 1 January), also a tick box
+under Selling in the settings. Off to start with.
+
+- **On:** an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the
+  lowest price still leaves your minimum profit over what it cost (Minimum profit % and gold, or Craft at anything above
+  cost) and beats a vendor. It takes the place of "Cancel when more than N are ahead" while it is on, and auctions with
+  under an hour left count too.
+- **Left up:** when the lowest price is outside that window, or another auction of yours is the lowest. Hover the row for why.
+- Likely baits are ignored. An item ticked for Liquidate has no minimum, so it is cancelled at any price.
+- Each cancel still takes one press: the Cancel button or key, or the next-step key and the scroll wheel when Cancel is ticked
+  under Automation.
+- Item Sniper 1.197.0 follows the button too, when its auto cancel looks after the crafted auctions. Its two checks a few
+  minutes apart still apply there.
+
+What to watch for: every cancel loses that auction's deposit, and this mode cancels far more often.
+Tested in the fake client, not in the game. Saved settings: one new one (`cancelAggressive`).
+
+## 0.80.1
+
+Build: 082a6cc, https://github.com/usshadowop/crafting_buddy/archive/082a6cc0c1a169e3565187f20589c03d83808cb6.zip
 
 **Selling says "AH closed" instead of "checking..." when the auction house is closed** (1 January: the window stayed up at the
 mailbox and read as stuck; nothing can be checked until the auction house is open).
