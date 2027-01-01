@@ -775,7 +775,8 @@ local function Row(i)
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
-		if Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
+		if l.status == "read" and not G.open then GameTooltip:AddLine("The auction house is closed: its price is read when you open it. The prices shown are the last ones read.", 1, 0.82, 0, true)
+		elseif Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
 		if l.status == "read" and Po.waiting and G.open then GameTooltip:AddLine("Waiting: " .. G.Why(Po.waiting) .. ".", 1, 0.5, 0.2, true) end
 		if l.why then GameTooltip:AddLine("Why: " .. l.why .. ".", 1, 0.5, 0.2, true) end
 		GameTooltip:Show()
@@ -874,7 +875,7 @@ function Po.Draw()
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
 			local wait = l.status == "read" and Po.waiting and G.open
-			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (wait and "|cffff8800waiting|r" or Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (wait and "|cffff8800waiting|r" or l.status == "read" and not G.open and "|cff888888AH closed|r" or Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			if l.flag then row.flag:Show() else row.flag:Hide() end
 			row.remove:SetText(l.removed and "|cff00ff00+|r" or "|cffff4444X|r")

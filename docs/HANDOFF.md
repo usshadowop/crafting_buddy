@@ -5,6 +5,8 @@ that stood here is in its early entries); this file is only what the next chat n
 
 ## Last done
 
+- 0.80.1: a Selling row not read yet says "AH closed" while the house is closed. The owner's log of 1 January, 22:14 UTC, shows the
+  0.79.2 repair worked: the three lots came back at the first good read [game].
 - 0.79.3: the box "Pause buying" (`buyPaused`) is now called "Pause new crafts (the queue is still bought)". Jon was offered "buy
   nothing at all" on 1 January and chose to keep what it does. **Not yet seen in game.**
 - 0.79.2 / 0.79.1: the auction house stopped answering on 1 January (21:20 UTC on): the game's own Auctions tab hung too, the

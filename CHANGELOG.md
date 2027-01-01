@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.80.0
+## 0.80.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Selling says "AH closed" instead of "checking..." when the auction house is closed** (1 January: the window stayed up at the
+mailbox and read as stuck; nothing can be checked until the auction house is open).
+
+- **The status column** says "AH closed" on those rows; hover one for the same in words. With the auction house open it says
+  "checking..." or "waiting", as before.
+
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.80.0
+
+Build: 7aa040b, https://github.com/usshadowop/crafting_buddy/archive/7aa040bca9624be833e3e2d95890ea71509755cd.zip
 
 **The leftovers handed to Item Sniper include what is on the auction house** (you said yes, 1 January). Needs Item Sniper
 1.196.0 for the "On AH" column; an older one shows the bags only, as before.

@@ -131,6 +131,12 @@ do
 	C_AuctionHouse.IsThrottledMessageSystemReady, C_AuctionHouse.SearchForItemKeys, CB.Log = ready, search, log
 	W.run(1)
 	check(G.ShutFor() < 1, "open again: the count starts over")
+	G.open, Po.readAt, CB.prices.faction.now[BOLT] = false, {}, { low = 3000, qty = 10, t = time() - 600 }
+	Po.Draw()
+	local said
+	for _, r in ipairs(Po.ui.rows) do if r.line and r.line.id == BOLT then said = r.cells[10]:GetText() end end
+	check(said and said:find("AH closed", 1, true) and not said:find("checking", 1, true), "(0.80.1) the house closed: the row says so (" .. tostring(said) .. ")")
+	G.open, CB.prices.faction.now[BOLT] = true, nil
 	Po.readAt, Po.pending, CB.Reader.pending, G.lastOther = {}, nil, nil, -100
 end
 
