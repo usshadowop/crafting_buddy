@@ -343,8 +343,8 @@ function S.Returned(id, n, cancel)
 	local deposits = 0
 	for _, p in ipairs(DB().posted) do if p.id == id then deposits = deposits + (p.deposit or 0) end end
 	local lost = posted > 0 and math.floor(deposits / posted * n + 0.5) or 0
-	table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey() })
-	CB.Fire("CB_SALES", id, "an expired auction")
+	table.insert(DB().returned, { t = time(), id = id, n = n, lost = lost, ch = CB.CharKey(), cancel = cancel or nil })
+	CB.Fire("CB_SALES", id, cancel and "a cancellation" or "an expired auction")
 	if CB.Log then CB.Log(cancel and "cancel" or "expired", "%d %s came back by mail (%s)", n, CB.ItemLabel(id), cancel and "cancelled" or "expired") end
 end
 
@@ -515,7 +515,7 @@ S.MAX_RELISTS = 3
 function S.ListingCost(id)
 	local d = id and S.DepositEach(id)
 	if not d or d <= 0 then return 0 end
-	local r = CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id)
+	local r = CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id, true) -- (cancelled ones too, whatever the option says: their deposits are lost)
 	local fails = (not r) and 1 or (r <= 0 and S.MAX_RELISTS) or math.min(S.MAX_RELISTS, (1 - r) / r)
 	return math.floor(d * fails + 0.5)
 end
@@ -797,4 +797,4 @@ function S.Reconcile()
 	return total
 end
 -- at login too: the repairs that need no read of your auctions (a /reload brings dropped lots back at once)
-CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then if S.Repair then S.Repair(S.FIX) end; S.SettleWaiting(); S.Restore() end end, true) end)
+CB.On("CB_LOADED", function() CB.After(3, function() if CB.db then if S.Repair then S.Repair(S.FIX); S.RepairReturns(S.FIX_RETURNS) end; S.SettleWaiting(); S.Restore() end end, true) end)

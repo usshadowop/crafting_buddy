@@ -4,9 +4,28 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.78.0
+## 0.79.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**My rate: cancellations counted or not, and December's wrong counts put right** (your two asks, 1 January).
+
+- **New tick box: Count cancels.** On the main window's filter row, and in Settings > "Crafting" as "Count
+  cancellations in My rate". Ticked (as it was until now), an auction you cancel counts as one that did not sell. Unticked, My
+  rate is sold against expired auctions only.
+- **Both rates side by side.** Hover a recipe, or a line in Sales and profit: "0.25 counting cancellations, 0.50 without".
+- **Put right once, at login:** 54 "expired" rows of 16 to 21 December, most of them cancellations counted a second time, are
+  taken out; 32 rows from TradeSkillMaster's record go in (expired auctions and a few cancellations that were missed).
+  Deposits lost and Profit in Sales and profit change with them. One line in the chat says so.
+- **Altered: a cancellation known only from its mail** is now kept as a cancellation, not as expired.
+
+What to watch for: unticked, an item that has only been cancelled has no rate ("-"), and Min rate set to My rate then leaves it
+out. The posting cost in a craft's profit always counts cancellations: their deposits are lost either way. Tested in the fake
+client and on a copy of your saved file, not in the game. Saved settings: one new one; the returned auctions are corrected.
+
+## 0.78.0
+
+Build: 1c0714c, https://github.com/usshadowop/crafting_buddy/archive/1c0714cd466573135c1294367a3a58cf73dad3dc.zip
 
 **Selling shows what your auctions bring when there are none in your bags** (1 January: Cindercloth Robe, one up and none in
 the bags, showed 0 revenue and 0 profit; you chose to show it and keep the totals as they are).

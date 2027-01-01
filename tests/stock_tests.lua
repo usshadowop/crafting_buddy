@@ -485,6 +485,28 @@ do
 	W.inbox = { { sender = "Auction House", subject = "Auction canceled: Bolt of Mageweave", items = { { name = "Bolt of Mageweave", itemID = BOLT, count = 1 } } } }
 	TakeInboxItem(1, 1); W.run(1)
 	check(#S.DB().returned == 1, "the cancel's mail is not counted again")
+	-- (0.79.0) the tick box: cancellations counted or not, in the settings and on the main window
+	local before, logged = S.ListingCost(BOLT), #CB.db.log
+	CB.Options.Set("rateCancels", false)
+	check(St2.MyRate(BOLT) == 1 and St2.MyRate(BOLT, true) == 0.5, "cancellations not counted: 1 of 1; both can be asked for")
+	check(S.DB().rates[BOLT] == 1, "what the log compares with follows")
+	check(S.ListingCost(BOLT) == before, "the posting cost still counts them")
+	check(St2.BothRates(BOLT) == "0.50 counting cancellations, 1.00 without", "both in words: " .. St2.BothRates(BOLT))
+	S.Returned(BOLT, 1, false)
+	check(St2.MyRate(BOLT) == 0.5, "an expired one counts either way")
+	back.mail = nil
+	S.Returned(BOLT, 1, true)
+	check(St2.MyRate(BOLT) == 0.5 and S.DB().returned[3].cancel, "a cancel known only from its mail is a cancellation")
+	CB.Options.Set("rateCancels", true)
+	check(St2.MyRate(BOLT) == 0.25, "ticked again: 1 of 4")
+	-- old returns put right, once, and only in the record they are from
+	local fix = { id = "r1", drop = { { BOLT, 5, 1 } }, add = { { BOLT, 50, 2, 7, true } } }
+	check(S.RepairReturns(fix) == nil and #S.DB().returned == 3, "a record that is not the one expected is left alone")
+	table.insert(S.DB().returned, 1, { t = 5, id = BOLT, n = 1, lost = 1, ch = "me" })
+	fix.id = "r2"
+	check(S.RepairReturns(fix) == 1 and #S.DB().returned == 3 + 1 and S.DB().returned[1].t == 50 and S.DB().returned[1].n == 2
+		and S.DB().returned[1].cancel and S.DB().returned[1].ch == "me", "the wrong row goes, the right one is put in")
+	check(S.RepairReturns(fix) == nil and #S.DB().returned == 4, "once")
 	W.fire("AUCTION_HOUSE_CLOSED"); ah.owned = {}
 end
 

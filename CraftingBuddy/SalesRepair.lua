@@ -93,3 +93,66 @@ function S.Repair(fix)
 	CB.Fire("CB_SALES", nil, "a correction")
 	return #fix.drop, #fix.add
 end
+
+-------------------------------------------------------------------------------
+-- (0.79.0, Jon said yes on 1 Jan 2027) Returned auctions counted wrongly, put right once: until 0.54.0 a cancelled
+-- auction's mail was often counted again as expired (twice, when taken with two calls), and some expired ones were missed
+-- until 0.71.0. Every "expired" row of 16 to 21 Dec is taken out; in goes what TradeSkillMaster recorded as expired until
+-- 0.71.0, and the cancels it has that this record lacks, held against the units posted, sold and cancelled here.
+-------------------------------------------------------------------------------
+
+S.FIX_RETURNS = {
+	id = "returns-2026-12-24",
+	-- drop: { itemID, time, units }; add: { itemID, time, units, deposit lost, cancelled }
+	drop = {
+		{ 10042, 1797483504, 1 }, { 10042, 1797483504, 1 }, { 10048, 1797539004, 1 }, { 10048, 1797539005, 1 }, { 10026, 1797539005, 1 }, { 10026, 1797539005, 1 },
+		{ 10026, 1797539005, 1 }, { 10026, 1797539006, 1 }, { 6264, 1797539006, 1 }, { 6264, 1797539006, 1 }, { 11288, 1797540821, 1 }, { 10026, 1797541692, 1 },
+		{ 10026, 1797541693, 1 }, { 11288, 1797541694, 1 }, { 11288, 1797541694, 1 }, { 11288, 1797541694, 1 }, { 10042, 1797542720, 1 }, { 11287, 1797542723, 1 },
+		{ 11287, 1797542723, 1 }, { 11288, 1797542724, 1 }, { 10048, 1797543033, 1 }, { 10003, 1797543455, 1 }, { 13856, 1797543456, 1 }, { 11287, 1797543459, 1 },
+		{ 11287, 1797543459, 1 }, { 11287, 1797543882, 1 }, { 11287, 1797543882, 1 }, { 253664, 1797544248, 1 }, { 11287, 1797544249, 1 }, { 11287, 1797544249, 1 },
+		{ 2569, 1797546790, 1 }, { 2569, 1797546790, 1 }, { 11287, 1797546790, 1 }, { 10042, 1797561796, 1 }, { 10048, 1797563892, 1 }, { 7050, 1797573307, 1 },
+		{ 4317, 1797573307, 1 }, { 10036, 1797629628, 1 }, { 7050, 1797629628, 1 }, { 4311, 1797877165, 1 }, { 4311, 1797877165, 1 }, { 4317, 1797877376, 1 },
+		{ 4311, 1797877376, 1 }, { 4317, 1797878027, 1 }, { 4317, 1797878027, 1 }, { 4317, 1797878027, 1 }, { 4317, 1797878028, 1 }, { 4311, 1797878028, 1 },
+		{ 4310, 1797878231, 1 }, { 4310, 1797878232, 1 }, { 22246, 1797878558, 1 }, { 22246, 1797878558, 1 }, { 6264, 1797878558, 1 }, { 6264, 1797878558, 1 },
+	},
+	add = {
+		{ 10042, 1797483504, 1, 0 }, { 6264, 1797538985, 1, 530, true }, { 10026, 1797538987, 2, 6550, true }, { 10048, 1797538988, 1, 561, true }, { 6264, 1797547428, 1, 348 },
+		{ 10048, 1797549322, 1, 175 }, { 10048, 1797551203, 1, 175 }, { 6264, 1797551204, 1, 348 }, { 253667, 1797551213, 1, 62 }, { 10003, 1797552715, 1, 142 },
+		{ 11287, 1797553353, 1, 5 }, { 11287, 1797554009, 1, 5 }, { 253667, 1797558674, 1, 62 }, { 10041, 1797570284, 1, 429 }, { 10048, 1797570840, 1, 149, true },
+		{ 6264, 1797570844, 1, 314, true }, { 10041, 1797574344, 1, 429 }, { 4338, 1797575127, 5, 62, true }, { 7050, 1797581409, 1, 49 }, { 10041, 1797582314, 1, 429 },
+		{ 7050, 1797620749, 1, 49 }, { 10036, 1797620753, 1, 486 }, { 22246, 1797887955, 1, 125 }, { 4310, 1797888436, 2, 18 }, { 10026, 1797889303, 2, 2796 },
+		{ 10036, 1797889307, 1, 455 }, { 6264, 1797889476, 1, 125 }, { 4317, 1797889485, 1, 104 }, { 10026, 1798006951, 2, 1745 }, { 10026, 1798038008, 1, 802 },
+		{ 10048, 1798040091, 1, 87 }, { 4311, 1798040092, 1, 23 },
+	},
+}
+
+-- returns how many rows were taken out and how many put in, or nil when there was nothing to do
+function S.RepairReturns(fix)
+	local s = S.DB()
+	if type(s.repairs) ~= "table" then s.repairs = {} end
+	if s.repairs[fix.id] ~= nil then return nil end
+	s.repairs[fix.id] = false
+	local gone, ch = {}, nil
+	for _, d in ipairs(fix.drop) do
+		local found
+		for _, r in ipairs(s.returned) do
+			if not gone[r] and not r.cancel and r.id == d[1] and r.t == d[2] and r.n == d[3] then found = r break end
+		end
+		if not found then return nil end
+		gone[found] = true
+		ch = ch or found.ch
+	end
+	local keep = {}
+	for _, r in ipairs(s.returned) do if not gone[r] then keep[#keep + 1] = r end end
+	for _, a in ipairs(fix.add) do keep[#keep + 1] = { t = a[2], id = a[1], n = a[3], lost = a[4], cancel = a[5], ch = ch } end
+	local at = {}
+	for i, r in ipairs(keep) do at[r] = i end
+	table.sort(keep, function(a, b) if a.t ~= b.t then return a.t < b.t end return at[a] < at[b] end)
+	s.returned = keep
+	s.repairs[fix.id] = true
+	if CB.Stats and CB.Stats.Rebase then CB.Stats.Rebase() end
+	if CB.Log then CB.Log("rate", "My rate put right: %d wrong expired rows until 21 Dec taken out, %d returns put in", #fix.drop, #fix.add) end
+	CB.Print(("My rate put right: %d returned auctions were counted wrongly in December, %d rows replace them."):format(#fix.drop, #fix.add))
+	CB.Fire("CB_SALES", nil, "a correction")
+	return #fix.drop, #fix.add
+end
