@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.79.0
+## 0.79.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Selling says what it is waiting for, instead of "checking..." for minutes** (1 January: five items sat on "checking...";
+your log shows the auction house refused every request from about 21:20 to 21:29 UTC, through a close and reopen).
+
+- **The reason on the window.** The line next to Post says how many prices are not read yet and why (the auction house takes
+  no request, another addon and which one, the mouse over Blizzard's window, the shopping order). The rows say "waiting";
+  hover one for the same in words.
+- **A try of its own.** When the auction house has been shut for 20 seconds and no addon has sent anything in that time, one
+  price request goes out anyway, every 20 seconds. Whether that sets it going again is not known yet. Never a buy or a post.
+- **The log** (`/cb log`) gets a line with the last calls and who made them, when it is shut for 20 seconds.
+
+What to watch for: why the auction house stopped answering is not known. This shows it and records it; it may not cure it.
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.79.0
+
+Build: e26c98a, https://github.com/usshadowop/crafting_buddy/archive/e26c98a99008adf89382175c6999849a81de06c1.zip
 
 **My rate: cancellations counted or not, and December's wrong counts put right** (your two asks, 1 January).
 

@@ -1,10 +1,14 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.79.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.79.1** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.79.1: Selling stuck on "checking...": the owner's log of 1 January has every request refused with "throttle" from about
+  21:20 to 21:29 UTC, a reopen included. Selling names the wait (`Po.waiting`), `G.ShutFor` / `G.STUCK` (Gate.lua) log the
+  last calls and try one background request every 20 s. **Open: what shuts the gate;** read "has taken no request" in
+  `CraftingBuddyDB.log`. **Not yet seen in game.**
 - 0.79.0: `rateCancels` (Stats.lua; the box "Count cancels" on the filter row) and the one-time repair of the returned rows
   (`S.FIX_RETURNS`, SalesRepair.lua). `S.ListingCost` always counts cancels. **Not yet seen in game.**
 - 0.78.0: a Selling row with none in the bags shows, in grey, what your auctions of it bring (`Po.UpPotential`, Post.lua); the

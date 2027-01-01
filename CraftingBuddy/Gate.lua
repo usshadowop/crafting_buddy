@@ -189,13 +189,32 @@ function G.ItemSniperScanning()
 	return false
 end
 
+-- (0.79.1, Jon: the Selling window sat on "checking..." for minutes) The gate can stay shut: in his log of 1 January
+-- every request was refused with "throttle" for 8 minutes, through a close and reopen of the auction house [game,
+-- 1.60.1; the cause unseen]. G.ShutFor: seconds it has been seen shut without a break. After G.STUCK seconds the log
+-- gets the last calls, once a minute; and when nobody has sent anything for that long either, one background
+-- request goes out anyway, every G.STUCK seconds: a new message may set it going again [unverified]. Never a press.
+G.STUCK = 20
+local function Shut() return (C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady()) and true or false end
+function G.ShutFor() return G.shutAt and Shut() and GetTime() - G.shutAt or 0 end
+local function Retry() return G.ShutFor() >= G.STUCK and GetTime() - math.max(G.lastOther, G.lastMine) >= G.STUCK end
+CB.On("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() G.shutAt = nil end)
+CB.Every(0.25, function()
+	if not (G.open and Shut()) then G.shutAt = nil return end
+	G.shutAt = G.shutAt or GetTime()
+	if G.ShutFor() >= G.STUCK and CB.Log and GetTime() - (G.saidStuck or -100) >= 60 then
+		G.saidStuck = GetTime()
+		CB.Log("ah", "the auction house has taken no request for %d s (throttle). Last calls: %s", G.ShutFor(), G.RecentText())
+	end
+end)
+
 -- why not to send now, or nil. opts.press: a key press or click of ours (your hand does not count)
 function G.Busy(opts)
 	if not G.open then return "closed" end
 	if CB.paused then return "asleep" end
 	if CB.Awake and not CB.Awake() then return "asleep" end -- (0.49.0, S20)
 	if G.hold and GetTime() < G.hold then return "ours" end
-	if C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then return "gate" end
+	if Shut() and ((opts and opts.press) or not Retry()) then return "gate" end
 	if G.ItemSniperScanning() then return "itemsniper" end
 	-- (a press, and the shopping order's reads, only wait for the gate and Item Sniper's scan: seen in game, Item
 	-- Sniper's background reads, with its windows closed, kept the order on "another addon" for good)
@@ -207,12 +226,16 @@ end
 
 G.REASON = { asleep = "every Crafting Buddy window is closed", closed = "the auction house is closed", gate = "the auction house is busy (throttle)", itemsniper = "Item Sniper is scanning",
 	others = "another addon is using the auction house", hand = "you are using the auction house window", mouse = "the mouse is over the auction house window; move it off Blizzard's window to go on", ours = "a purchase or a post is on its way",
+	order = "the shopping order reads its listings first",
 	window = "the auction house window shows an item's listings; leave that list to go on" }
 
 -- the reason in words, naming the other addon when it is known
 function G.Why(why)
 	if why == "others" and G.lastOtherWho then
 		return ("%s is using the auction house (%s)"):format(G.lastOtherWho, G.lastOtherCall or "a request")
+	end
+	if why == "gate" and G.ShutFor() >= G.STUCK then
+		return ("the auction house has taken no request for %d s (throttle)"):format(G.ShutFor())
 	end
 	return G.REASON[why] or tostring(why)
 end

@@ -609,10 +609,16 @@ CB.Every(0.5, function()
 		if GetTime() - Po.pending.at > Po.TIMEOUT then Po.pending = nil end
 		return
 	end
-	if CB.Cancel.reading or CB.Order.WantsGate() then return end
-	Po.Build()
-	local l = Po.NextToRead()
-	if l then Po.Read(l) end
+	if CB.Cancel.reading then return end
+	-- (0.79.1) what the reads wait for is shown (Po.Draw): a line that only said "checking..." hid it
+	local was = Po.waiting
+	if CB.Order.WantsGate() then Po.waiting = G.Busy({ buy = true }) or "order"
+	else
+		Po.Build()
+		local l = Po.NextToRead()
+		if l then Po.Read(l) end
+	end
+	if Po.waiting ~= was or Po.waiting == "gate" then Po.Redraw() end
 end)
 
 -------------------------------------------------------------------------------
@@ -770,6 +776,7 @@ local function Row(i)
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
 		if l.liq then GameTooltip:AddLine("Liquidating: no minimum.", 1, 0.5, 0.2, true) end
 		if Po.STATUS_HELP[l.status] then GameTooltip:AddLine((Po.STATUS_TEXT[l.status] or l.status) .. ": " .. Po.STATUS_HELP[l.status], 1, 0.82, 0, true) end
+		if l.status == "read" and Po.waiting and G.open then GameTooltip:AddLine("Waiting: " .. G.Why(Po.waiting) .. ".", 1, 0.5, 0.2, true) end
 		if l.why then GameTooltip:AddLine("Why: " .. l.why .. ".", 1, 0.5, 0.2, true) end
 		GameTooltip:Show()
 	end)
@@ -866,7 +873,8 @@ function Po.Draw()
 			end
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
-			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+			local wait = l.status == "read" and Po.waiting and G.open
+			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (wait and "|cffff8800waiting|r" or Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			if l.flag then row.flag:Show() else row.flag:Hide() end
 			row.remove:SetText(l.removed and "|cff00ff00+|r" or "|cffff4444X|r")
@@ -913,9 +921,12 @@ function Po.Draw()
 	elseif nx then pui.next:SetText(("Next: |cffffffff%d %s|r at %s"):format(nx.commodity and nx.n or 1, CB.ItemLabel(nx.id), Money(nx.price)))
 	elseif not G.open then pui.next:SetText("Open the auction house to post.")
 	else
-		local broken = 0
+		local broken, unread = 0, 0
+		for _, l in ipairs(lines) do if l.status == "read" then unread = unread + 1 end end
 		for _, l in ipairs(lines) do if l.status == "damaged" then broken = broken + 1 end end
-		pui.next:SetText(broken > 0 and ("|cffff4444%d item(s) damaged:|r repair them at a vendor to post them."):format(broken) or "Nothing may be posted now: see each line.")
+		if unread > 0 and broken == 0 then
+			pui.next:SetText(Po.waiting and ("|cffff8800%d price(s) not read yet:|r %s."):format(unread, G.Why(Po.waiting)) or ("Reading %d price(s)..."):format(unread))
+		else pui.next:SetText(broken > 0 and ("|cffff4444%d item(s) damaged:|r repair them at a vendor to post them."):format(broken) or "Nothing may be posted now: see each line.") end
 	end
 	local s = CB.S()
 	local rule = s.postLiquidate and ("|cffff8800Liquidating:|r %d%% under the lowest, no minimum."):format(tonumber(s.postLiqPct) or 10)
