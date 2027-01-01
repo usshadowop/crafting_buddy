@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.77.0
+## 0.78.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Selling shows what your auctions bring when there are none in your bags** (1 January: Cindercloth Robe, one up and none in
+the bags, showed 0 revenue and 0 profit; you chose to show it and keep the totals as they are).
+
+- **Altered: Revenue, Profit each and Profit, all on a row with 0 in bags.** In grey: the units you have up, at your own
+  price, after the 5% cut, less their cost. A loss is in brackets. Hover the row for the same in words.
+- **The Total and "If liquidated now" lines** still count only what is in your bags.
+- **"-" instead of a figure** until the auction house has told the addon your price (after a /reload away from it), or when
+  the cost is not known.
+
+What to watch for: several auctions of one item at different prices are all counted at your lowest. A row with units in the
+bags still shows only those. Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.77.0
+
+Build: ca66a14, https://github.com/usshadowop/crafting_buddy/archive/ca66a14eee8a8ae27344d09011456f23a00809fb.zip
 
 **Items you have none of for sale are crafted first** (your ask, 1 January: one Crimson Silk Robe was up and the lowest, and
 the next craft was another one while Cindercloth Robe, Ghostweave Vest and Soul Pouch had none up).

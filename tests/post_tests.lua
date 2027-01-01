@@ -453,6 +453,22 @@ do
 	local l = any(BOLT)
 	check(l and l.n == 0 and l.ahOnly and (l.status == "up" or l.status == "undercut" or l.status == "lowest"), "3 bolts up, none in the bags: a row of its own (" .. tostring(l and l.status) .. ")")
 	check(Po.Next() == nil or Po.Next().id ~= BOLT, "nothing is posted from it")
+	-- (0.78.0, Jon) its revenue and profit are those of the auctions up, in grey; the totals do not count them
+	local ownWas = Po.own[BOLT]
+	Po.own[BOLT] = { unit = 1000, t = time() }
+	local rev, prof, n = Po.UpPotential({ id = BOLT, n = 0, ahOnly = true, mine = 1000, cost = 1200 })
+	check(rev == 2850 and prof == 2850 - 3600 and n == 3, "3 up at 10s, cost 12s: 28s50c after the cut, 7s50c loss")
+	check(Po.UpPotential({ id = BOLT, n = 2, mine = 1000, cost = 1 }) == nil, "units in the bags: the row shows those")
+	check(Po.UpPotential({ id = BOLT, n = 0, ahOnly = true, cost = 1 }) == nil, "your price not known: nothing shown")
+	local shown = Po.frame and Po.frame:IsShown()
+	if Po.frame then
+		Po.frame:Show(); Po.Draw()
+		local row
+		for i = 1, 30 do local x = _G["CraftingBuddyPostLiq" .. i]; local w = x and x:GetParent(); if w and w.line and w.line.id == BOLT then row = w end end
+		check(row and row.cells[7]:GetText() == "|cff888888" .. CB.Money(2850) .. "|r", "the row shows 28s50c in grey (" .. tostring(row and row.cells[7]:GetText()) .. ")")
+		if not shown then Po.frame:Hide() end
+	else check(false, "the Selling window's frame is found") end
+	Po.own[BOLT] = ownWas
 	CB.Char().onAH = {}
 	table.insert(CB.Sales.DB().returned, { t = time(), id = BOLT, n = 2, lost = 0, ch = CB.CharKey(), cancel = true, mail = true })
 	l = any(BOLT)

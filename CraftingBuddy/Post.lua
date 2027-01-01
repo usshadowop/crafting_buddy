@@ -761,7 +761,10 @@ local function Row(i)
 		if l.flag then GameTooltip:AddLine(("Under what it cost you for %d day(s) now: check it, and tick Liquidate to sell it anyway."):format(l.flag), 1, 0.3, 0.3, true) end
 		if l.underPaid then GameTooltip:AddLine("Under what you paid for it: posted all the same (today's price decides; the loss shows in Profit).", 1, 0.55, 0.1, true) end
 		local rev, prof = Po.Potential(l)
-		if rev then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
+		local upRev, upProf, upN = Po.UpPotential(l)
+		if upRev then GameTooltip:AddLine(("%d up at %s: %s after the cut if sold%s. Not in the totals."):format(upN, Money(l.mine), Money(upRev),
+			upProf and (upProf >= 0 and (", " .. Money(upProf) .. " profit") or (", a loss of " .. Money(-upProf))) or ""), 0.7, 0.7, 0.7, true) end
+		if rev and (l.n or 0) > 0 then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
 			prof and (prof >= 0 and (", " .. Money(prof) .. " profit") or (", a loss of " .. Money(-prof))) or ""), 1, 1, 1, true) end
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
 		if l.vendor then GameTooltip:AddLine(("A vendor pays %s."):format(Money(l.vendor)), 0.8, 0.8, 0.8, true) end
@@ -820,6 +823,18 @@ function Po.Potential(l)
 	return rev, rev - math.floor(l.cost * (l.n or 0))
 end
 
+-- (0.78.0, Jon) a row with none in the bags: what your auctions of it bring when they sell (units up, at the lowest
+-- price of yours, after the cut), the profit over their cost (nil while the cost is not known), and the units.
+-- Shown in grey on the row only; the totals stay with what is in the bags
+function Po.UpPotential(l)
+	if not l.ahOnly or l.removed or (l.n or 0) > 0 or not l.mine then return nil end
+	local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
+	if up <= 0 then return nil end
+	local rev, prof = Po.Potential({ n = up, price = l.mine, cost = l.cost })
+	return rev, prof, up
+end
+local function grey(v) return v and ("|cff888888%s|r"):format(v < 0 and "(" .. Money(-v) .. ")" or Money(v)) or m(nil) end
+
 function Po.Draw()
 	if not (CB.db and win:IsShown()) then return end
 	local d = Po.Duration()
@@ -845,6 +860,10 @@ function Po.Draw()
 			local each = prof and (l.n or 0) > 0 and math.floor(prof / l.n) or nil
 			c[8]:SetText(Po.ProfitText(each))
 			c[9]:SetText(Po.ProfitText(prof))
+			if l.ahOnly and not l.removed and (l.n or 0) <= 0 then -- (0.78.0) nothing in the bags: what is up, in grey
+				local upRev, upProf, n = Po.UpPotential(l)
+				c[7]:SetText(grey(upRev)); c[8]:SetText(grey(upProf and math.floor(upProf / n))); c[9]:SetText(grey(upProf))
+			end
 			local up = CB.Stock and CB.Stock.OnAH and CB.Stock.OnAH(l.id) or 0
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
 			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
