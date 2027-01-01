@@ -1,10 +1,12 @@
 # Where the last chat left off
 
-**2026-12-31, Crafting Buddy 0.76.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.77.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.77.0: items with none for sale are crafted before more of one that is up and the lowest (`CraftOrder.lua`, asked first by
+  `C.Next`; option `craftMissing`, on). Gear one at a time while another item waits. **Not yet seen in game.**
 - 0.76.0: the Vendor finder lists the vendors where you are (`Vd.Local`, `Vd.HereMap`, `here` first in `Vd.Stops`), redraws
   on a zone change, and ships 94 capital sellers. **Open:** 70 of them have no x, y (Wowhead asked for a human check
   before the NPC pages were read); a visit fills each in. **Not yet seen in game.**

@@ -4,9 +4,29 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.76.0
+## 0.77.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Items you have none of for sale are crafted first** (your ask, 1 January: one Crimson Silk Robe was up and the lowest, and
+the next craft was another one while Cindercloth Robe, Ghostweave Vest and Soul Pouch had none up).
+
+- **Altered: the order of the crafts.** First an item with none for sale and none in your bags or mail. Then one of yours that
+  was undercut. Then more of what is already up as the lowest. Within each, the item finished soonest goes first.
+- **Its bolts come first too.** Only as many as one of that item needs, then the item, then the next item's bolts.
+- **Gear is made one at a time while another item waits,** so it is one more press per item. Stackables are made as before.
+- **An item whose materials are not in your bags (mail, bank) is passed over** until they are; other crafts go on meanwhile.
+- **Each line says where it stands:** "none for sale", "undercut" or "has one" (up, or waiting to be posted).
+- **The Craft button and the bell** now also work when the next step is to open another profession.
+- **To switch it off:** Settings > Crafting > Items not on the auction house first.
+
+What to watch for: a click on a line still makes all of that line. What is up is known from the last visit to the auction
+house. Items in the bank do not count as on their way to the market. Tested in the fake client, not in the game. Saved
+settings: one new option, on.
+
+## 0.76.0
+
+Build: 6413ee5, https://github.com/usshadowop/crafting_buddy/archive/6413ee567d474f9530f099a8131065fc555586ba.zip
 
 **The Vendor finder lists the vendors of the city you are in** ("still showing undercity vendors even though I'm in
 orgrimmar", 31 December). It put the vendor who sells the most of your list first, wherever that vendor was. You had opened

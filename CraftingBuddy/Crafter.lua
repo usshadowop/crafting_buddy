@@ -98,6 +98,7 @@ function C.Build()
 			end
 		end
 	end)
+	CB.CraftOrder.Sort(tasks) -- (0.77.0) the queue's lines: what is not on the auction house first
 	C.tasks = tasks
 	return tasks
 end
@@ -161,6 +162,10 @@ end
 function C.Next()
 	local tasks = C.Build()
 	if #tasks == 0 then return nil, "nothing queued: tick recipes in the main window" end
+	-- (0.77.0, Jon) an item with none for sale goes before more of one that is up; its parts are made for it
+	local m, mn = CB.CraftOrder.Next(tasks)
+	if m and m.open then return m, mn end
+	if m then return nil, ("open %s to make %s"):format(m.prof, m.rec.name), m end
 	-- (0.20.0, Jon) what is sold first: a queued recipe that can be made now goes before the make-first parts
 	-- (bolts) for the others; then the parts, then the crafts they allow. Crafts at a station come last.
 	local closed
@@ -546,7 +551,10 @@ cast:SetScript("OnEvent", function(_, _, unit, guid, spellID) -- (pause-exempt: 
 		if b and b.id == spellID and b.done >= b.n and not b.dinged then
 			b.dinged = true
 			-- (a moment later, once the bags have the output: is there a next craft to make?)
-			if not CB.paused then CB.After(0.3, function() if C.Next() then C.Ding() end end) end
+			if not CB.paused then CB.After(0.3, function()
+				local t, _, closed = C.Next()
+				if t or closed then C.Ding() end
+			end) end
 		end
 	end
 end)
@@ -774,6 +782,7 @@ local function Row(i)
 		GameTooltip:AddLine("Click: craft all of it" .. (t.open and "" or (" (opens " .. t.prof .. " first)")) .. ".", 0.4, 1, 0.4)
 		GameTooltip:AddLine(t.first and "Made first: the queue's recipes use it, and making it is cheaper than buying it (or its materials are held)."
 			or "On the queue.", 0.8, 0.8, 0.8, true)
+		if t.rank and not t.held then GameTooltip:AddLine(CB.CraftOrder.WHY[t.rank], 0.8, 0.8, 0.8, true) end
 		if t.held then GameTooltip:AddLine("Held: " .. t.held .. "." .. (t.held ~= R.BOP_WHY and " Settings > Selling: Minimum profit." or ""), 1, 0.55, 0.1, true)
 		elseif t.warn then GameTooltip:AddLine("You ticked it, so it is made all the same: " .. t.warn .. ".", 1, 0.55, 0.1, true) end
 		for _, r in ipairs(t.rec.reagents or {}) do
@@ -793,7 +802,7 @@ end
 
 function C.Draw()
 	if not (CB.db and win:IsShown()) then return end
-	local t0, why = C.Next()
+	local t0, why, closed = C.Next()
 	local tasks = C.tasks
 	cui.offset = math.max(0, math.min(cui.offset, #tasks - ROWS))
 	for i = 1, ROWS do
@@ -817,6 +826,7 @@ function C.Draw()
 			else
 				c[4]:SetText("|cff00ff00ready|r")
 			end
+			if t.rank and not t.held and t.can > 0 then c[4]:SetText(c[4]:GetText() .. CB.CraftOrder.TEXT[t.rank]) end
 			if t.warn then c[4]:SetText((c[4]:GetText() or "") .. " |cffff9040(under minimum)|r") end
 			local secs = C.Time(t.id)
 			c[5]:SetText(secs and C.Duration(secs * t.left) or "|cff888888not timed|r")
@@ -850,7 +860,7 @@ function C.Draw()
 	local totalText = #tasks > 0 and (("Total crafting time: about |cffffffff%s|r%s. "):format(C.Duration(total),
 		untimed > 0 and (" (+ %d recipe(s) not timed yet)"):format(untimed) or "")) or ""
 	cui.sub:SetText(totalText .. (key and ("Craft key: " .. key .. ".") or "No craft key bound (/cb craftkey <key>)."))
-	cui.craft:SetEnabled(t0 ~= nil)
+	cui.craft:SetEnabled(t0 ~= nil or (closed ~= nil and CB.S().openProf and true or false)) -- (a press opens the profession)
 end
 C.Redraw = UI.Throttled(function() C.Draw() end, 0.15)
 CB.Every(1, function() if C.frame:IsShown() and C.last and C.last.done < C.last.n then C.Redraw() end end) -- (the time left ticks down)

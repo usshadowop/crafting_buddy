@@ -369,6 +369,80 @@ do
 	W.closeTrade(); W.run(1); C.frame:Hide(); C.stationFrame:Hide(); R.ClearQueue()
 end
 
+print("== (0.77.0) items with none for sale are made before more of one that is up and the lowest")
+do
+	local Or, St, Po = CB.CraftOrder, CB.Stock, CB.Post
+	local onAH, ownLow = St.OnAH, Po.OwnLowest
+	local up, low = {}, {}
+	St.OnAH = function(id) return up[id] or 0 end
+	Po.OwnLowest = function(id) return low[id] end
+	local t = tailoring()
+	t.recipes[12055] = W.recipe(12055, "Red Mageweave Bag", 10051, 1, { { 4339, 4 } })
+	t.recipes[12056] = W.recipe(12056, "Red Mageweave Vest", 10052, 1, { { 4339, 3 }, { 2321, 1 } })
+	W.openTrade(t); W.run(1)
+	R.ClearQueue()
+	CB.S().makeSub = true
+	local now = CB.prices.faction.now
+	for _, id in ipairs({ 4339, 10024, 10051, 10052 }) do W.setBag(id, 0) end
+	CB.Char().inMail = {}
+	W.setBag(4338, 200); W.setBag(2321, 20); W.setBag(4339, 2)
+	for _, id in ipairs({ 12053, 12055, 12056 }) do R.Pick(id, true); R.SetCrafts(id, "3") end
+	up[10024], low[10024] = 1, 50000 -- gloves: one up, the lowest; two bolts in the bags make another
+	now[10024] = { low = 50000, qty = 1, t = time() }
+	local function nxt() local a, n = C.Next(); return a and a.id, n end
+	local id, n = nxt()
+	check(id == 3865 and n == 1, "the vest lacks one bolt: that is made, not the gloves the bags could make: " .. tostring(id) .. " x" .. tostring(n))
+	W.press(function() C.Press() end); W.run(1)
+	id, n = nxt()
+	check(id == 12056 and n == 1, "then one vest, not three: " .. tostring(id) .. " x" .. tostring(n))
+	W.press(function() C.Press() end); W.run(1)
+	check(Or.Rank(R.Get(12056)) == Or.COVERED, "a vest in the bags waits to be posted: covered")
+	id, n = nxt()
+	check(id == 3865 and n == 4, "then the four bolts of the bag: " .. tostring(id) .. " x" .. tostring(n))
+	W.press(function() C.Press() end); W.run(1)
+	check(nxt() == 12055, "then the bag")
+	W.press(function() C.Press() end); W.run(1)
+	check(R.Left(12053) == 3 and R.Left(12055) == 2 and R.Left(12056) == 2, "one of each made, the gloves untouched")
+	-- every item has one: the order of before, the rest of each batch
+	W.setBag(4339, 6)
+	id, n = nxt()
+	check(id == 12053 and n == 3, "all covered: back to the gloves, the whole batch: " .. tostring(id) .. " x" .. tostring(n))
+	-- undercut: after what has none for sale, before what is the lowest
+	up[10052], low[10052] = 1, 50000; W.setBag(10052, 0)
+	now[10052] = { low = 40000, qty = 1, t = time() }
+	check(nxt() == 12056, "an undercut vest before more gloves")
+	W.setBag(10051, 0)
+	check(nxt() == 12055, "a bag with none for sale before the undercut vest")
+	C.frame:Show(); C.Draw()
+	local function cell(rid) for _, r in ipairs(C.ui.rows) do if r.task and r.task.id == rid then return r.cells[4]:GetText() end end end
+	check(cell(12055):find("none for sale", 1, true) and cell(12056):find("undercut", 1, true) and cell(12053):find("has one", 1, true), "the lines say so")
+	-- in the mail counts as covered, in the bank does not
+	CB.Char().inMail = { [10051] = { n = 1, t = time() } }
+	check(Or.Rank(R.Get(12055)) == Or.COVERED, "one in the mail: covered")
+	CB.Char().inMail = {}
+	CB.Char().bank = { items = { [10051] = 1 }, at = time() }
+	check(Or.Rank(R.Get(12055)) == Or.MISSING, "one in the bank: still none on its way")
+	CB.Char().bank = { items = {}, at = time() }
+	-- a missing item the bags cannot finish is passed over, and no bolts are made for it meanwhile
+	now[10052].low = 50000
+	W.setBag(4338, 0); W.setBag(4339, 2)
+	check(nxt() == 12053, "the bag's cloth is not here: the gloves go on")
+	-- the option off: as before
+	W.setBag(4338, 200)
+	check(nxt() == 3865, "cloth again: bolts for the bag")
+	CB.S().craftMissing = false
+	check(nxt() == 12053, "the option off: what the bags can make now")
+	CB.S().craftMissing = true
+	W.closeTrade(); W.run(1)
+	local a, why, closed = C.Next()
+	check(a == nil and closed and why:find("open Tailoring"), "the window closed: it says which to open")
+	St.OnAH, Po.OwnLowest = onAH, ownLow
+	now[10024], now[10052] = nil, nil
+	for _, i in ipairs({ 4338, 4339, 2321, 10024, 10051, 10052 }) do W.setBag(i, 0) end
+	CB.S().makeSub = false
+	C.frame:Hide(); R.ClearQueue()
+end
+
 print("== Market profitable: crafts the bags can make that pay at today's prices are queued (0.50.0)")
 do
 	R.ClearQueue()
