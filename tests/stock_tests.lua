@@ -308,9 +308,9 @@ do
 	CB.Sales.ListingCost = function() return 50 end
 	CB.History.Usual = function() return nil end
 	CB.db.ledger.lots[BOLT] = nil
-	L.Add(BOLT, 5, 450, "craft") -- (450 + 50 for posting = 500 each; 20% over: 600 after the 5% cut, 632 listed)
+	L.Add(BOLT, 5, 450, "craft") -- (450 + 50 for posting = 500 each: 527 listed is the least that brings more after the 5% cut)
 	local cost = L.GetCost(BOLT) + 50
-	local edge = math.ceil(cost * 1.2 / 0.95)
+	local edge = math.floor(cost / 0.95) + 1
 	O.Set("postMinPct", 20); O.Set("postMinGold", nil); O.Set("postAboveCost", false); O.Set("postLiquidate", false)
 	local function judge(own, ...)
 		Cn.own, Cn.due, Cn.sent = own, {}, {}
@@ -346,12 +346,12 @@ do
 	judge({ mine(1000) }, { 1000, 1, 1 }, { 1100, 9 })
 	check(Cn.Count() == 0 and not Cn.own[1].keep, "yours the lowest: not due")
 	judge({ mine(1000) }, { edge + 1, 1 })
-	check(Cn.Count() == 1, "the repost just meets the minimum: due")
+	check(Cn.Count() == 1, "the repost makes a copper or less of profit, far under the 20% minimum: due")
 	local a = judge({ mine(1000) }, { edge, 50 })
-	check(Cn.Count() == 0 and a.keep and a.keep:find("under your minimum", 1, true), "a copper less, 50 ahead: left up, and why: " .. tostring(a.keep))
+	check(Cn.Count() == 0 and a.keep and a.keep:find("no more than the", 1, true), "a copper less: no profit, 50 ahead: left up, and why: " .. tostring(a.keep))
 	O.Set("postMinGold", 1000)
 	judge({ mine(1000) }, { 900, 1 })
-	check(Cn.Count() == 0, "the minimum in gold counts too")
+	check(Cn.Count() == 1, "the minimum in gold does not matter either")
 	O.Set("postMinGold", nil)
 	Po.LiqDB()[BOLT] = true
 	judge({ mine(1000) }, { 200, 1 })
@@ -368,11 +368,14 @@ do
 	CB.History.Usual = function() return nil end
 	local keepNet = CB.Ledger.GetCost
 	CB.Ledger.GetCost = function() return nil end
-	local pays = St.Pays
-	St.Pays = function() return false end
+	local pays = CB.Prices.Profit
+	CB.Prices.Profit = function() return { value = 100, cost = 100 } end
 	judge({ mine(1000) }, { 900, 1 })
-	check(Cn.Count() == 0, "cost not known and the craft does not pay: left up")
-	CB.Ledger.GetCost, St.Pays = keepNet, pays
+	check(Cn.Count() == 0, "cost not known and the craft makes nothing: left up")
+	CB.Prices.Profit = function() return { value = 101, cost = 100 } end
+	judge({ mine(1000) }, { 900, 1 })
+	check(Cn.Count() == 1, "cost not known, the craft makes a little: due")
+	CB.Ledger.GetCost, CB.Prices.Profit = keepNet, pays
 	b:SetChecked(false); b:GetScript("OnClick")(b)
 	check(not CB.S().cancelAggressive and Cn.Limit() == 2, "unticked: the limit is back")
 	judge({ mine(900), mine(1000, 9502) }, { 950, 7 })

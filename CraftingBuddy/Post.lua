@@ -646,7 +646,7 @@ Po.STATUS_HELP = {
 	failed = "the last post did not go up; it is tried again within a minute, and the other items go on meanwhile",
 	removed = "you took it off this window: it is not posted, and auctions of it are not cancelled. The + at its left puts it back",
 	cancelled = "you cancelled it (or Auto cancel did): it is waiting in your mailbox. Take it from the mail and it can be posted again",
-	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel takes yours down when more than your limit are ahead, or in Aggressive mode while the lowest price is in your profit window",
+	undercut = "none in your bags; yours are up, and someone lists it for less. Cancel takes yours down when more than your limit are ahead, or in Aggressive mode while the lowest price still makes a profit",
 	up = "none in your bags; yours are up on the auction house (no fresh reading of the lowest listing yet)",
 	post = "goes up next, a copper under the lowest listing (nobody else lists it: at its usual price). Under what you paid it goes up all the same: the gold spent on its materials is gone either way, and the Profit columns show the loss",
 	tied = "others are listed at your price (or under it), more than your Cancel limit: the Cancel button takes yours down, and it is posted again a copper under",
@@ -675,7 +675,7 @@ do
 	cb:SetPoint("BOTTOMRIGHT", -12, 10)
 	UI.Tip(cb, function()
 		local key = GetBindingKey and GetBindingKey("CRAFTINGBUDDY_CANCEL")
-		return (CB.Cancel.Aggressive() and "Aggressive mode: cancels the next auction of yours that is not the lowest while the lowest price is in your profit window: one per press. It comes back by mail; the deposit is lost. "
+		return (CB.Cancel.Aggressive() and "Aggressive mode: cancels the next auction of yours that is not the lowest while the lowest price still makes a profit: one per press. It comes back by mail; the deposit is lost. "
 			or ("Cancels the next auction of yours that more than %d units of other sellers are listed under: one per press. It comes back by mail; the deposit is lost. "):format(CB.Cancel.Limit()))
 			.. (key and ("Bound to " .. key .. ".") or "Bind a key under Options > Key Bindings > AddOns > Crafting Buddy.")
 	end)
@@ -701,7 +701,7 @@ do
 	pui.liqAll = la
 	-- (0.81.0, 0.81.1, Jon) Aggressive mode: the same as the setting; its rule is in Cancel.lua
 	local ag = UI.Check(win, "CraftingBuddyAggressive", "Aggressive mode", function(on) CB.Options.Set("cancelAggressive", on); Po.Redraw() end, function()
-		return "Ticked: an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the lowest price is still in your profit window (your minimum profit over what it cost, and more than a vendor pays). "
+		return "Ticked: an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the lowest price still makes any profit (more after the cut than it cost, and than a vendor pays; your minimum profit does not matter here). "
 			.. ("Unticked: only when more than %d are ahead. "):format(tonumber(CB.S().cancelAhead) or 2)
 			.. "Each press of Cancel takes down one; the next-step key and the scroll wheel do too when Cancel is ticked under Automation in the settings. Each cancel loses the deposit."
 	end)

@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.81.2
+## 0.82.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Aggressive mode cancels while there is any profit left**, not only your minimum of 20% (you asked, 1 January).
+
+- An auction that is not the lowest is cancelled as long as a copper under the lowest still brings more after the cut than the
+  item cost (the Cost column, lost deposits included) and more than a vendor pays. At a loss it stays up; hover the row for why.
+- The minimum profit settings still decide what gets crafted, as before.
+
+What to watch for: with thin margins a deposit per cancel can eat the profit of a cheap item.
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.81.2
+
+Build: 6dc29bc, https://github.com/usshadowop/crafting_buddy/archive/6dc29bc4aec53271b1fb64ba5a0dfec8b2cca943.zip
 
 **"Crafted goods unsold" no longer counts goods that have sold** (you asked, 1 January: it said 30 with 9 of them sold). Until you
 took the gold from the mail, a sold item still counted as unsold, in the number, the worth and the cost.

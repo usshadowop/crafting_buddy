@@ -96,22 +96,19 @@ function St.Count(id)
 	return held + ah, held, ah
 end
 
--- is `value` (after the cut) enough over `cost` under the Selling minimum, for `make` items? ok, and the least that is
-function St.Enough(value, cost, make)
-	local s = CB.S()
-	if s.postAboveCost then return value > cost, cost end
-	local need = math.max(cost * (1 + (tonumber(s.postMinPct) or 0) / 100), cost + (tonumber(s.postMinGold) or 0) * (make or 1))
-	return value >= need, need
-end
-
 -- does a recipe still pay under the Selling minimum? ok, and why not
 function St.Pays(rec)
 	local p = P.Profit(rec)
 	if not (p and p.value and p.cost) then return false, "no price" end
+	local s = CB.S()
 	local make = math.max(1, rec.make or 1)
-	local ok, need = St.Enough(p.value, p.cost, make)
-	if ok then return true end
-	if CB.S().postAboveCost then return false, "not above cost" end
+	if s.postAboveCost then
+		if p.value > p.cost then return true end
+		return false, "not above cost"
+	end
+	local need = p.cost * (1 + (tonumber(s.postMinPct) or 0) / 100)
+	need = math.max(need, p.cost + (tonumber(s.postMinGold) or 0) * make)
+	if p.value >= need then return true end
 	return false, ("under your minimum (%s after the cut, needs %s)"):format(Money(p.value / make), Money(need / make))
 end
 

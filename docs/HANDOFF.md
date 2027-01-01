@@ -1,13 +1,13 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.81.1** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.82.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
 - 0.81.0 (with Item Sniper 1.197.0): Aggressive mode (`cancelAggressive`, the tick box at the top of the Selling window; `Cn.Limit`,
-  `AggressiveDue`, `Cn.InWindow` in Cancel.lua; the minimum itself is `St.Enough`, Stock.lua). The profit window is the Selling
-  minimum over the ledger's cost plus the expected deposits. `a.keep` says why one is left up. **Not yet seen in game.**
+  `AggressiveDue`, `Cn.InWindow` in Cancel.lua; the repost must bring more than
+  the ledger's cost plus the expected deposits: any profit, Jon, 0.82.0; the Selling minimum before). `a.keep` says why one is left up. **Not yet seen in game.**
 - 0.80.1: a Selling row not read yet says "AH closed" while the house is closed. The owner's log of 1 January, 22:14 UTC, shows the
   0.79.2 repair worked: the three lots came back at the first good read [game].
 - 0.79.3: the box "Pause buying" (`buyPaused`) is now called "Pause new crafts (the queue is still bought)". Jon was offered "buy
