@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.79.3
+## 0.80.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The leftovers handed to Item Sniper include what is on the auction house** (you said yes, 1 January). Needs Item Sniper
+1.196.0 for the "On AH" column; an older one shows the bags only, as before.
+
+- `CraftingBuddy.Leftovers()` also lists the crafted and bought goods of this character that are up for sale or on their way
+  back by mail, with how many. Nothing extra is asked of the auction house: it is the list Crafting Buddy reads anyway.
+
+What to watch for: the count is as of the last time your auctions were read.
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.79.3
+
+Build: 6a8364c, https://github.com/usshadowop/crafting_buddy/archive/6a8364c59bcb34fecbe05279a02fc36af18f9326.zip
 
 **The "Pause buying" box is renamed "Pause new crafts (the queue is still bought)"**, in the Shopping window and the settings. What it
 does has not changed: no restocking and no Auto mode crafts, while the materials of crafts already queued, and of recipes

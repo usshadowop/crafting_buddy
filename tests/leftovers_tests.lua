@@ -49,6 +49,36 @@ do
 	lots(THREAD, { 9, 10, "vendor" })
 end
 
+print("== (0.80.0) what is up for sale or in the mail")
+do
+	local ch = CB.Char()
+	local onAH, at, mail = ch.onAH, ch.onAHAt, ch.inMail
+	W.setBag(GLOVES, 0); lots(GLOVES, { 3, 1000, "craft" })
+	ch.inMail = {}
+	ch.onAH, ch.onAHAt = {}, time() + 5
+	check(row(GLOVES) == nil, "none in the bags, none up: no row")
+	ch.onAH = { [GLOVES] = { n = 2, t = time() + 5 } }
+	local g = row(GLOVES)
+	check(g and g.n == 0 and g.onAH == 2 and g.kind == "craft" and g.cost == 1000, "all of it up: a row with none free and 2 on the auction house")
+	W.setBag(GLOVES, 1)
+	g = row(GLOVES)
+	check(g.n == 1 and g.onAH == 2, "1 in the bags too: 1 free, 2 up")
+	ch.onAH[GLOVES].n = 9
+	check(row(GLOVES).onAH == 3, "never more than the ledger has")
+	ch.onAH = { [THREAD] = { n = 5, t = time() + 5 } }
+	check(row(THREAD) == nil, "vendor thread that is up is still left out")
+	W.setBag(GLOVES, 0)
+	ch.onAH, ch.onAHAt = {}, time() + 5
+	table.insert(CB.Sales.DB().posted, { t = time() + 10, id = GLOVES, n = 1, unit = 9000, ch = CB.CharKey() })
+	check(row(GLOVES) and row(GLOVES).onAH == 1, "posted since the last read: counted")
+	table.remove(CB.Sales.DB().posted)
+	ch.inMail = { [GLOVES] = { n = 2, t = time() } }
+	g = row(GLOVES)
+	check(g and g.n == 0 and g.mail == 2 and g.onAH == nil, "come back unsold, still in the mail: said")
+	ch.onAH, ch.onAHAt, ch.inMail = onAH, at, mail
+	W.setBag(GLOVES, 3); lots(GLOVES, { 2, 1000, "craft" }, { 1, 1000, "made" })
+end
+
 print("== what the queue still needs is kept")
 do
 	O.Set("holdLoss", false)

@@ -78,6 +78,17 @@ function St.OnAH(id)
 	return math.max(0, n)
 end
 
+-- (0.80.0) the items St.OnAH can have units of: in the last read, or posted since. One pass over the record, so that a
+-- list of many items asks St.OnAH for these only.
+function St.MaybeUp()
+	local out, since, me = {}, Ch().onAHAt or 0, CB.CharKey()
+	for id in pairs(OnAHTable()) do out[id] = true end
+	for _, e in ipairs(CB.Sales and CB.Sales.DB().posted or {}) do
+		if e.ch == me and e.t > since then out[e.id] = true end
+	end
+	return out
+end
+
 -- stock of an item: all, held (bags + bank + mail), on the auction house
 function St.Count(id)
 	local held = P.Have(id)

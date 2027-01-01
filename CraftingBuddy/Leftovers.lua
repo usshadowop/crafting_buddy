@@ -2,11 +2,15 @@
 	Crafting Buddy  -  leftovers for Item Sniper (0.68.0, Jon: "I end a Crafting Buddy session but still have leftover
 	inventory"; he wants to sell it from Item Sniper without going back and forth).
 
-	* CraftingBuddy.Leftovers(): what this character has in the bags that is free to sell, a row per item. Item Sniper's
+	* CraftingBuddy.Leftovers(): what this character has in the bags that is free to sell, or up for sale or on its way
+	  back by mail (0.80.0), a row per item. Item Sniper's
 	  "Crafting Buddy leftovers" window lists the rows, and its auto post asks again before each round and posts at
 	  most n units, so n follows the queue. Nothing is asked of the auction house here. A row:
 	      id         the item
 	      n          units free to sell: in the bags the auction house posts from, and not kept for the queue
+	                 0 when it is all up or in the mail (an Item Sniper before 1.196.0 leaves such a row out)
+	      onAH       (0.80.0) units up on the auction house as last read; nil when none
+	      mail       (0.80.0) units known to be in the mail; nil when none
 	      kind       "craft" (crafted to sell), "added" (Add an item to sell), "material" (bought at the auction house
 	                 or made for the queue, and no longer needed)
 	      cost       copper a unit, materials only; nil when not known
@@ -105,19 +109,26 @@ function Lo.Rows()
 	local me, bags = CB.CharKey(), MainBags()
 	local part = {}
 	R.Each(function(_, rec) for _, r in ipairs(rec.reagents or {}) do if r.id then part[r.id] = true end end end)
+	local maybeUp = CB.Stock.MaybeUp()
 	local kept, makers -- (worked out only when there is something to sell)
 	for id, list in pairs(L.DB().lots) do
 		local ours, kind = nil, nil
-		if bags[id] and not CB.BoP(id) then ours, kind = Ours(list, part[id], me) end
+		local up = maybeUp[id] and CB.Stock.OnAH(id) or 0
+		local mail = select(3, P.Have(id)) or 0
+		if (bags[id] or up > 0 or mail > 0) and not CB.BoP(id) then ours, kind = Ours(list, part[id], me) end
 		if ours then
-			kept = kept or Lo.Kept()
-			local n = math.min(ours, bags[id], CB.InBags(id) - (kept[id] or 0))
-			if n > 0 then
+			local n = 0
+			if bags[id] then
+				kept = kept or Lo.Kept()
+				n = math.max(0, math.min(ours, bags[id], CB.InBags(id) - (kept[id] or 0)))
+			end
+			up, mail = math.min(ours, up), math.min(ours, mail)
+			if n > 0 or up > 0 or mail > 0 then
 				makers = makers or R.Makers()
 				local cost, listing = L.GetCost(id), CB.Sales.ListingCost(id)
 				local setPrice = CB.Post.SetPrices()[id]
 				local liquidate = (CB.S().postLiquidate or CB.Post.LiqDB()[id]) and true or nil
-				rows[#rows + 1] = { id = id, n = n, kind = kind, cost = cost, listing = listing, usual = CB.History.Usual(id),
+				rows[#rows + 1] = { id = id, n = n, onAH = up > 0 and up or nil, mail = mail > 0 and mail or nil, kind = kind, cost = cost, listing = listing, usual = CB.History.Usual(id),
 					setPrice = setPrice, liquidate = liquidate, underDays = CB.Post.DaysUnder(id, liquidate),
 					hold = not liquidate and kind ~= "material" and Hold(id, cost and cost + listing, setPrice, makers) or nil }
 			end

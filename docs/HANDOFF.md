@@ -44,6 +44,7 @@ that stood here is in its early entries); this file is only what the next chat n
 - 0.70.0: an X on each Selling row takes the item off the window (`Po.SetRemoved`, `CraftingBuddyDB.sellRemoved`): not
   read, posted or cancelled; the "Removed (n)" button lists them with a + to put back. `CraftingBuddy.Leftovers()`
   still gives them to Item Sniper. **Not yet seen in game.**
+- 0.80.0: the rows also say what is up (`onAH`) and in the mail (`mail`), for Item Sniper 1.196.0. Not yet seen in game.
 - 0.68.0: `CraftingBuddy.Leftovers()` and the "Sell in Item Sniper" buttons (`Leftovers.lua`), for Item Sniper
   1.183.0's leftovers window. **Not yet seen in game.** Jon's word needed (S22) for: a Selling row whose item Item
   Sniper has taken (`ItemSniperDB.flip.autoItems[id].buddy`) left out of Post and Cancel here; and "Liquidate
