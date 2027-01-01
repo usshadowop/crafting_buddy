@@ -163,7 +163,9 @@ function C.Next()
 	local tasks = C.Build()
 	if #tasks == 0 then return nil, "nothing queued: tick recipes in the main window" end
 	-- (0.77.0, Jon) an item with none for sale goes before more of one that is up; its parts are made for it
-	local m, mn = CB.CraftOrder.Next(tasks)
+	-- (0.83.0, Jon) with "Craft all materials first" ticked every part comes before that
+	local m, mn = CB.CraftOrder.Materials(tasks)
+	if not m then m, mn = CB.CraftOrder.Next(tasks) end
 	if m and m.open then return m, mn end
 	if m then return nil, ("open %s to make %s"):format(m.prof, m.rec.name), m end
 	-- (0.20.0, Jon) what is sold first: a queued recipe that can be made now goes before the make-first parts
@@ -738,7 +740,12 @@ do
 	-- (0.51.0, Jon: the stack's time was cut off) at the bottom, so the two lines at the top have the whole width
 	m:SetPoint("BOTTOMRIGHT", -12, 10)
 	cui.market = m
-	cui.hint = UI.Text(win, "GameFontDisableSmall", "BOTTOMLEFT", 14, 16, "Click a line to open its profession and craft all of it.")
+	-- (0.83.0, Jon) the other way to work: all the bolts, then the items
+	local parts = UI.Check(win, "CraftingBuddyCraftParts", "Craft all materials first", function(on) CB.Options.Set("craftParts", on) end,
+		"Ticked: every bolt and other material the queue needs is crafted first, for all its items, and the items after that. Unticked: only as much is made as the next item needs, then that item.")
+	parts:SetPoint("BOTTOMLEFT", 10, 10)
+	cui.parts = parts
+	cui.hint = UI.Text(win, "GameFontDisableSmall", "BOTTOMLEFT", 190, 16, "Click a line to craft all of it.")
 	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -30, "")
 	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -48, "")
 	for _, fs in ipairs({ cui.next, cui.sub }) do
@@ -802,6 +809,7 @@ end
 
 function C.Draw()
 	if not (CB.db and win:IsShown()) then return end
+	cui.parts:SetChecked(CB.S().craftParts and true or false)
 	local t0, why, closed = C.Next()
 	local tasks = C.tasks
 	cui.offset = math.max(0, math.min(cui.offset, #tasks - ROWS))

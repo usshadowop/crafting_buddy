@@ -8,6 +8,8 @@
 	  before every covered one (Or.Next): MISSING before UNDERCUT, and in a rank the one done soonest.
 	* Gear is made one at a time while another item waits its turn, since one is enough to be on the market. The item
 	  made counts as covered at once, so the next press goes on to the next item, and the rest of the batch comes after.
+	* (0.83.0) "Craft all materials first" (Or.Materials, off by default): every bolt and other part of the whole queue
+	  is made before any item; the items then follow in the order above.
 	* With nothing of that left, C.Next (Crafter.lua) picks as it did before. Crafts at a station are left to it too.
 ]]
 
@@ -19,6 +21,10 @@ CB.CraftOrder = Or
 
 CB.AddOption({ key = "craftMissing", kind = "check", label = "Items not on the auction house first", default = true,
 	help = "Makes one of each queued item you have none of for sale before more of an item that is already up with your price the lowest. An item of yours that was undercut comes in between. The bolts and other parts an item needs are made for it first, and the quickest item goes first. Once every item is up (or in your bags to post), the rest of each batch is made. Unticked: whatever the bags can make now goes first." })
+
+-- (0.83.0, Jon: "a checkbox to craft all reagent materials first ... an alternate mode") also on the crafting window
+CB.AddOption({ key = "craftParts", kind = "check", label = "Craft all materials first", default = false,
+	help = "Ticked: every bolt and other material the queue needs is crafted first, for all its items, and the items after that. Unticked: only as much is made as the next item needs, then that item. Materials whose own reagents are not in your bags are passed over until they are. Also on the crafting window, bottom left." })
 
 function Or.On() return CB.db and CB.S().craftMissing and true or false end
 
@@ -81,6 +87,21 @@ local function Reachable(t)
 	if t.open then return true end
 	local p = CB.S().openProf and CB.Char().profs[t.prof]
 	return p and tonumber(p.line) and true or false
+end
+
+-- the next make-first part while "Craft all materials first" is ticked: as many as the queue needs and the bags allow.
+-- A part whose profession is open goes before one that has to be opened
+function Or.Materials(tasks)
+	if not (CB.db and CB.S().craftParts) then return nil end
+	local other
+	for _, t in ipairs(tasks) do
+		if t.first and t.can > 0 and not t.held and not t.rec.station then
+			if t.open then return t, math.min(t.left, t.can) end
+			if not other and Reachable(t) then other = t end
+		end
+	end
+	if other then return other, math.min(other.left, other.can) end
+	return nil
 end
 
 -- the next step towards an item that is not covered: a task and how many; nil when there is none

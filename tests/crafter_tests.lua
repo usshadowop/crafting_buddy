@@ -433,6 +433,26 @@ do
 	CB.S().craftMissing = false
 	check(nxt() == 12053, "the option off: what the bags can make now")
 	CB.S().craftMissing = true
+	-- (0.83.0) every part of the queue first, then the items
+	W.setBag(4339, 3)
+	id, n = nxt()
+	check(id == 12056 or (id == 3865 and n == 1), "unticked: no more than the next item needs: " .. tostring(id) .. " x" .. tostring(n))
+	C.frame:Show()
+	CraftingBuddyCraftParts:SetChecked(true); CraftingBuddyCraftParts:GetScript("OnClick")(CraftingBuddyCraftParts)
+	check(CB.S().craftParts == true, "the tick box on the window sets the option")
+	local all
+	for _, x in ipairs(C.Build()) do if x.id == 3865 then all = x.left end end
+	id, n = nxt()
+	check(id == 3865 and n == all and n > 4, "ticked: every bolt the queue needs in one batch: " .. tostring(n))
+	W.press(function() C.Press() end); W.run(1)
+	id, n = nxt()
+	check(id == 12055 and n == 2, "then the items, none for sale first (the only one, so its whole batch): " .. tostring(id) .. " x" .. tostring(n))
+	W.setBag(4338, 0); W.setBag(4339, 4)
+	check(nxt() == 12055, "no cloth for the bolts still missing: items go on")
+	W.setBag(4338, 200)
+	CraftingBuddyCraftParts:SetChecked(false); CraftingBuddyCraftParts:GetScript("OnClick")(CraftingBuddyCraftParts)
+	check(not CB.S().craftParts, "and unticks it")
+	W.setBag(4339, 2)
 	W.closeTrade(); W.run(1)
 	local a, why, closed = C.Next()
 	check(a == nil and closed and why:find("open Tailoring"), "the window closed: it says which to open")

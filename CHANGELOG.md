@@ -4,9 +4,23 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.82.0
+## 0.83.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**"Craft all materials first", a tick box at the bottom left of the Crafting window** (you asked, 1 January).
+
+- **Ticked:** every bolt and other material the whole queue needs is crafted first, in full batches, then the items.
+- **Unticked (the default):** as before, only the bolts the next item needs, then that item.
+- The items still go in the order of 0.77.0: none for sale first.
+- Materials whose own cloth or reagents are not in your bags are passed over, and items that can be made go on meanwhile.
+- The same option is in Settings > Crafting.
+
+Tested in the fake client, not in the game. Saved settings: one new option, off.
+
+## 0.82.0
+
+Build: 15c19c5, https://github.com/usshadowop/crafting_buddy/archive/15c19c56ddcf354699ead313baee93a2cade1f12.zip
 
 **Aggressive mode cancels while there is any profit left**, not only your minimum of 20% (you asked, 1 January).
 
