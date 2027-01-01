@@ -243,6 +243,14 @@ do
 	CB.db.ledger.lots[PANTS] = { { q = 2, c = 1000, s = "made", t = time(), ch = CB.CharKey() } }
 	local units, worth, cost = S.Unsold()
 	check(units >= 2 and cost >= 2000, "unsold goods counted with their cost")
+	local all = S.Unsold(true)
+	S.DB().soldWaiting[990001] = { id = PANTS, n = 1, t = time(), price = 3000 }
+	local u2, _, c2, _, sold = S.Unsold()
+	check(u2 == units - 1 and c2 == cost - 1000 and sold >= 1, "sold with its gold in the mail: not unsold, counted apart")
+	check((S.Unsold(true)) == all, "the stock value limit still counts it")
+	S.DB().soldWaiting[990001].booked = true
+	check((S.Unsold()) == units, "a booked sale's lots are gone already: not taken off twice")
+	S.DB().soldWaiting[990001] = nil
 	CB.db.ledger.lots[PANTS] = nil
 	local p0 = S.ProfitSince(sp.today)
 	table.insert(CB.db.sales.sold, { t = time(), id = PANTS, n = 1, gross = 3000, cut = 150, cost = 1000 })

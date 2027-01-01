@@ -836,12 +836,13 @@ function O.DrawMoney()
 	local ps, us = S.ProfitSince(sp.session)
 	local pt, ut = S.ProfitSince(sp.today)
 	local pw, uw = S.ProfitSince(sp.week)
-	local units, worth, cost, unpriced = S.Unsold()
+	local units, worth, cost, unpriced, sold = S.Unsold()
 	oui.money:SetText(("|cffffd100Gold:|r %s     |cffffd100Spent on mats:|r this session %s, today %s, last 7 days %s"):format(
 		G0(GetMoney()), G0(S.SpentSince(sp.session)), G0(S.SpentSince(sp.today)), G0(S.SpentSince(sp.week))))
 	local unk = (us + ut + uw) > 0 and " |cff888888(some sales have no cost: /cb cost)|r" or ""
 	local goods = units > 0 and ("%d, worth about %s (cost %s)%s"):format(units, G0(worth), G0(cost),
 		unpriced > 0 and (", %d with no price"):format(unpriced) or "") or "none"
+	if sold > 0 then goods = goods .. (" |cff888888(%d more sold, gold in the mail)|r"):format(sold) end
 	oui.spent:SetText(("|cffffd100Profit:|r this session %s, today %s, last 7 days %s%s"):format(Signed(ps), Signed(pt), Signed(pw), unk))
 	oui.goods:SetText("|cffffd100Crafted goods unsold:|r " .. goods)
 end

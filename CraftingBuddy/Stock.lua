@@ -167,7 +167,7 @@ function St.Restock()
 	local over
 	local cap = tonumber(CB.S().stockMaxValue)
 	if cap and cap > 0 and CB.Sales and CB.Sales.Unsold then
-		local _, worth = CB.Sales.Unsold()
+		local _, worth = CB.Sales.Unsold(true)
 		St.stockWorth = worth
 		if worth >= cap then over = ("stock worth %s, your limit is %s"):format(Money(worth), Money(cap)) end
 	else

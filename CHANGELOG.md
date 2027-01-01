@@ -4,9 +4,22 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.81.1
+## 0.81.2
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**"Crafted goods unsold" no longer counts goods that have sold** (you asked, 1 January: it said 30 with 9 of them sold). Until you
+took the gold from the mail, a sold item still counted as unsold, in the number, the worth and the cost.
+
+- The line in the Shopping window now leaves them out and says "(9 more sold, gold in the mail)" after it.
+- It still counts everything else you crafted and hold: bags, bank, mail and up for sale.
+- "Max stock value" is unchanged: it still counts sold goods until the gold is taken.
+
+Tested in the fake client and against a copy of your saved file, not in the game. Saved settings did not change.
+
+## 0.81.1
+
+Build: 1ce1e58, https://github.com/usshadowop/crafting_buddy/archive/1ce1e58271c6c5d7162419e5e047dfa57e702790.zip
 
 **Aggressive mode is a tick box at the top of the Selling window**, left of "Liquidate everything" (your screenshot, 1 January: the
 button of 0.81.0 sat on top of "Sell in Item Sniper").

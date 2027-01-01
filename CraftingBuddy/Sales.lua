@@ -588,19 +588,24 @@ end
 
 -- crafted goods this character still holds (bags, bank, mail, up for sale): units, worth at today's price (the
 -- reading, else the usual price, else what they cost), and what they cost. A good: an item no known recipe takes as a reagent.
-function S.Unsold()
+-- (0.81.2, Jon) Units sold whose gold is still in the mail are left out (their lots stay until the mail is taken) and
+-- returned as the fifth value; withSold = true counts them in, as the stock value limit does.
+function S.Unsold(withSold)
 	local part = {}
 	if CB.Recipes and CB.Recipes.Each then
 		CB.Recipes.Each(function(_, rec) for _, r in ipairs(rec.reagents or {}) do if r.id then part[r.id] = true end end end)
 	end
 	local me = CB.CharKey()
-	local units, worth, cost, unpriced = 0, 0, 0, 0
+	local units, worth, cost, unpriced, sold = 0, 0, 0, 0, 0
 	for id, list in pairs(CB.db.ledger and CB.db.ledger.lots or {}) do
 		if not part[id] then
 			local n, c = 0, 0
+			local gone = withSold and 0 or S.WaitingUnits(id) -- (the oldest lots: the ones the sale will take)
 			for _, lot in ipairs(list) do
 				if lot.ch == me and type(lot.s) == "string" and (lot.s:find("^craft") or lot.s:find("^made") or lot.s == "added") then
-					n = n + (lot.q or 0); c = c + (lot.c or 0) * (lot.q or 0)
+					local out = math.min(gone, lot.q or 0)
+					gone, sold = gone - out, sold + out
+					n = n + (lot.q or 0) - out; c = c + (lot.c or 0) * ((lot.q or 0) - out)
 				end
 			end
 			if n > 0 then
@@ -612,7 +617,7 @@ function S.Unsold()
 			end
 		end
 	end
-	return units, worth, cost, unpriced
+	return units, worth, cost, unpriced, sold
 end
 
 -------------------------------------------------------------------------------
