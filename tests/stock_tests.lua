@@ -315,10 +315,19 @@ do
 	judge({ mine(1000) }, { 900, 1 }, { 1000, 1, 1 })
 	check(Cn.Count() == 0, "off: 1 ahead is within the limit of 2")
 	local b = Po.ui.aggressive
-	b:GetScript("OnClick")(b)
-	check(CB.S().cancelAggressive == true and Cn.Limit() == 0, "the button turns it on")
+	b:SetChecked(true); b:GetScript("OnClick")(b)
+	check(CB.S().cancelAggressive == true and Cn.Limit() == 0, "the tick box turns it on")
 	Po.frame:Show(); Po.Draw()
-	check(b:GetText():find("ON", 1, true), "and says so")
+	check(b:GetChecked(), "and stays ticked")
+	-- (0.81.1) the bottom row: no two buttons hang on the same one (Aggressive sat on "Sell in Item Sniper")
+	local on, twice = {}, nil
+	for _, n in ipairs({ "CraftingBuddyAggressive", "CraftingBuddySellingToItemSniper", "CraftingBuddyAddItemOpen", "CraftingBuddyPostRemoved", "CraftingBuddyCancelButton", "CraftingBuddyLiquidateAll" }) do
+		local p, rel, _, x = _G[n]:GetPoint(1)
+		local k = tostring(p) .. tostring(rel) .. tostring(x)
+		if on[k] then twice = n end
+		on[k] = true
+	end
+	check(not twice, "no two controls in the same place: " .. tostring(twice))
 	check(Cn.own[1].judged == nil and next(Cn.readAt) == nil, "the old verdicts are dropped: read anew")
 	judge({ mine(1000) }, { 900, 1 }, { 1000, 1, 1 })
 	check(Cn.Count() == 1, "1 ahead, in the window: due")
@@ -356,8 +365,10 @@ do
 	judge({ mine(1000) }, { 900, 1 })
 	check(Cn.Count() == 0, "cost not known and the craft does not pay: left up")
 	CB.Ledger.GetCost, St.Pays = keepNet, pays
-	b:GetScript("OnClick")(b)
-	check(not CB.S().cancelAggressive and Cn.Limit() == 2, "a second click turns it off: the limit is back")
+	b:SetChecked(false); b:GetScript("OnClick")(b)
+	check(not CB.S().cancelAggressive and Cn.Limit() == 2, "unticked: the limit is back")
+	judge({ mine(900), mine(1000, 9502) }, { 950, 7 })
+	check(Po.DueOf(BOLT) == 1 and Cn.due[9502] and not Cn.due[9501], "yours the lowest, a dearer one of yours with 7 and yours ahead: 1 to cancel, for its row")
 	CB.Sales.ListingCost, CB.History.Usual = keepList, keepUsual
 	CB.db.ledger.lots[BOLT] = keepLots
 	for _, k in ipairs({ "postMinPct", "postMinGold", "postAboveCost", "postLiquidate" }) do CB.S()[k] = keepS[k] end

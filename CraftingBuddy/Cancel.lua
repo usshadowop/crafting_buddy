@@ -15,7 +15,7 @@
 	  Selling window, /cb cancel, the Cancel key, or (with "Auto cancel" ticked) the next-step key or scroll wheel
 	  when nothing is to be posted. One auction a press. A verdict older than Cn.FRESH seconds is read again first.
 	  The units come back by mail; the deposit is lost (the auction house returns it only with a sale).
-	* (0.81.0, Jon) Aggressive mode (the button in the Selling window): instead of the rule above, an auction is due as
+	* (0.81.0, Jon) Aggressive mode (the tick box in the Selling window): instead of the rule above, an auction is due as
 	  soon as yours are not the lowest (one unit of somebody else under it or at its price is enough, however little time
 	  it has left), but only while the price it would go up again at is in the profit window: the Selling minimum over
 	  what it cost, and more than a vendor pays (Cn.InWindow). Under that it is left up, and a.keep says why.
@@ -39,7 +39,7 @@ Cn.TIMEOUT = 6
 CB.AddOption({ key = "cancelAhead", kind = "number", label = "Cancel when more than N are ahead", default = 2, min = 0, max = 100, width = 40,
 	help = "An auction of yours is due to be cancelled when more than this many units of other sellers are listed at or under its price (the same price counts: theirs may be shown first), together with your own auctions of it priced under it. 2: three or more in front of it. The Cancel button in the Selling window cancels one per press; the deposit is lost." })
 CB.AddOption({ key = "cancelAggressive", kind = "check", label = "Aggressive mode: cancel whenever yours are not the lowest", default = false,
-	help = "Also the Aggressive button in the Selling window. Ticked: an auction of yours is due to be cancelled as soon as somebody else lists the item for the same or less, as long as the lowest price still brings your minimum profit over what it cost (Minimum profit % and gold, or Craft at anything above cost) and more than a vendor pays. Under that it stays up. It takes the place of the number above. Likely baits are ignored. Each cancel loses that auction's deposit.",
+	help = "Also the Aggressive mode tick box in the Selling window. Ticked: an auction of yours is due to be cancelled as soon as somebody else lists the item for the same or less, as long as the lowest price still brings your minimum profit over what it cost (Minimum profit % and gold, or Craft at anything above cost) and more than a vendor pays. Under that it stays up. It takes the place of the number above. Likely baits are ignored. Each cancel loses that auction's deposit.",
 	onChange = function() Cn.Restart() end })
 function Cn.Aggressive() return CB.S().cancelAggressive and true or false end
 -- more units than this ahead of an auction make it due

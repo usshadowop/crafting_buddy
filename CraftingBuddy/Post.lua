@@ -689,26 +689,24 @@ do
 	rm:SetPoint("RIGHT", cb, "LEFT", -6, 0)
 	pui.removed = rm
 	ad:SetPoint("RIGHT", rm, "LEFT", -6, 0)
-	-- (0.81.0, Jon) Aggressive mode: the same as the setting; its rule is in Cancel.lua
-	local ag = UI.Button(win, "CraftingBuddyAggressive", "Aggressive: off", 120, function() CB.Options.Set("cancelAggressive", not CB.Cancel.Aggressive()); Po.Redraw() end)
-	ag:SetPoint("RIGHT", ad, "LEFT", -6, 0)
-	UI.Tip(ag, function()
-		return (CB.Cancel.Aggressive() and "Aggressive mode is ON; click to turn it off. " or "Aggressive mode is off; click to turn it on. ")
-			.. "On: an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the lowest price is still in your profit window (your minimum profit over what it cost, and more than a vendor pays). "
-			.. ("Off: only when more than %d are ahead. "):format(tonumber(CB.S().cancelAhead) or 2)
-			.. "Each press of Cancel takes down one; the next-step key and the scroll wheel do too when Cancel is ticked under Automation in the settings. Each cancel loses the deposit."
-	end)
-	pui.aggressive = ag
 	pui.cancelText = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
-	pui.cancelText:SetPoint("RIGHT", ag, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
+	pui.cancelText:SetPoint("RIGHT", ad, "LEFT", -8, 0); pui.cancelText:SetJustifyH("LEFT")
 	pui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -32, "")
 	pui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -50, "")
-	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
+	for _, fs in ipairs({ pui.next, pui.sub }) do fs:SetPoint("RIGHT", win, "RIGHT", fs == pui.next and -300 or -170, 0); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false) end
 	-- (0.29.0, Jon) liquidate everything: the same as the setting
 	local la = UI.Check(win, "CraftingBuddyLiquidateAll", "Liquidate everything", function(on) CB.Options.Set("postLiquidate", on); Po.Redraw() end,
 		"Ticked: every crafted item is posted at the lowest price on the auction house (a copper under it), whatever it cost, and so are the leftover materials Crafting Buddy bought or made for the queue (wool, bolts) that the queue no longer needs. Never vendor goods. Untick it when you are done. Each row's L box liquidates just that item. Items you removed with their X stay out of it.")
 	la:SetPoint("TOPRIGHT", -140, -28)
 	pui.liqAll = la
+	-- (0.81.0, 0.81.1, Jon) Aggressive mode: the same as the setting; its rule is in Cancel.lua
+	local ag = UI.Check(win, "CraftingBuddyAggressive", "Aggressive mode", function(on) CB.Options.Set("cancelAggressive", on); Po.Redraw() end, function()
+		return "Ticked: an auction of yours is due to cancel as soon as somebody else lists the item for the same or less, as long as the lowest price is still in your profit window (your minimum profit over what it cost, and more than a vendor pays). "
+			.. ("Unticked: only when more than %d are ahead. "):format(tonumber(CB.S().cancelAhead) or 2)
+			.. "Each press of Cancel takes down one; the next-step key and the scroll wheel do too when Cancel is ticked under Automation in the settings. Each cancel loses the deposit."
+	end)
+	ag:SetPoint("TOPRIGHT", -270, -28) -- (its label ends before the Liquidate box)
+	pui.aggressive = ag
 	-- (0.31.0, Jon) the auction length, 2 hours to start with: three buttons, the one in use lit
 	pui.hours = {}
 	local prev
@@ -783,6 +781,11 @@ local function Row(i)
 			upProf and (upProf >= 0 and (", " .. Money(upProf) .. " profit") or (", a loss of " .. Money(-upProf))) or ""), 0.7, 0.7, 0.7, true) end
 		if rev and (l.n or 0) > 0 then GameTooltip:AddLine(("All %d at today's price: %s after the cut%s."):format(l.n or 0, Money(rev),
 			prof and (prof >= 0 and (", " .. Money(prof) .. " profit") or (", a loss of " .. Money(-prof))) or ""), 1, 1, 1, true) end
+		if l.status == "lowest" then
+			for aid, d in pairs(CB.Cancel.due) do
+				if d.a.id == l.id and not CB.Cancel.sent[aid] and not CB.Cancel.Covered() then GameTooltip:AddLine(("To cancel: another of yours, at %s, has %d ahead of it."):format(Money(d.a.unit), d.ahead), 1, 0.55, 0.1, true) end
+			end
+		end
 		if l.mine then GameTooltip:AddLine(("Your lowest auction up: %s."):format(Money(l.mine)), 1, 1, 1, true) end
 		for _, a in ipairs(CB.Cancel.own) do
 			if a.id == l.id and a.keep then GameTooltip:AddLine(("Aggressive mode leaves yours at %s up: %s."):format(Money(a.unit), a.keep), 1, 0.82, 0, true) break end
@@ -857,6 +860,14 @@ function Po.UpPotential(l)
 end
 local function grey(v) return v and ("|cff888888%s|r"):format(v < 0 and "(" .. Money(-v) .. ")" or Money(v)) or m(nil) end
 
+-- (0.81.1) auctions of an item due to cancel: a dearer one of yours can be, while another of yours is the lowest
+function Po.DueOf(id)
+	local Cn, n = CB.Cancel, 0
+	if Cn.Covered() then return 0 end
+	for aid, d in pairs(Cn.due) do if d.a.id == id and not Cn.sent[aid] then n = n + 1 end end
+	return n
+end
+
 function Po.Draw()
 	if not (CB.db and win:IsShown()) then return end
 	local d = Po.Duration()
@@ -890,6 +901,7 @@ function Po.Draw()
 			c[11]:SetText(up > 0 and tostring(up) or "|cff888888-|r")
 			local wait = l.status == "read" and Po.waiting and G.open
 			c[10]:SetText((l.flag and ("|cffff4444under cost %dd|r "):format(l.flag) or "") .. (l.leftover and "|cffff8800leftover|r " or "") .. (wait and "|cffff8800waiting|r" or l.status == "read" and not G.open and "|cff888888AH closed|r" or Po.STATUS_TEXT[l.status] or l.status) .. (l.bait and l.status == "post" and " |cffffd100(bait ignored)|r" or "") .. (l.newFloor and l.status == "post" and " |cffffd100(new floor)|r" or "") .. (l.underPaid and " |cffff8800(under cost)|r" or "")
+				.. (l.status == "lowest" and Po.DueOf(l.id) > 0 and (" |cffff8800(%d to cancel)|r"):format(Po.DueOf(l.id)) or "")
 				.. (l.cancelMail and ((l.status == "cancelled" and " |cffff8800(%d in mail)|r" or " |cffff8800+%d cancelled, in mail|r"):format(l.cancelMail)) or ""))
 			if l.flag then row.flag:Show() else row.flag:Hide() end
 			row.remove:SetText(l.removed and "|cff00ff00+|r" or "|cffff4444X|r")
@@ -969,7 +981,7 @@ function Po.Draw()
 		end
 	end
 	pui.cancelText:SetText(ct)
-	pui.aggressive:SetText(CB.Cancel.Aggressive() and "|cff00ff00Aggressive: ON|r" or "Aggressive: off")
+	pui.aggressive:SetChecked(CB.Cancel.Aggressive())
 	pui.cancel:SetEnabled(G.open and Cn and Cn.Count() > 0 or false)
 end
 Po.Redraw = UI.Throttled(function() Po.Draw() end, 0.15)

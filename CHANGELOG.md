@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.81.0
+## 0.81.1
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Aggressive mode is a tick box at the top of the Selling window**, left of "Liquidate everything" (your screenshot, 1 January: the
+button of 0.81.0 sat on top of "Sell in Item Sniper").
+
+- **"yours lowest" also says "(1 to cancel)"** when another, dearer auction of yours of the same item is due to cancel; hover
+  the row for its price and how many are ahead. Before, the row and the line at the bottom seemed to disagree.
+
+Tested in the fake client, not in the game. Saved settings did not change.
+
+## 0.81.0
+
+Build: c640361, https://github.com/usshadowop/crafting_buddy/archive/c640361a0bad2b22b071b6a0f56ce87bdd8ca072.zip
 
 **Aggressive mode: an "Aggressive: off / ON" button at the bottom of the Selling window** (you asked, 1 January), also a tick box
 under Selling in the settings. Off to start with.
