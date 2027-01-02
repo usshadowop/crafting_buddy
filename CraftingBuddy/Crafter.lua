@@ -514,6 +514,14 @@ local function Times()
 end
 -- seconds one craft of a recipe takes, or nil when never timed
 function C.Time(id) return CB.db and Times()[id] or nil end
+-- (0.91.0) the same, else the cast's length as the game gives it: for an estimate before the first craft
+function C.TimeAbout(id)
+	local secs = C.Time(id)
+	if secs or not (C_Spell and C_Spell.GetSpellInfo) then return secs end
+	local ok, info = pcall(C_Spell.GetSpellInfo, id)
+	local ms = ok and type(info) == "table" and info.castTime
+	return ms and not CB.Secret(ms) and ms > 0 and ms / 1000 or nil
+end
 local function Keep(id, secs)
 	if not (secs and secs > 0.2 and secs < 120) then return end
 	local t = Times()

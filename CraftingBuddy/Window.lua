@@ -34,11 +34,12 @@ W.ui = ui
 W.COLS = {
 	{ key = "name", text = "Recipe", x = 41, w = 210 },
 	{ key = "crafts", text = "Crafts", x = 254, w = 36, nosort = true },
-	{ key = "reagents", text = "Reagents, per craft", x = 292, w = 190, nosort = true },
-	{ key = "station", text = "Station", x = 486, w = 80 },
-	{ key = "cost", text = "Cost", x = 568, w = 70, j = "RIGHT" },
-	{ key = "costBuy", text = "Buy mats", x = 640, w = 70, j = "RIGHT" },
-	{ key = "costMake", text = "Craft mats", x = 712, w = 70, j = "RIGHT" },
+	{ key = "reagents", text = "Reagents, per craft", x = 292, w = 138, nosort = true },
+	{ key = "station", text = "Station", x = 434, w = 76 },
+	{ key = "cost", text = "Cost", x = 512, w = 70, j = "RIGHT" },
+	{ key = "costBuy", text = "Buy mats", x = 584, w = 70, j = "RIGHT" },
+	{ key = "costMake", text = "Craft mats", x = 656, w = 70, j = "RIGHT" },
+	{ key = "saved", text = "Min saved", x = 730, w = 52, j = "RIGHT" }, -- (0.91.0, Jon)
 	{ key = "profit", text = "Profit", x = 784, w = 72, j = "RIGHT" },
 	{ key = "margin", text = "Margin", x = 858, w = 46, j = "RIGHT" },
 	{ key = "rate", text = "TSM rate", x = 906, w = 50, j = "RIGHT" },
@@ -51,7 +52,8 @@ W.COLS = {
 	{ key = "onAH", text = "On AH", x = 1288, w = 40, j = "RIGHT" },
 }
 W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craft", costBuy = "cost a craft, its reagents bought as they are",
-	costMake = "cost a craft, the reagents you can make made from their own", profit = "profit a craft",
+	costMake = "cost a craft, the reagents you can make made from their own",
+	saved = "the minutes of crafting one craft saves when its reagents are bought (Buy mats) instead of made (Craft mats): an estimate from your own craft times, or the cast's length for what you never made", profit = "profit a craft",
 	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate",
 	won = "the share of your sales made at a profit (last 30 days: units sold at a profit / at a loss)", avgProfit = "what a unit you sold left on average, after the cut, its cost and lost deposits (last 30 days)",
 	sellThrough = "units sold for each unit crafted, cancellations left out (last 30 days)", perCraft = "net profit for each unit crafted, after the cut, the cost and every lost deposit (last 30 days)", onAH = "how many of yours are up at the auction house" }
@@ -168,6 +170,23 @@ do
 		"One list over every profession, so that the sort compares recipes of different professions. Unticked: a heading per profession.")
 	flat:SetPoint("TOPLEFT", 650, -67)
 	ui.flat = flat
+	-- (0.91.0, Jon) buy the reagents you can make when that is close in price (P.Near); the settings hold the same two
+	local near = UI.Check(win, "CraftingBuddyBuyNear", "Buy mats if within", function(on) CB.Options.Set("buyNear", on) end, function()
+		return ("Buy mats if within this %% of Craft mats: when buying a recipe's reagents as they are (the bolts) costs at most this much more than crafting them (the cloth), they are bought and the crafting time is saved (the Min saved column). Checked per recipe at today's prices; white in the two columns is what it will do. Materials you already hold are still used.%s"):format(
+			W.PartsMode() == "cheaper" and "" or "\n\n|cffff8800Does nothing now: it works with the button at the left on Reagents: craft if cheaper.|r")
+	end)
+	near:SetPoint("TOPLEFT", 850, -67)
+	ui.buyNear = near
+	local pct = UI.Edit(win, "CraftingBuddyBuyNearPct", 34, function(t)
+		local v = tonumber((t:gsub("%%", "")))
+		if not v or v < 0 or v > 1000 then Print("'%s' is not a percentage (10, say).", t) else CB.Options.Set("buyNearPct", v) end
+	end, function() return tostring(S().buyNearPct) end, "How many % more buying the reagents may cost than crafting them. 10: Craft mats at 10g, bought up to 11g. Enter keeps it.")
+	pct:SetPoint("LEFT", near.label, "RIGHT", 10, 0)
+	ui.buyNearPct = pct
+	local of = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	of:SetPoint("LEFT", pct, "RIGHT", 4, 0)
+	of:SetText("% of Craft mats")
+	ui.buyNearOf = of
 
 	-- the filter row
 	local function MoneyFilter(key, name, x, w, label, tip)
@@ -449,13 +468,16 @@ function W.RowTooltip(self)
 		GameTooltip:AddLine(("Crafting station: %s%s."):format(rec.station, rec.stationSrc == "table" and " (a guess by profession and name: the game did not say)" or ""), 0.8, 0.8, 0.8, true)
 	end
 	local makers = d.makers or R.Makers()
+	local p = d.p or P.Profit(rec, makers)
 	if CB.S().makeSub then
 		for _, g in ipairs(rec.reagents or {}) do
 			local m = makers[g.id]
 			if m and m.recipeID ~= d.recipeID then
 				local cost, how = P.UnitCost(g.id, 2, makers)
 				local buy = P.UnitPrice(g.id)
-				if how == "make" then
+				if how == "make" and p and p.near then
+					GameTooltip:AddLine(("%s: bought (%s); making it with %s would cost %s a unit."):format(CB.ItemLabel(g.id), Money(buy), m.rec.name or "?", Money(cost)), 0.6, 0.9, 0.6, true)
+				elseif how == "make" then
 					GameTooltip:AddLine(("%s: cheaper made with %s (%s a unit) than bought (%s)."):format(CB.ItemLabel(g.id), m.rec.name or "?", Money(cost), buy and Money(buy) or "no price"), 0.6, 0.9, 0.6, true)
 				elseif buy then
 					local mc = P.MakeCost(m.rec, 2, makers)
@@ -464,7 +486,14 @@ function W.RowTooltip(self)
 			end
 		end
 	end
-	local p = d.p or P.Profit(rec, makers)
+	local saved = P.SavedSecs(rec, makers)
+	if p and p.near then
+		GameTooltip:AddLine(("Its reagents are bought: %.1f%% more than crafting them, within your %s%%."):format(p.over * 100, tostring(CB.S().buyNearPct)), 0.6, 0.9, 0.6, true)
+	end
+	if saved then
+		local n = R.Crafts(d.recipeID)
+		GameTooltip:AddLine(("Buying the reagents you can make saves about %s of crafting a craft%s."):format(CB.Crafter.Duration(saved), n > 1 and (", %s for %d"):format(CB.Crafter.Duration(saved * n), n) or ""), 0.8, 0.8, 0.8, true)
+	end
 	if p then
 		if p.value then
 			GameTooltip:AddLine(("Profit a craft: %s. It makes %d at %s each (%s), %s after the %d%% cut, minus reagents and posting at %s%s."):format(
@@ -530,6 +559,7 @@ local function SortValue(d, key)
 		local b, m = P.CostWays(d.rec, d.makers)
 		return key == "costBuy" and b or m
 	end
+	if key == "saved" then return (P.SavedSecs(d.rec, d.makers)) end
 	if key == "profit" then return d.p and d.p.profit end
 	if key == "margin" then return d.p and d.p.margin end
 	if key == "rate" then return P.SaleRate(d.rec.out) end
@@ -690,11 +720,14 @@ local function DrawRecipe(row, d)
 	local p = d.p
 	c.cost:SetText(p and p.cost and Money(p.cost) or "|cff888888?|r")
 	-- (0.46.0, Jon) the cost both ways: reagents bought as they are (bolts), or the ones you can make made (cloth);
-	-- the cheaper of the two is white, the dearer grey
+	-- the cheaper of the two is white, the dearer grey; (0.91.0) the bought one is white when it is bought for being close
 	local cb, cm, can = P.CostWays(rec, d.makers)
 	local function tone(v, other) if not v then return "|cff888888?|r" end; return ((other and v > other) and "|cff888888" or "|cffffffff") .. Money(v) .. "|r" end
-	c.costBuy:SetText(tone(cb, cm))
-	c.costMake:SetText(can and tone(cm, cb) or "|cff888888-|r")
+	local near = p and p.near
+	c.costBuy:SetText(tone(cb, not near and cm or nil))
+	c.costMake:SetText(can and tone(cm, near and 0 or cb) or "|cff888888-|r")
+	local saved, parts = P.SavedSecs(rec, d.makers)
+	c.saved:SetText(saved and (near and "|cff00ff00%.1f|r" or "%.1f"):format(saved / 60) or parts and "|cff888888?|r" or "|cff888888-|r")
 	c.profit:SetText(P.ProfitText(p))
 	c.margin:SetText(p and p.margin and (("%s%d%%|r"):format(p.margin >= 0 and "|cff00ff00" or "|cffff4040", math.floor(p.margin * 100 + 0.5))) or "|cff888888-|r")
 	local rate, mine = P.SaleRate(rec.out), MyRate(rec.out)
@@ -840,6 +873,11 @@ function W.Draw()
 	ui.optional:SetChecked(s.optional and true or false)
 	ui.makeSub:SetText(W.PartsText())
 	ui.flat:SetChecked(s.flat and true or false)
+	ui.buyNear:SetChecked(s.buyNear and true or false)
+	if not ui.buyNearPct:HasFocus() then ui.buyNearPct:SetText(tostring(s.buyNearPct)) end
+	local tint = W.PartsMode() == "cheaper" and 1 or 0.5 -- (grey while the Reagents button makes it do nothing)
+	ui.buyNear.label:SetTextColor(tint, tint, tint)
+	ui.buyNearOf:SetTextColor(tint, tint, tint)
 	ui.canMake:SetChecked(s.canMake and true or false)
 	ui.skillUp:SetChecked(s.skillUp and true or false)
 	ui.holdOut:SetChecked(s.holdOut and true or false)

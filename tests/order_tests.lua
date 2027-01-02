@@ -317,6 +317,76 @@ do
 	R.ClearQueue()
 end
 
+print("== (0.91.0) buy the reagents you can make when that is close in price, and the minutes it saves")
+do
+	R.ClearQueue()
+	CB.Char().inMail = {}
+	W.setBag(4338, 0); W.setBag(4339, 0)
+	local s, now, rec, O2 = CB.S(), CB.prices.faction.now, R.Get(12053), CB.Options
+	local function price(cloth, bolt)
+		now[4338], now[4339] = { low = cloth, qty = 500, t = time() }, { low = bolt, qty = 50, t = time() }
+		P.recent = {}
+	end
+	CB.db.vendorBuy[2321] = { unit = 100, t = time() }
+	check(s.buyNear == false and s.buyNearPct == 10, "off to start with, at 10%")
+	price(1000, 5400) -- (crafted 2 x 5000, bought 2 x 5400, and 200 of thread: 7.8% more)
+	R.Pick(12053, true); R.SetCrafts(12053, "3")
+	local need, _, plan = P.Need()
+	check(need[4338] == 30 and not need[4339], "off: the cloth is bought")
+	local was = P.Profit(rec).cost
+	O2.Set("buyNear", true)
+	need, _, plan = P.Need()
+	check(need[4339] == 6 and not need[4338] and not plan.crafts[3865], "7.8% more: the 6 bolts are bought, nothing is made first")
+	local p = P.Profit(rec)
+	check(p.near and p.cost == was + 800 and p.cost == (P.CostWays(rec)), "the cost is the Buy mats one")
+	O2.Set("buyNearPct", 5)
+	check(P.Need()[4338] == 30 and not P.Profit(rec).near, "at 5% the cloth again")
+	O2.Set("buyNearPct", 10)
+	price(1000, 5700)
+	check(P.Need()[4338] == 30, "13.7% more: the cloth")
+	price(1000, 5400)
+	s.makeAlways = true
+	check(P.Need()[4338] == 30, "always craft them: the box does nothing")
+	s.makeAlways = false
+	W.setBag(4338, 10)
+	need, _, plan = P.Need()
+	check(need[4339] == 4 and plan.crafts[3865] == 2 and not need[4338], "the 10 cloth held still make 2 bolts; 4 are bought")
+	R.Pick(3865, true); R.SetCrafts(3865, "1")
+	check(P.Need()[4338] == 15, "a ticked bolt needs 5 cloth of its own: the 10 promised to the gloves are not counted for it too")
+	R.Pick(3865, false)
+	W.setBag(4338, 0)
+	-- the minutes
+	local times = CB.db.craftTime
+	CB.db.craftTime = { [3865] = 9 }
+	check(P.SavedSecs(rec) == 18, "two bolts at 9 s: 18 s a craft")
+	check(select(2, P.SavedSecs(R.Get(3865))) == false, "a bolt itself has nothing to save")
+	CB.db.craftTime = {}
+	check(P.SavedSecs(rec) == nil and select(2, P.SavedSecs(rec)) == true, "never timed and no cast length: not known")
+	local gsi = C_Spell.GetSpellInfo
+	C_Spell.GetSpellInfo = function(id) return id == 3865 and { castTime = 6000 } or nil end
+	check(P.SavedSecs(rec) == 12, "never timed: the cast's length, 6 s each")
+	-- the window
+	local win = CB.Window
+	win.frame:Show(); win.Draw()
+	local row
+	for _, r in ipairs(win.ui.rows) do if r.data and r.data.recipeID == 12053 then row = r end end
+	check(row and row.cells.saved:GetText():find("0.2", 1, true) and row.cells.costBuy:GetText():find("ffffffff", 1, true) and row.cells.costMake:GetText():find("888888", 1, true), "the row: 0.2 minutes, Buy mats white, Craft mats grey")
+	win.RowTooltip(row)
+	win.SetSort("saved"); win.SetSort("name")
+	check(win.ui.buyNear:GetChecked() and win.ui.buyNearPct:GetText() == "10", "the tick box and the box show the settings")
+	win.ui.buyNearPct:SetText("12%"); win.ui.buyNearPct:GetScript("OnEnterPressed")(win.ui.buyNearPct)
+	check(s.buyNearPct == 12, "Enter sets the percentage")
+	win.ui.buyNearPct:SetText("x"); win.ui.buyNearPct:GetScript("OnEnterPressed")(win.ui.buyNearPct)
+	check(s.buyNearPct == 12, "not a number: kept as it was")
+	win.ui.buyNear:SetChecked(false); win.ui.buyNear:GetScript("OnClick")(win.ui.buyNear)
+	check(s.buyNear == false, "a click unticks it")
+	C_Spell.GetSpellInfo, CB.db.craftTime = gsi, times
+	s.buyNearPct = 10
+	now[4338], now[4339] = nil, nil
+	P.recent = {}
+	R.ClearQueue()
+end
+
 print("== a lowest listing over 30% off TSM's region sale average: a yellow ! and a buy waits for Accept")
 do
 	R.ClearQueue()

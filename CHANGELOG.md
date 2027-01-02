@@ -4,9 +4,31 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.90.0
+## 0.91.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Buy the crafted mats when they cost about the same** (you asked, 2 January).
+
+- **Buy mats if within [10] % of Craft mats:** a tick box and a percentage on the main window, right of "All professions in one
+  list". Off until you tick it. Type a number and press Enter. Ticked, a recipe whose Buy mats is at most that much over its
+  cheapest way has its reagents bought (the bolts) instead of made (the cloth). The same two are in the settings, under Recipes
+  and costs.
+- **Per recipe, on the whole craft.** The white figure of Buy mats and Craft mats is the way it will go. Hover the row for the
+  exact percentage.
+- **Min saved,** a new column right of Craft mats: the minutes of crafting one craft saves when its reagents are bought. It uses
+  your own timed crafts, or the game's cast time for one you never made. Green when the box makes it buy. Hover for the total of
+  the number you queue.
+
+**What to watch for:** cloth you already hold is still made into bolts first; only the rest is bought. Cost and Profit count the
+dearer mats, so a recipe just over your Min profit can drop under it. The box does nothing (grey) while the Reagents button says
+"buy them" or "craft them". Reagents and Station are narrower to make room for the column; the window is as wide as before.
+
+Best hours follows the same rule. Tested in the fake client, not in the game. Saved settings: two new ones, nothing else changed.
+
+## 0.90.0
+
+Build: a0da91e, https://github.com/usshadowop/crafting_buddy/archive/a0da91e62e2cc84c8e11ed46ae034ce6263e06ff.zip
 
 **Best hours: when to buy the reagents and when to sell** (you asked, 2 January).
 

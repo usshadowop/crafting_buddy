@@ -66,16 +66,22 @@ local function UnitAt(id, key, depth, ctx)
 	return buy
 end
 
--- the reagents of one craft at an hour; nil when one has no price then
+-- the reagents of one craft at an hour; nil when one has no price then. The recipe itself (depth 1) buys them as they
+-- are when that is close enough in price (P.Near), as the main window does.
 function B.CostAt(rec, key, depth, ctx)
 	local cost, any = 0, false
+	local buy = depth == 1 and ctx.near and 0 or nil
 	for _, g in ipairs(rec.reagents or {}) do
 		if not g.opt or ctx.optional then
 			local p = UnitAt(g.id, key, depth + 1, ctx)
 			if not p then return nil end
 			cost, any = cost + p * (g.n or 0), true
+			local b = buy and UnitAt(g.id, key, P.MAKE_DEPTH + 1, ctx) -- (past the depth: the bought price alone)
+			buy = b and buy + b * (g.n or 0) or nil
 		end
 	end
+	local listing = ctx.listing or 0
+	if any and buy and P.Near(buy + listing, cost + listing) then return buy end
 	return any and cost or nil
 end
 
@@ -164,7 +170,7 @@ end
 
 local function Context(cache)
 	local s = CB.S()
-	return { cache = cache or {}, vendor = {}, makeSub = s.makeSub, makeAlways = s.makeAlways, optional = s.optional, makers = s.makeSub and R.Makers() or {} }
+	return { cache = cache or {}, vendor = {}, makeSub = s.makeSub, makeAlways = s.makeAlways, near = s.buyNear, optional = s.optional, makers = s.makeSub and R.Makers() or {} }
 end
 
 -- everything the view shows of a recipe. full: the weekdays and the reagents too (the list needs only the sums)
@@ -173,6 +179,7 @@ function B.Recipe(rec, ctx, full)
 	ctx = ctx or Context()
 	local make = rec.make or 1
 	local listing = CB.Sales.ListingCost(rec.out) * make
+	ctx.listing = listing
 	local sale, cost, profit = {}, {}, {}
 	for key, price in pairs(Series(rec.out, ctx.cache)) do sale[key] = CB.House.Net(price * make) end
 	-- (the cost is looked at in every hour any of the reagents was priced, not only those with a sale price)
@@ -225,7 +232,7 @@ end
 -- what the results hang on: another hour, house, recipe read or setting works them out again
 local function Stamp()
 	local s = CB.S()
-	return table.concat({ CB.House.PriceHouse(), math.floor(time() / 3600), R.version, CB.CharKey() or "", tostring(s.makeSub), tostring(s.makeAlways), tostring(s.optional) }, "/")
+	return table.concat({ CB.House.PriceHouse(), math.floor(time() / 3600), R.version, CB.CharKey() or "", tostring(s.makeSub), tostring(s.makeAlways), tostring(s.buyNear and s.buyNearPct), tostring(s.optional) }, "/")
 end
 function B.Prepare()
 	local stamp = Stamp()

@@ -13,6 +13,7 @@
 	  UnitPrice(id)  the lower of the two ("vendor" when the vendor wins)
 	  UnitCost(id)   the cheaper of UnitPrice and making it with your own recipe (three deep), only with Craft
 	                 reagents when cheaper on and both prices known
+	Near(buy, cost) (0.91.0) buy every reagent of a craft as it is: that costs at most the owner's % over the cheapest way
 ]]
 
 local CB = _G.CraftingBuddy
@@ -160,6 +161,48 @@ function P.UnitCost(id, depth, makers)
 	return buy, buy and "buy" or nil
 end
 
+-- (0.91.0, Jon: "if the buy mats is only 10% more expensive than craft mats it will just buy mats") Is a craft with
+-- every reagent bought as it is (buy) close enough to its cheapest way (cost) to skip making the reagents? One answer
+-- for the whole craft, on the figures of the main window's row, so the row shows why. Only with "craft if cheaper".
+function P.Near(buy, cost)
+	local s = CB.S()
+	if not (s.buyNear and s.makeSub and not s.makeAlways and buy and cost) then return false end
+	return buy <= cost * (1 + (tonumber(s.buyNearPct) or 0) / 100) + 1e-6
+end
+
+-- seconds of crafting that units of an item take, its own made reagents included (depth as in UnitCost); nil when a
+-- craft's length is not known
+local function MakeSecs(id, units, depth, makers)
+	local m = makers[id]
+	local secs = m and CB.Crafter.TimeAbout(m.recipeID)
+	if not secs then return nil end
+	local crafts = units / (m.rec.make or 1)
+	local total = secs * crafts
+	for _, r in ipairs(m.rec.reagents or {}) do
+		if (not r.opt or CB.S().optional) and makers[r.id] and select(2, P.UnitCost(r.id, depth + 1, makers)) == "make" then
+			local more = MakeSecs(r.id, (r.n or 0) * crafts, depth + 1, makers)
+			if not more then return nil end
+			total = total + more
+		end
+	end
+	return total
+end
+
+-- (0.91.0, Jon) the crafting time one craft saves when the reagents you can make are bought: seconds (nil: a length is
+-- not known), and whether it has a reagent you can make at all
+function P.SavedSecs(rec, makers)
+	makers = makers or R.Makers()
+	local total, any = 0, false
+	for _, g in ipairs(rec and rec.reagents or {}) do
+		if makers[g.id] and (not g.opt or CB.S().optional) then
+			any = true
+			local secs = MakeSecs(g.id, g.n or 0, 2, makers)
+			total = total and secs and total + secs or nil
+		end
+	end
+	return any and total or nil, any
+end
+
 -- (0.46.0, Jon) the cost of one craft both ways, for the main window's two columns: buy = every reagent bought as it
 -- is (the bolts); make = each reagent one of your recipes makes made from its own reagents (the cloth), the rest
 -- bought. make is nil when no reagent is one you can make. Both include the posting cost, as Cost does.
@@ -186,7 +229,8 @@ function P.CostWays(rec, makers)
 end
 
 -- What one craft earns: value = output at UnitPrice x how many it makes, after the cut; cost = reagents at
--- UnitCost; profit = value - cost (only when everything has a price); margin = profit / cost.
+-- UnitCost; profit = value - cost (only when everything has a price); margin = profit / cost. near (0.91.0): the
+-- reagents it would make are bought instead (P.Near), and cost is that; over = how much dearer that is, as a fraction.
 function P.Profit(rec, makers)
 	if not (rec and rec.out) then return nil end
 	local outPrice, outSource = P.UnitPrice(rec.out)
@@ -194,17 +238,26 @@ function P.Profit(rec, makers)
 	if outPrice then r.value = CB.House.Net(outPrice * (rec.make or 1)) else r.noValue = true end
 	local optional = CB.S().optional
 	makers = makers or (CB.S().makeSub and R.Makers() or nil)
+	local buyAll = 0
 	for _, g in ipairs(rec.reagents or {}) do
 		if not g.opt or optional then
 			local p, how = P.UnitCost(g.id, 2, makers)
 			if p then r.cost = r.cost + p * (g.n or 0); if how == "make" then r.made = (r.made or 0) + 1 end
 			else r.unpriced = r.unpriced + 1 end
+			local b = how == "make" and P.UnitPrice(g.id) or how == "buy" and p
+			buyAll = buyAll and b and buyAll + b * (g.n or 0) or nil
 		end
 	end
 	if r.unpriced > 0 then r.cost = nil end
 	-- (0.32.0, Jon) the cost includes posting: the deposits lost on listings that do not sell (Sales.ListingCost)
 	r.listing = CB.Sales and CB.Sales.ListingCost and CB.Sales.ListingCost(rec.out) * (rec.make or 1) or 0
-	if r.cost then r.cost = r.cost + r.listing end
+	if r.cost then
+		r.cost = r.cost + r.listing
+		if r.made and buyAll and P.Near(buyAll + r.listing, r.cost) then
+			r.near, r.over = true, r.cost > 0 and (buyAll + r.listing) / r.cost - 1 or 0
+			r.cost, r.made = buyAll + r.listing, nil
+		end
+	end
 	if r.value and r.cost then
 		r.profit = r.value - r.cost
 		if r.cost > 0 then r.margin = r.profit / r.cost end
@@ -252,6 +305,7 @@ end
 --   * cheaper made than bought (both priced): its own reagents go on the list for what you do not hold of it;
 --   * otherwise it is bought, less what you hold, less what the reagents you already hold for it can make (so
 --     materials in your bags are never left idle while the finished reagent is bought).
+-- (0.91.0) A recipe whose reagents are bought because that is close enough (P.Near) takes the second way for them.
 function P.Need()
 	local need, order = {}, {}
 	local plan = { crafts = {}, order = {}, made = {} }
@@ -260,10 +314,11 @@ function P.Need()
 	plan.makers = makers
 	local optional = CB.S().optional
 	local counted, spent = {}, {} -- (counted[id]: what is left of what you hold of an item, shared by the recipes that take it; spent: units of held mats promised already)
-	local function add(id, units, depth)
+	local near = false
+	local function add(id, units, depth, buying)
 		local m = makeSub and depth <= P.MAKE_DEPTH and makers[id]
 		if m then
-			local _, how = P.UnitCost(id, depth, makers)
+			local how = buying and "buy" or select(2, P.UnitCost(id, depth, makers))
 			-- (0.41.1) what you hold of it is shared by every recipe that takes it: each takes from what is left.
 			-- (Before, only the first recipe got any: the next one made all it took again, and so on without end.)
 			if not counted[id] then counted[id] = P.Have(id) end
@@ -314,11 +369,16 @@ function P.Need()
 		local left = R.Left(id)
 		if left > 0 and R.Held(id) then plan.held = plan.held or {}; plan.held[id] = true; left = 0 end
 		if left > 0 then
+			local buying = makeSub and CB.S().buyNear and (P.Profit(rec, makers) or {}).near
+			near = near or buying
 			for _, r in ipairs(rec.reagents or {}) do
-				if not r.opt or optional then add(r.id, r.n * left, 1) end
+				if not r.opt or optional then add(r.id, r.n * left, 1, buying) end
 			end
 		end
 	end)
+	-- (0.91.0) one recipe can now buy a reagent another makes: the held materials promised to the first are not there
+	-- for the second, so they count as needed too
+	if near then for id, n in pairs(spent) do if need[id] then need[id] = need[id] + n end end end
 	P.plan = plan
 	return need, order, plan
 end
@@ -427,3 +487,7 @@ CB.AddOption({ key = "makeSub", kind = "check", label = "Craft reagents when che
 	help = "A reagent one of your own recipes makes (a bolt from cloth) is costed both ways, bought at today's price or made from its own reagents, and made when that is cheaper. Only when both prices are known, so a thin reading never switches it by itself. Untick it (and Always craft reagents) to buy the reagents as they are: the bolts, not the cloth." })
 CB.AddOption({ key = "makeAlways", kind = "check", label = "Always craft reagents", default = false,
 	help = "A reagent one of your own recipes makes (a bolt from cloth) is always made from its own reagents, even when buying it is cheaper: the cloth is bought, not the bolts. Needs Craft reagents when cheaper ticked too. The main window's Reagents button switches between the three: cheaper, always buy, always craft." })
+CB.AddOption({ key = "buyNear", kind = "check", label = "Buy made reagents when close in price", default = false,
+	help = "When buying a craft's reagents as they are (Buy mats: the bolts) costs at most the percentage below more than the cheapest way (Craft mats: the cloth), they are bought and the crafting time is saved. Checked per recipe, at today's prices. Materials you already hold for them are still used. The dearer cost counts in Cost and Profit. Works with Reagents: craft if cheaper." })
+CB.AddOption({ key = "buyNearPct", kind = "number", label = "Close in price: up to % more", default = 10, min = 0, max = 1000, width = 50,
+	help = "How much more buying may cost than crafting, as a percentage of the craft's cost, before the reagents are crafted after all. 10: Craft mats at 10g, bought up to 11g." })
