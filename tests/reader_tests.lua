@@ -178,6 +178,59 @@ do
 	H.frame:Hide()
 end
 
+print("== (0.88.0) the price history button and its item list")
+do
+	local HL = CB.HistoryList
+	CB.Window.Show()
+	W.click(_G.CraftingBuddyHistoryButton)
+	check(H.frame:IsShown() and H.ui.id == 2592, "the button opens the window on the item shown last")
+	local n = 0
+	for _ in pairs(CB.prices.faction.hist) do n = n + 1 end
+	check(n > 1 and #HL.ui.list == n, "every item with history is listed: " .. #HL.ui.list .. " of " .. n)
+	local other
+	for _, row in ipairs(HL.ui.rows) do if row:IsShown() and row.id ~= 2592 then other = other or row end end
+	local id = other.id
+	W.click(other)
+	check(H.ui.id == id and H.frame.title:GetText():find(CB.ItemLabel(id), 1, true) ~= nil, "a click on a row shows that item")
+	check(other.picked:IsShown(), "and marks the row")
+	HL.ui.search:SetText("linen")
+	HL.ui.filter = "linen"; HL.Draw()
+	local all = #HL.ui.list > 0
+	for _, d in ipairs(HL.ui.list) do if not d.name:lower():find("linen", 1, true) then all = false end end
+	check(all and #HL.ui.list < n, "the search narrows it")
+	HL.ui.search:SetText(""); HL.ui.filter = ""
+	W.click(HL.ui.kindButton)
+	local made = {}
+	for _, d in ipairs(HL.ui.list) do made[d.id] = true end
+	check(HL.ui.kind == "made" and made[4344] and not made[2589], "Crafted: the shirt, not the linen")
+	W.click(HL.ui.kindButton)
+	made = {}
+	for _, d in ipairs(HL.ui.list) do made[d.id] = true end
+	check(HL.ui.kind == "mats" and made[2589] and not made[4344], "Materials: the linen, not the shirt")
+	W.click(HL.ui.kindButton)
+	-- a long list: the wheel, its ends, and an item opened from elsewhere brought into sight
+	for i = 1, 60 do CB.prices.faction.hist[900000 + i] = { [1] = "0,1,1,1,1" } end
+	HL.Draw()
+	local wheel = H.frame:GetScript("OnMouseWheel")
+	wheel(H.frame, 1)
+	check(HL.ui.offset == 0, "no scrolling above the top")
+	for _ = 1, 100 do wheel(H.frame, -1) end
+	check(HL.ui.offset == n + 60 - #HL.ui.rows, "nor past the end")
+	local first = HL.ui.list[1].id
+	H.Show(first)
+	check(HL.ui.rows[1].id == first, "an item shown from elsewhere is scrolled into sight")
+	for i = 1, 60 do CB.prices.faction.hist[900000 + i] = nil end
+	W.click(_G.CraftingBuddyHistoryButton)
+	check(not H.frame:IsShown(), "a second click closes it")
+	-- nothing recorded at all: it opens and says so
+	local hist, was = CB.prices.faction.hist, H.ui.id
+	CB.prices.faction.hist, H.ui.id = {}, nil
+	W.slash("heat")
+	check(H.frame:IsShown() and H.ui.best:GetText():find("No prices recorded", 1, true) ~= nil, "/cb heat with no history says so")
+	CB.prices.faction.hist, H.ui.id = hist, was
+	H.frame:Hide()
+end
+
 print("== (0.65.1) the game's largest number as a lowest price is no price, and does not stop the read")
 do
 	local CB = CraftingBuddy

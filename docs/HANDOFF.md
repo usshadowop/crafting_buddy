@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.87.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.88.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.88.0: the Price history button and the item list at the left of the heat map (`HistoryList.lua`). The history is this addon's
+  own readings; the web feed (`AHWebData`) has no hourly rows in its Lua file, so it cannot fill the grey hours yet. **Not yet
+  seen in game.**
 - 0.87.0: show and hide columns in every list (`Columns.lua`, S34; `/cb columns`). **Not yet seen in game.**
 - 0.85.0: Revenue and Profit by name for sales and mail (`St.SoldText`, `St.MailText`; `St.ShortText` at the bottom of the crafting
   window); the profit total leaves out units of unknown cost, not whole items. **Not yet seen in game.**

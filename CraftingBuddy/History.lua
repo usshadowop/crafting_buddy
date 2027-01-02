@@ -9,7 +9,8 @@
 
 	The heat map (/cb heat <item>, or ctrl-click a recipe): days down (newest at the top), hours across, each cell
 	coloured by the lowest price of that hour (green cheap, red dear) or by the units listed; a tooltip per cell; and
-	the cheapest and dearest hour of the day on average (best to buy, best to sell).
+	the cheapest and dearest hour of the day on average (best to buy, best to sell). The left of the window is the
+	item list (HistoryList.lua).
 ]]
 
 local CB = _G.CraftingBuddy
@@ -174,7 +175,8 @@ end
 -------------------------------------------------------------------------------
 
 local UI = CB.UI
-local CELL_W, CELL_H, GRID_X, GRID_Y = 26, 14, 64, -64
+H.LIST_W = 250 -- (0.88.0) the item list's share of the window, left of the grid
+local CELL_W, CELL_H, GRID_X, GRID_Y = 26, 14, H.LIST_W + 64, -64
 local hw = UI.Window("CraftingBuddyHeatMap", { title = "Price history", width = GRID_X + 24 * CELL_W + 20, height = -GRID_Y + H.KEEP_DAYS * CELL_H + 70, x = 120, y = 0 })
 H.frame = hw
 local hui = { cells = {}, mode = "price" }
@@ -186,7 +188,7 @@ for h = 0, 23 do
 end
 hui.days = {}
 for row = 1, H.KEEP_DAYS do
-	hui.days[row] = UI.Text(hw, "GameFontDisableSmall", "TOPLEFT", 12, GRID_Y - (row - 1) * CELL_H - 1, "")
+	hui.days[row] = UI.Text(hw, "GameFontDisableSmall", "TOPLEFT", H.LIST_W + 12, GRID_Y - (row - 1) * CELL_H - 1, "")
 	hui.cells[row] = {}
 	for h = 0, 23 do
 		local b = CreateFrame("Button", nil, hw)
@@ -212,10 +214,10 @@ for row = 1, H.KEEP_DAYS do
 		hui.cells[row][h] = b
 	end
 end
-hui.best = UI.Text(hw, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 34, "")
+hui.best = UI.Text(hw, "GameFontHighlightSmall", "BOTTOMLEFT", H.LIST_W + 12, 34, "")
 hui.best:SetPoint("RIGHT", hw, "RIGHT", -12, 0)
 hui.best:SetJustifyH("LEFT")
-hui.legend = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", 12, 16, "")
+hui.legend = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 16, "")
 local modeButton = UI.Button(hw, "CraftingBuddyHeatMode", "Colour: price", 120, function()
 	hui.mode = hui.mode == "price" and "qty" or "price"
 	H.Draw()
@@ -231,7 +233,7 @@ end
 
 function H.Draw()
 	local id = hui.id
-	if not id then return end
+	if not id then hui.best:SetText("No prices recorded yet: open the auction house with Read prices on.") return end
 	hw.title:SetText("Price history: " .. CB.ItemLabel(id) .. " (" .. CB.House.PriceHouse() .. " auction house, last " .. H.KEEP_DAYS .. " days)")
 	local cells = H.Cells(id)
 	local today = H.DayHour()
@@ -277,13 +279,15 @@ function H.Show(id)
 	hui.id = id
 	hw:Show()
 	H.Draw()
+	if CB.HistoryList then CB.HistoryList.Reveal(id) end
 end
 CB.On("CB_PRICES", function() if hw:IsShown() then H.Draw() end end)
 
 CB.Command("heat", function(rest)
 	local t = CB.Trim(rest)
+	if t == "" then CB.HistoryList.Toggle() return end
 	local id = tonumber(t) or tonumber(t:match("item:(%d+)"))
-	if not id and t ~= "" then
+	if not id then
 		local r = CB.Recipes.Find(t)
 		if r then id = r.rec.out end
 		if not id then
@@ -296,4 +300,4 @@ CB.Command("heat", function(rest)
 	end
 	if not id then CB.Print("/cb heat <item link, item ID, recipe or reagent name>: the item's price history.") return end
 	H.Show(id)
-end, "heat <item> - an item's price history as a heat map (or ctrl-click a recipe)")
+end, "heat [item] - the price history window; with an item, that item's (or ctrl-click a recipe)")

@@ -4,9 +4,25 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.87.0
+## 0.88.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**A Price history button with a list of items to click** (you asked, 1 January).
+
+- **Price history**, a new button in the row at the bottom of the main window, opens the price history window you know from
+  ctrl-click. `/cb heat` with nothing after it opens it too. A second click closes it.
+- **The list on its left** has every item with recorded prices, with its lowest price as last read. Click one to see its three
+  weeks; the wheel scrolls.
+- **Search** narrows it by name. The button beside it switches between All, Crafted (what your recipes make) and Materials.
+- The window is wider for the list. Ctrl-click on a recipe, a shopping line or a sale opens it on that item, as before.
+- The history is still Crafting Buddy's own readings, so hours when you were not at the auction house stay grey.
+
+Tested in the fake client, not in the game. Saved settings: no change.
+
+## 0.87.0
+
+Build: 8d53c1a, https://github.com/usshadowop/crafting_buddy/archive/8d53c1af659690c315b13a066eba37ed6ca908fa.zip
 
 **Show and hide the columns of every list** (you asked, 1 January; the standard is S34).
 
