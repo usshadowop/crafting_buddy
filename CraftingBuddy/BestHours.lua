@@ -224,8 +224,8 @@ function B.NextKind()
 end
 
 local function SoldIDs()
-	local out, from = {}, time() - 30 * 86400
-	for _, e in ipairs(CB.db.sales and CB.db.sales.sold or {}) do if e.id and (e.t or 0) >= from then out[e.id] = true end end
+	local out = {}
+	if CB.Sales then CB.Sales.EachSale(time() - 30 * 86400, function(e) if e.id then out[e.id] = true end end) end
 	return out
 end
 

@@ -96,11 +96,17 @@ do
 	local each = CB.House.Net(15000) - (L.GetCost(GLOVES) or S.CraftCost(GLOVES, time()))
 	check(r.sellThrough == 0.75 and r.won == was.won + (each >= 0 and 2 or 0) and r.lostN == was.lostN + (each < 0 and 2 or 0), "(0.93.0) 2 more sold, not paid out yet: counted at a profit or a loss")
 	check(math.abs(r.avgProfit - (18300 - 10500 + 2 * each - 300 * 5 / 6) / 5) < 0.01 and math.abs(r.perCraft - r.avgProfit * 6 / 8) < 0.01, "and in the average and the profit per craft: " .. r.avgProfit)
-	check(r.sold == was.sold and r.net == was.net and r.profit == was.profit and St.RecordWords(r):find("2 of them sold but not paid out yet", 1, true), "Sold, Revenue and Profit stay the gold that came")
+	check(r.sold == was.sold + 2 and math.abs(r.net - was.net - CB.House.Net(30000)) < 0.01 and St.RecordWords(r):find("2 of them not paid out yet", 1, true), "(0.94.0) Sold and Revenue count them")
+	check(St.Export(30):find("\t30000\t1500\t[^\n]*\tnot yet") ~= nil, "the export has the unpaid sale, marked")
+	local p1 = S.ProfitSince(time() - 60)
+	S.DB().soldWaiting.y = { id = GLOVES, n = 1, t = time(), price = 15000 }
+	check(math.abs(S.ProfitSince(time() - 60) - p1 - each) < 0.01, "the money lines' profit counts an unpaid sale")
+	S.DB().soldWaiting.y = nil
 	S.DB().soldWaiting.x.price = nil
 	CB.Fire("CB_SALES", GLOVES)
 	r = St.Record(GLOVES)
 	check(r.sellThrough == 0.75 and r.won == was.won and r.lostN == was.lostN, "no price known: sold, neither at a profit nor at a loss")
+	check(r.sold == was.sold + 2 and r.net == was.net and r.avg == was.avg, "and it does not pull the average price down")
 	S.DB().soldWaiting.x = nil
 	local keep = S.DB().sold
 	S.DB().sold = {}
@@ -140,7 +146,7 @@ do
 	check(g and g.inMail == 1 and tot.inMail == 1, "the stats: 1 in the mail")
 	local each = math.floor(30000 - 1500 - L.GetCost(GLOVES) + 0.5) -- (the ledger's average cost of a glove)
 	check(g.pending == each and tot.pending == g.pending, "its expected profit: 3g less the 5% cut less the average cost: " .. tostring(g.pending))
-	check(g.sold == 1, "Sold unchanged until the gold is taken")
+	check(g.sold == 2, "Sold counts it at once")
 	-- the tab read again: the auction shows Sold, with its number: the same sale, not a second
 	ah.owned = { { auctionID = 9301, itemID = GLOVES, quantity = 1, sold = true, incoming = 30000 },
 		{ auctionID = 9302, itemID = GLOVES, quantity = 1, unitPrice = 30000, timeLeftSeconds = 80000 } }
@@ -171,14 +177,14 @@ do
 	TakeInboxMoney(1); W.run(1)
 	list, tot = St.Rows(30)
 	for _, r in ipairs(list) do if r.id == GLOVES then g = r end end
-	check(g.sold == 2 and g.inMail == 1 and tot.inMail == 1, "its gold taken: 2 sold, 1 still in the mail")
+	check(g.sold == 3 and g.inMail == 1 and tot.inMail == 1, "its gold taken: still 3 sold, 1 of them in the mail")
 	St.frame:Show()
 	local mail, sold = St.ui.mail:GetText(), St.ui.total:GetText()
-	check(mail:find("In the mail:|r 1 sold", 1, true) and mail:find("Revenue") and mail:find("Profit"), "the mail line says so, revenue and profit by name: " .. mail)
+	check(mail:find("not paid out yet:|r 1 sold", 1, true) and mail:find("Revenue") and mail:find("Profit"), "the mail line says so, revenue and profit by name: " .. mail)
 	check(sold:find("Revenue") and sold:find("Profit"), "and the totals: " .. sold)
 	_G.CraftingBuddyCrafter:Show(); CB.Crafter.Draw()
 	local short = CB.Crafter.ui.money:GetText()
-	check(short:find("30 days", 1, true) and short:find("In the mail") and select(2, short:gsub("Revenue", "")) == 2 and select(2, short:gsub("Profit", "")) == 2, "the crafting window has both in short: " .. short)
+	check(short:find("30 days", 1, true) and short:find("not paid out yet") and select(2, short:gsub("Revenue", "")) == 2 and select(2, short:gsub("Profit", "")) == 2, "the crafting window has both in short: " .. short)
 	_G.CraftingBuddyCrafter:Hide()
 	St.frame:Hide()
 	W.buyerFound(W.items[2589].name)
@@ -441,6 +447,11 @@ do
 	wait(3, GLOVES, 1, 20000, nil, 1); wait(4, GLOVES, 1, 21000)
 	S.Record("Black Mageweave Gloves", 1, 21000, 1050)
 	check(S.DB().soldWaiting[4] == nil and S.DB().soldWaiting[3] ~= nil, "of two that wait, the one at the mail's price goes")
+	-- (0.94.0) the sale keeps the time it was seen sold
+	wait(20, GLOVES, 1, 22222, nil, 1)
+	local at = S.DB().soldWaiting[20].t
+	local late = S.Record("Black Mageweave Gloves", 1, 22222, 1111)
+	check(late and late.t == at, "the gold taken a day later: the sale stays in the day it sold")
 	-- an entry the tab had no price for was never written down: its mail is a sale
 	S.DB().soldWaiting = {}
 	wait(5, GLOVES, 1, nil, true, 3)

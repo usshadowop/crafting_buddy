@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.93.0
+## 0.94.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Every sales figure counts an auction as sold once it has sold, paid out or not** (you asked, 2 January).
+
+- **Stats window:** Sold, Avg price, Revenue, Cost, Profit, At profit, At loss, % profit, Avg profit, Sell-thru, Per craft, My rate
+  and the totals line. In mail now says how many of the Sold are not paid out yet, and the second line gives their gold.
+- **Main window:** Profit/loss, Avg profit, Sell-thru, Per craft and My rate (the first four were mostly done in 0.93.0).
+- **Crafting window:** the 30 day Revenue and Profit. "Of that, not paid out yet" is part of it, not on top of it.
+- **Shopping window:** Profit this session, today and the last 7 days.
+- **Export:** unpaid sales are in the list, with a new last column, paid: yes or not yet.
+- **A sale stays in the day it was seen sold.** Taking the gold a day later no longer moves it to that day.
+
+**What to watch for:** Revenue and Profit are higher than the gold you have taken while sales wait in the mail. A sale is seen when
+the Auctions tab is read (each time you open the auction house). Tested in the fake client, not in the game. Saved settings
+unchanged.
+
+## 0.93.0
+
+Build: 05ee580, https://github.com/usshadowop/crafting_buddy/archive/05ee5805c4316eece889b6b1033e66af3c351b15.zip
 
 **Sold auctions that are not paid out yet count in the profit figures** (you asked, 2 January).
 

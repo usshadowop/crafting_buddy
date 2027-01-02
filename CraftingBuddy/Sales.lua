@@ -98,7 +98,9 @@ function S.Record(name, n, gross, cut, t)
 	sale.cost = cost
 	if unknown > 0 then sale.unknown = unknown end
 	table.insert(DB().sold, sale)
-	S.TakeWaiting(id, n, gross)
+	-- (0.94.0) it sold when the Auctions tab showed it, not when its gold was taken: it stays in the day it counted in
+	local seen = S.TakeWaiting(id, n, gross)
+	if seen and not t then sale.t = seen end
 	local profit = S.Profit(sale)
 	Print("sold %d %s for %s%s.", n, CB.ItemLabel(id), Money(gross - (cut or 0)),
 		profit and (": profit " .. Money(profit)) or " (cost unknown: /cb cost)")
@@ -127,7 +129,8 @@ function S.SeenSold(auctionID, id, n, price, chat)
 	if not chat then
 		for k, e in pairs(w) do if e.chat and not e.booked and e.id == id then t = e.t; w[k] = nil break end end
 	end
-	w[auctionID] = { id = id, n = n or 1, t = t, price = price, house = CB.House and CB.House.PriceHouse() or nil, chat = chat or nil }
+	w[auctionID] = { id = id, n = n or 1, t = t, price = price, house = CB.House and CB.House.PriceHouse() or nil, chat = chat or nil,
+		ch = CB.CharKey() }
 	CB.Fire("CB_SALES", id, "a sale")
 end
 -- the game's chat line for a sale (ERR_AUCTION_SOLD_S) names the item only: an auction of it you had up, as last
@@ -170,15 +173,14 @@ function S.CraftCost(id, t)
 	return n > 0 and c / n or nil
 end
 -- sales waiting in the mail since a time, per item: { n, net (after the cut), cost, unpriced, uncosted (units with no
--- price, no cost) }, and the totals. (0.93.0) won, lostN: the units that sold at a profit and at a loss, kept: what they
--- leave; only sales whose price is known (a price guessed from today's listings decides nothing).
+-- price, no cost) }, and the totals: the mail's own column and line. What counts as sold is S.EachSale's.
 function S.Waiting(since)
 	local by, tot = {}, { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }
 	for k, e in pairs(DB().soldWaiting) do
 		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
 		elseif not e.booked and e.t >= (since or 0) then
 			local r = by[e.id]
-			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0, won = 0, lostN = 0, kept = 0 }; by[e.id] = r end
+			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }; by[e.id] = r end
 			r.n = r.n + e.n
 			local price = e.price
 			if not price then
@@ -188,11 +190,6 @@ function S.Waiting(since)
 			end
 			if price then r.net = r.net + CB.House.Net(price, e.house) else r.unpriced = r.unpriced + e.n end
 			local c = L.GetCost(e.id) or S.CraftCost(e.id, e.t)
-			if e.price and c then
-				local p = CB.House.Net(e.price, e.house) - c * e.n
-				if p >= 0 then r.won = r.won + e.n else r.lostN = r.lostN + e.n end
-				r.kept = r.kept + p
-			end
 			if c then r.cost = r.cost + c * e.n else r.uncosted = r.uncosted + e.n end
 		end
 	end
@@ -203,6 +200,21 @@ function S.Waiting(since)
 		tot.unpriced, tot.uncosted = tot.unpriced + r.unpriced, tot.uncosted + r.uncosted
 	end
 	return by, tot
+end
+-- (0.94.0, Jon: "all stats that relate to sales should be based on an item that has sold but is still on the AH being
+-- counted as a sold item") Every sale since a time, paid out or not: fn(sale), a sale as in DB().sold. One that is not
+-- paid out yet has mail = true, the cut and cost it should have, and unpriced = true when its price is not known (the
+-- chat line alone told of it). Every figure about sales goes through this, so none can leave the unpaid ones out.
+function S.EachSale(since, fn)
+	for _, e in ipairs(DB().sold) do if (e.t or 0) >= since then fn(e) end end
+	for _, e in pairs(DB().soldWaiting) do
+		if not e.booked and e.t >= since and time() - e.t <= 31 * 86400 then
+			local c = L.GetCost(e.id) or S.CraftCost(e.id, e.t)
+			local gross = e.price or 0
+			fn({ t = e.t, id = e.id, n = e.n, gross = gross, cut = math.floor(gross - CB.House.Net(gross, e.house) + 0.5), cost = c and c * e.n or 0,
+				unknown = not c and e.n or nil, ch = e.ch, house = e.house, mail = true, unpriced = not e.price or nil })
+		end
+	end
 end
 -- A mail's sale was counted: what waited for it is taken off. (0.73.0) By its price first: the one of the same units
 -- and price, else units at the same price each (one mail brings several commodity auctions together), else the oldest,
@@ -226,21 +238,22 @@ local function InOrder(id, n, gross, booked, only)
 	end)
 	return list
 end
--- n units off a list of entries; returns the units taken
+-- n units off a list of entries; returns the units taken, and when the newest of them was seen sold
 local function Consume(list, n)
-	local left = n
+	local left, seen = n, nil
 	for _, x in ipairs(list) do
 		if left <= 0 then break end
 		local e = x.e
 		local take = math.min(left, e.n or 1)
 		left = left - take
+		seen = math.max(seen or 0, e.t)
 		if take >= (e.n or 1) then DB().soldWaiting[x.k] = nil
 		else e.price, e.n = e.price and e.price * (e.n - take) / e.n or nil, e.n - take end
 	end
-	return n - left
+	return n - left, seen
 end
 function S.TakeWaiting(id, n, gross)
-	Consume(InOrder(id, n, gross, false), n)
+	return select(2, Consume(InOrder(id, n, gross, false), n))
 end
 function S.WaitingUnits(id, since)
 	local n = 0
@@ -268,7 +281,7 @@ end
 
 -- a sale's profit after the cut and the cost; nil while part of the cost is unknown
 function S.Profit(sale)
-	if sale.unknown then return nil end
+	if sale.unknown or sale.unpriced then return nil end
 	return (sale.gross or 0) - (sale.cut or 0) - (sale.cost or 0)
 end
 
@@ -589,17 +602,15 @@ function S.SpentSince(since)
 	return g
 end
 
--- profit from sales since `since`: after the cut, the mats' cost and lost deposits; and how many units sold with
+-- profit from sales since `since`, paid out or not: after the cut, the mats' cost and lost deposits; and how many units sold with
 -- no known cost (left out of the profit)
 function S.ProfitSince(since)
 	local p, unknown = 0, 0
 	local db = DB()
-	for _, e in ipairs(db.sold) do
-		if (e.t or 0) >= since then
-			if e.unknown then unknown = unknown + e.unknown
-			else p = p + (e.gross or 0) - (e.cut or 0) - (e.cost or 0) end
-		end
-	end
+	S.EachSale(since, function(e)
+		local left = S.Profit(e)
+		if left then p = p + left else unknown = unknown + (e.unknown or e.n) end
+	end)
 	for _, e in ipairs(db.returned) do if (e.t or 0) >= since then p = p - (e.lost or 0) end end
 	return p, unknown
 end
@@ -722,7 +733,7 @@ end
 -- units swallowed the mail, so three crafted sales of 24 Dec 2026 showed up two days late. An entry the tab gave no
 -- price for was never written down as a sale, so its mail is counted.
 function S.TakeBooked(id, n, gross)
-	return Consume(InOrder(id, n, gross, true, true), n)
+	return (Consume(InOrder(id, n, gross, true, true), n))
 end
 
 -- fresh: the list of your auctions was just read, so what is up, or sold with its mail to come, counts as held too
