@@ -4,9 +4,28 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.92.0
+## 0.93.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Sold auctions that are not paid out yet count in the profit figures** (you asked, 2 January).
+
+- **Main window:** Profit/loss, Avg profit and Per craft count a sale as soon as the Auctions tab shows it Sold, at the price it was
+  up at, less the cut and what it cost to make. Sell-thru and My rate did so already; now all five agree. Before, Woolen Boots
+  could read 75% sold with no profit and 0 per craft.
+- **Stats window:** At profit, At loss, % profit, Avg profit, Per craft and its My rate count them too. Sold, Revenue, Cost and
+  Profit still mean gold you have taken; the mail keeps its own column and its own Revenue and Profit line.
+- **No double counting:** taking the mail turns the waiting sale into a paid one. A sale first seen in chat and then on the
+  Auctions tab under another number of the same item was counted twice; now once.
+- **The "buyer has been found" line in chat** is also read when it names the item by a link. Your log never showed one being
+  picked up, so for now expect the figures to move when the Auctions tab is read (each time you open the auction house).
+
+**What to watch for:** a tooltip on the row says how many of its sales are not paid out yet. A sale with no known price or cost
+counts in Sell-thru, not in Profit/loss. Tested in the fake client, not in the game. Saved settings unchanged.
+
+## 0.92.0
+
+Build: b1493e4, https://github.com/usshadowop/crafting_buddy/archive/b1493e45e4f846d5bca83133f755a64dbdfe14c9.zip
 
 **Takes the mats out of your bank when you open it** (you asked, 2 January), the way it buys from a vendor.
 

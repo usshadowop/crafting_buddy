@@ -55,7 +55,7 @@ W.SORT_TEXT = { name = "name", station = "crafting station", cost = "cost a craf
 	costMake = "cost a craft, the reagents you can make made from their own",
 	saved = "the minutes of crafting one craft saves when its reagents are bought (Buy mats) instead of made (Craft mats): an estimate from your own craft times, or the cast's length for what you never made", profit = "profit a craft",
 	margin = "profit margin", rate = "TradeSkillMaster's region sale rate", myRate = "your own sale rate",
-	won = "the share of your sales made at a profit (last 30 days: units sold at a profit / at a loss)", avgProfit = "what a unit you sold left on average, after the cut, its cost and lost deposits (last 30 days)",
+	won = "the share of your sales made at a profit (last 30 days: units sold at a profit / at a loss, the ones not paid out yet too)", avgProfit = "what a unit you sold left on average, after the cut, its cost and lost deposits (last 30 days)",
 	sellThrough = "units sold for each unit crafted, cancellations left out (last 30 days)", perCraft = "net profit for each unit crafted, after the cut, the cost and every lost deposit (last 30 days)", onAH = "how many of yours are up at the auction house" }
 
 -- how many of yours are up at the auction house (Stock.lua: the last list of your auctions, with posts and sales since)

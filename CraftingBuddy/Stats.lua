@@ -8,7 +8,10 @@
 	shows one line per sale in an edit box to copy (ctrl-A, ctrl-C). Ctrl-click a line: the item's price history.
 
 	Stats.MyRate(itemID) is the main window's "My rate" column: of the auctions that ended in the last 30 days, the
-	share that sold (sold / (sold + expired + cancelled)); nil when none ended. Each change goes into the log.
+	share that sold (sold / (sold + expired + cancelled)); nil when none ended.
+
+	(0.93.0) At profit, At loss, % profit, Avg profit, Sell-thru, Per craft and both rates count a sale from the moment it
+	is seen sold; Sold, Revenue, Cost and Profit are of the gold that came, and the mail has its own column and line. Each change goes into the log.
 ]]
 
 local CB = _G.CraftingBuddy
@@ -65,15 +68,10 @@ end)
 -- profit (or even) and at a loss, each sale after the cut and its cost. Units the ledger had no cost for are taken at what
 -- the ones crafted until then cost on average (the craft record); never crafted before the sale: in neither.
 -- avgProfit: what a unit sold left on average, with the deposits lost on listings that came back taken off as well.
-local function CraftCost(id, t)
-	local c, n = 0, 0
-	for _, m in ipairs(S.DB().made) do if m.id == id and m.t <= t and m.cost then c, n = c + m.cost, n + m.n end end
-	return n > 0 and c / n or nil
-end
 local function Tally(r, e)
 	local p = S.Profit(e)
 	if not p then
-		local each = CraftCost(e.id, e.t)
+		local each = S.CraftCost(e.id, e.t)
 		if not each then return end
 		p = (e.gross or 0) - (e.cut or 0) - (e.cost or 0) - each * e.unknown
 	end
@@ -82,18 +80,18 @@ local function Tally(r, e)
 end
 -- (0.84.0, Jon) sellThrough: units sold (in the mail too) for each unit crafted, whatever was cancelled on the way, at most
 -- 1 (some were crafted before the time range). perCraft: the profit of what sold, less every deposit lost, for each unit
--- crafted; units sold whose gold is still in the mail are left out of it. Neither for a part your recipes use up.
+-- crafted. Neither for a part your recipes use up. (0.93.0, Jon) Sold is sold: units whose gold is still in the mail count
+-- in all of these (St.Rows adds them to won, lostN and kept before it calls this).
 local function Share(r, part)
-	local n = r.won + r.lostN
+	local n, sold = r.won + r.lostN, r.sold + r.inMail
 	if n > 0 then
 		r.wonPct = r.won / n
 		-- (units of unknown cost carry their part of the deposits)
-		r.avgProfit = (r.kept - r.lost * n / math.max(n, r.sold)) / n
+		r.avgProfit = (r.kept - r.lost * n / math.max(n, sold)) / n
 	end
 	if r.made > 0 and not part[r.id] then
-		r.sellThrough = math.min(1, (r.sold + r.inMail) / r.made)
-		local of = math.max(r.made - r.inMail, r.sold)
-		if of > 0 and (n > 0 or r.sold == 0) then r.perCraft = ((r.avgProfit and r.avgProfit * r.sold) or -r.lost) / of end
+		r.sellThrough = math.min(1, sold / r.made)
+		if n > 0 or sold == 0 then r.perCraft = ((r.avgProfit and r.avgProfit * sold) or -r.lost) / math.max(r.made, sold) end
 	end
 end
 -- the items a known recipe takes as a reagent: [itemID] = true
@@ -161,6 +159,7 @@ function St.RecordWords(r)
 		out[#out + 1] = ("Sell-through: %d sold of %d crafted (%d%%), cancellations left out.%s"):format(r.sold + r.inMail, r.made, math.floor(r.sellThrough * 100 + 0.5),
 			r.perCraft and (" Net profit for each one crafted: %s, every lost deposit taken off."):format(St.Signed(r.perCraft)) or "")
 	end
+	if r.inMail > 0 and #out > 0 then out[#out + 1] = ("%d of them sold but not paid out yet, counted here."):format(r.inMail) end
 	return #out > 0 and table.concat(out, " ") or nil
 end
 function St.PctText(p) return p and ("%s%d%%|r"):format(St.PctColor(p), math.floor(p * 100 + 0.5)) or "|cff888888-|r" end
@@ -208,8 +207,7 @@ function St.Rows(days)
 		tot.inMail = tot.inMail + r.inMail
 		if r.pending then tot.pending = tot.pending + r.pending elseif r.inMail > 0 then tot.pendingUnknown = tot.pendingUnknown + r.inMail end
 		r.avg = r.sold > 0 and r.gross / r.sold or nil
-		r.rate = r.posted > 0 and math.min(1, r.sold / r.posted) or nil
-		Share(r, part)
+		r.rate = r.posted > 0 and math.min(1, (r.sold + r.inMail) / r.posted) or nil
 		-- (0.85.0) units of unknown cost taken at the average craft cost (Tally) count as known; what is left has none
 		r.unknown = r.sold - r.won - r.lostN
 		if r.unknown == 0 then r.cost = r.net - r.kept end
@@ -217,8 +215,14 @@ function St.Rows(days)
 		tot.net, tot.cost, tot.lost, tot.sold = tot.net + r.net, tot.cost + r.cost, tot.lost + r.lost, tot.sold + r.sold
 		tot.unknown = tot.unknown + r.unknown
 		tot.won, tot.lostN = tot.won + r.won, tot.lostN + r.lostN
-		-- (an item with some units of unknown cost: the profit of the others)
-		tot.profit = tot.profit + (r.profit or (r.avgProfit and r.avgProfit * (r.won + r.lostN)) or 0)
+		-- (an item with some units of unknown cost: the profit of the others, with their part of the deposits)
+		local known = r.won + r.lostN
+		tot.profit = tot.profit + (r.profit or (known > 0 and r.kept - r.lost * known / r.sold) or 0)
+		-- (0.93.0, Jon) the gold columns and the totals above are of the gold that came; the shares and averages count
+		-- what has sold and is not paid out yet as well
+		local w = waiting[r.id]
+		if w then r.won, r.lostN, r.kept = r.won + w.won, r.lostN + w.lostN, r.kept + w.kept end
+		Share(r, part)
 	end
 	return list, tot
 end
@@ -352,7 +356,7 @@ local function Row(i)
 		local words = St.RecordWords(r)
 		if words then GameTooltip:AddLine(words, 0.8, 0.8, 0.8, true) end
 		if r.inMail > 0 then
-			GameTooltip:AddLine(("%d more sold, gold still in the mail: counted as Sold once you take it%s."):format(r.inMail,
+			GameTooltip:AddLine(("%d more sold, gold still in the mail: in the shares and averages already, in Sold, Revenue and Profit once you take it%s."):format(r.inMail,
 				(", revenue about " .. Money(r.mailNet or 0)) .. (r.pending and (", profit about " .. St.Signed(r.pending)) or "")), 0.4, 1, 0.4, true)
 		end
 		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no known cost and are left out of the profit: /cb cost <item> <price> sets one."):format(r.unknown), 1, 0.6, 0.2, true) end
@@ -416,7 +420,7 @@ function St.Draw()
 	sui.total:SetText(RangeText() .. ": " .. St.SoldText(tot))
 	sui.mail:SetText(St.MailText(tot))
 	sui.note:SetText(#list == 0 and "Nothing yet: sales are recorded when you take their gold from the mail, posts when the house takes them." or
-		"Sold counts when you take the gold from the mail; In mail is sold, gold on its way (the Auctions tab, or the buyer-found line in chat).")
+		"Sold, Revenue and Profit: gold taken from the mail. In mail: sold, gold on its way; At profit to Per craft count it already.")
 end
 St.Redraw = UI.Throttled(function() St.Draw() end, 0.2)
 CB.On("CB_SALES", function() St.Forget(); St.Redraw(); if CB.Window.Refresh then CB.Window.Refresh() end end)

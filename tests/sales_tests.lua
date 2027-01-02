@@ -89,10 +89,18 @@ do
 	CB.Fire("CB_SALES", GLOVES)
 	r = St.Record(GLOVES)
 	check(r.sellThrough == 0.5 and math.abs(r.perCraft - r.avgProfit * 4 / 8) < 0.01, "4 of 8 crafted sold, the profit over all 8: " .. tostring(r.perCraft))
+	local was = r
 	S.DB().soldWaiting.x = { id = GLOVES, n = 2, t = time(), price = 30000 }
 	CB.Fire("CB_SALES", GLOVES)
 	r = St.Record(GLOVES)
-	check(r.sellThrough == 0.75 and math.abs(r.perCraft - r.avgProfit * 4 / 6) < 0.01, "2 more in the mail: sold, their gold not counted yet")
+	local each = CB.House.Net(15000) - (L.GetCost(GLOVES) or S.CraftCost(GLOVES, time()))
+	check(r.sellThrough == 0.75 and r.won == was.won + (each >= 0 and 2 or 0) and r.lostN == was.lostN + (each < 0 and 2 or 0), "(0.93.0) 2 more sold, not paid out yet: counted at a profit or a loss")
+	check(math.abs(r.avgProfit - (18300 - 10500 + 2 * each - 300 * 5 / 6) / 5) < 0.01 and math.abs(r.perCraft - r.avgProfit * 6 / 8) < 0.01, "and in the average and the profit per craft: " .. r.avgProfit)
+	check(r.sold == was.sold and r.net == was.net and r.profit == was.profit and St.RecordWords(r):find("2 of them sold but not paid out yet", 1, true), "Sold, Revenue and Profit stay the gold that came")
+	S.DB().soldWaiting.x.price = nil
+	CB.Fire("CB_SALES", GLOVES)
+	r = St.Record(GLOVES)
+	check(r.sellThrough == 0.75 and r.won == was.won and r.lostN == was.lostN, "no price known: sold, neither at a profit nor at a loss")
 	S.DB().soldWaiting.x = nil
 	local keep = S.DB().sold
 	S.DB().sold = {}
@@ -401,6 +409,20 @@ do
 	C_AuctionHouse.IsThrottledMessageSystemReady, C_AuctionHouse.GetNumOwnedAuctions, C_AuctionHouse.GetOwnedAuctionInfo = ready, num, info
 	G.open, G.answered, S.DB().made = openWas, answeredWas, made
 	CB.Char().onAH, CB.Char().ownedSeen, CB.db.ledger.lots[GLOVES], S.short = {}, {}, nil, {}
+end
+
+print("== (0.93.0) a sale guessed from chat, then named by the tab under another number, is one sale")
+do
+	local waiting, owned = S.DB().soldWaiting, S.owned
+	S.DB().soldWaiting = {}
+	S.owned = { [51] = { id = GLOVES, n = 1, price = 30000 } }
+	S.SoldByChat("|cffffffff|Hitem:" .. GLOVES .. "::::|h[Black Mageweave Gloves]|h|r")
+	check(S.WaitingUnits(GLOVES) == 1 and S.DB().soldWaiting[51], "an item link names the item")
+	S.SeenSold(52, GLOVES, 1, 29000)
+	check(S.WaitingUnits(GLOVES) == 1 and S.DB().soldWaiting[52] and not S.DB().soldWaiting[51], "the tab says it was the other one: still one")
+	S.SeenSold(51, GLOVES, 1, 30000); S.SeenSold(52, GLOVES, 1, 29000)
+	check(S.WaitingUnits(GLOVES) == 2, "both sold: two, however often the tab is read")
+	S.DB().soldWaiting, S.owned = waiting, owned
 end
 
 print("== (0.73.0) a sale is counted once: its mail, what waited for it and what was booked, matched by price")

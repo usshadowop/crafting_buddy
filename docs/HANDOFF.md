@@ -1,10 +1,13 @@
 # Where the last chat left off
 
-**2027-01-02, Crafting Buddy 0.92.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-02, Crafting Buddy 0.93.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.93.0: sales not paid out yet count in won, lostN, avgProfit, perCraft and the Stats window's rate (`S.Waiting` gives won, lostN,
+  kept; `St.Rows` adds them after the totals, which stay gold received). **Open:** the chat line "A buyer has been found" never shows
+  in the owner's log (25 December to 2 January, 130 sale lines); item links are read now, the cause is unproven. **Not yet seen in game.**
 - 0.92.0: the queue's materials are taken out of the bank when it opens (`BankPull.lua`, `bankAuto`, on; `/cb bank`), from the list
   of `C.BankPickups`. **Not yet seen in game:** that `SplitContainerItem` puts the units on the cursor at once.
 - 0.91.0: "Buy mats if within N % of Craft mats" (`buyNear`, off; `buyNearPct`, 10; `P.Near`, decided per recipe in `P.Profit`, followed

@@ -113,31 +113,37 @@ end
 -- A sale the game announces in chat ("A buyer has been found for your auction of X") before the Auctions tab is
 -- read again is keyed "chat<n>"; the next read of the tab, or the mail, replaces it (never two for one sale).
 local chatKeys = 0
-function S.SeenSold(auctionID, id, n, price)
+-- (0.93.0) chat: the sale is known from the chat line only, so which auction it was is a guess (one of several alike).
+-- The entry says so until the tab names the one sold: that one then takes its place, or the sale would count twice.
+function S.SeenSold(auctionID, id, n, price, chat)
 	if not (auctionID and id) or S.Known and not S.Known(id) then return end
 	local w = DB().soldWaiting
-	if w[auctionID] then return end
-	if type(auctionID) ~= "string" then
-		-- the tab names the auction: a chat entry of the same item was this sale
-		for k, e in pairs(w) do if e.chat and e.id == id then w[k] = nil break end end
+	local at = w[auctionID]
+	if at then
+		if not chat then at.chat = nil end -- (the guess was right)
+		return
 	end
-	w[auctionID] = { id = id, n = n or 1, t = time(), price = price, house = CB.House and CB.House.PriceHouse() or nil,
-		chat = type(auctionID) == "string" or nil }
+	local t = time()
+	if not chat then
+		for k, e in pairs(w) do if e.chat and not e.booked and e.id == id then t = e.t; w[k] = nil break end end
+	end
+	w[auctionID] = { id = id, n = n or 1, t = t, price = price, house = CB.House and CB.House.PriceHouse() or nil, chat = chat or nil }
 	CB.Fire("CB_SALES", id, "a sale")
 end
 -- the game's chat line for a sale (ERR_AUCTION_SOLD_S) names the item only: an auction of it you had up, as last
 -- read, is taken as the one sold (the smallest stack when several); with none read, one unit at the usual price
+-- (0.93.0) the name may come as an item link: its ID is read from it
 function S.SoldByChat(itemName)
-	local id = S.IdOf(itemName)
+	local id = tonumber(itemName:match("item:(%d+)")) or S.IdOf(itemName:match("%[(.-)%]") or itemName)
 	if not (id and S.Known(id)) then return end
 	local bk, best
 	for k, a in pairs(S.owned) do if a.id == id and (not best or a.n < best.n) then bk, best = k, a end end
 	if bk then
 		S.owned[bk] = nil
-		S.SeenSold(bk, id, best.n, best.price)
+		S.SeenSold(bk, id, best.n, best.price, true)
 	else
 		chatKeys = chatKeys + 1
-		S.SeenSold("chat" .. chatKeys .. "@" .. time(), id, 1, nil)
+		S.SeenSold("chat" .. chatKeys .. "@" .. time(), id, 1, nil, true)
 	end
 	if CB.Log then CB.Log("sale", "a buyer was found for %s: its gold is on the way by mail", CB.ItemLabel(id)) end
 end
@@ -157,15 +163,22 @@ do
 	end, true)
 
 end
--- sales waiting in the mail since a time, per item: { n, net (after the cut; nil while a price is unknown), cost
--- (nil while the ledger has no cost) }, and the totals
+-- what a unit of an item crafted until t cost on average (the craft record), or nil
+function S.CraftCost(id, t)
+	local c, n = 0, 0
+	for _, m in ipairs(DB().made) do if m.id == id and m.t <= t and m.cost then c, n = c + m.cost, n + m.n end end
+	return n > 0 and c / n or nil
+end
+-- sales waiting in the mail since a time, per item: { n, net (after the cut), cost, unpriced, uncosted (units with no
+-- price, no cost) }, and the totals. (0.93.0) won, lostN: the units that sold at a profit and at a loss, kept: what they
+-- leave; only sales whose price is known (a price guessed from today's listings decides nothing).
 function S.Waiting(since)
 	local by, tot = {}, { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }
 	for k, e in pairs(DB().soldWaiting) do
 		if time() - e.t > 31 * 86400 then DB().soldWaiting[k] = nil
 		elseif not e.booked and e.t >= (since or 0) then
 			local r = by[e.id]
-			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0 }; by[e.id] = r end
+			if not r then r = { n = 0, net = 0, cost = 0, unpriced = 0, uncosted = 0, won = 0, lostN = 0, kept = 0 }; by[e.id] = r end
 			r.n = r.n + e.n
 			local price = e.price
 			if not price then
@@ -174,7 +187,12 @@ function S.Waiting(since)
 				price = u and u * e.n or nil
 			end
 			if price then r.net = r.net + CB.House.Net(price, e.house) else r.unpriced = r.unpriced + e.n end
-			local c = L.GetCost(e.id)
+			local c = L.GetCost(e.id) or S.CraftCost(e.id, e.t)
+			if e.price and c then
+				local p = CB.House.Net(e.price, e.house) - c * e.n
+				if p >= 0 then r.won = r.won + e.n else r.lostN = r.lostN + e.n end
+				r.kept = r.kept + p
+			end
 			if c then r.cost = r.cost + c * e.n else r.uncosted = r.uncosted + e.n end
 		end
 	end
