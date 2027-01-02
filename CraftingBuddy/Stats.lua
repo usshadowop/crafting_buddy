@@ -115,14 +115,37 @@ local function Parts()
 end
 -- one item's line over the last 30 days, for the main window, or nil when nothing was crafted, listed or sold: every
 -- item is worked out at once and kept until a sale, post, craft or return changes it
-local record, recordAt
+local record, recordAt, recordTot
 function St.Record(id)
 	if not (CB.db and id) then return nil end
 	if not record or time() - recordAt > 60 then
 		record, recordAt = {}, time()
-		for _, r in ipairs((St.Rows(St.RATE_DAYS))) do record[r.id] = r end
+		local list, tot = St.Rows(St.RATE_DAYS)
+		recordTot = tot
+		for _, r in ipairs(list) do record[r.id] = r end
 	end
 	return record[id]
+end
+-- (0.85.0, Jon: "say profit where its profit and revenue where its revenue") The totals in words. Revenue: what came in
+-- after the cut; Profit: that less the cost and the lost deposits. short: for the crafting window.
+function St.SoldText(tot, short)
+	local known = tot.won + tot.lostN
+	local share = (not short and known > 0) and (", %d at a profit and %d at a loss (%d%%)"):format(tot.won, tot.lostN, math.floor(tot.won / known * 100 + 0.5)) or ""
+	return ("%s|cffffd100Revenue|r %s%s, |cffffd100Profit|r %s%s"):format(short and "" or ("%d sold%s. "):format(tot.sold, share), Money(tot.net),
+		short and "" or " after the cut", St.Signed(tot.profit), (not short and tot.unknown > 0) and (" (%d units of unknown cost left out of the profit)"):format(tot.unknown) or "")
+end
+function St.MailText(tot, short)
+	if tot.inMail <= 0 then return "|cff888888In the mail: nothing sold is waiting.|r" end
+	local revenue = (tot.mailNet > 0 or tot.mailUnpriced == 0) and "about " .. Money(tot.mailNet) or "?"
+	local profit = (tot.pending ~= 0 or tot.pendingUnknown == 0) and "about " .. St.Signed(tot.pending) or "?"
+	return ("|cff60ff60In the mail:|r %d sold, |cffffd100Revenue|r %s%s, |cffffd100Profit|r %s%s"):format(tot.inMail, revenue, short and "" or " after the cut", profit,
+		(not short and tot.pendingUnknown > 0) and (" (%d units of unknown price or cost left out of the profit)"):format(tot.pendingUnknown) or "")
+end
+-- one line for the crafting window: the last 30 days, and the mail
+function St.ShortText()
+	St.Record(0)
+	if not recordTot then return "" end
+	return ("%d days: %s    %s"):format(St.RATE_DAYS, St.SoldText(recordTot, true), St.MailText(recordTot, true))
 end
 function St.Forget() record = nil end
 -- "12/1 92%", green from 90% up, red under half
@@ -180,25 +203,30 @@ function St.Rows(days)
 			Tally(r, e)
 		end
 	end
+	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0, inMail = 0, pending = 0, pendingUnknown = 0, won = 0, lostN = 0, mailNet = 0, mailUnpriced = 0 }
 	local waiting, part = S.Waiting(since), Parts()
 	for id, w in pairs(waiting) do
 		local r = row(id)
-		r.inMail = w.n
+		r.inMail, r.mailNet = w.n, w.net
+		tot.mailNet, tot.mailUnpriced = tot.mailNet + w.net, tot.mailUnpriced + w.unpriced
 		if w.unpriced == 0 and w.uncosted == 0 then r.pending = w.net - w.cost end
 	end
-	local tot = { net = 0, cost = 0, lost = 0, profit = 0, sold = 0, unknown = 0, inMail = 0, pending = 0, pendingUnknown = 0, won = 0, lostN = 0 }
 	for _, r in ipairs(list) do
 		tot.inMail = tot.inMail + r.inMail
 		if r.pending then tot.pending = tot.pending + r.pending elseif r.inMail > 0 then tot.pendingUnknown = tot.pendingUnknown + r.inMail end
 		r.avg = r.sold > 0 and r.gross / r.sold or nil
 		local tried = r.posted - (CB.S().rateCancels == false and r.cancelled or 0)
 		r.rate = tried > 0 and math.min(1, r.sold / tried) or nil
+		Share(r, part)
+		-- (0.85.0) units of unknown cost taken at the average craft cost (Tally) count as known; what is left has none
+		r.unknown = r.sold - r.won - r.lostN
+		if r.unknown == 0 then r.cost = r.net - r.kept end
 		r.profit = r.unknown == 0 and (r.net - r.cost - r.lost) or nil
 		tot.net, tot.cost, tot.lost, tot.sold = tot.net + r.net, tot.cost + r.cost, tot.lost + r.lost, tot.sold + r.sold
 		tot.unknown = tot.unknown + r.unknown
-		Share(r, part)
 		tot.won, tot.lostN = tot.won + r.won, tot.lostN + r.lostN
-		if r.profit then tot.profit = tot.profit + r.profit end
+		-- (an item with some units of unknown cost: the profit of the others)
+		tot.profit = tot.profit + (r.profit or (r.avgProfit and r.avgProfit * (r.won + r.lostN)) or 0)
 	end
 	return list, tot
 end
@@ -221,7 +249,7 @@ end
 -- The window
 -------------------------------------------------------------------------------
 
-local SW, ROWS, ROW_H, ROWS_Y = 1322, 16, 18, -70
+local SW, ROWS, ROW_H, ROWS_Y = 1322, 16, 18, -86
 local win = UI.Window("CraftingBuddyStats", { title = "Sales and profit", width = SW, height = -ROWS_Y + ROWS * ROW_H + 70, x = 0, y = -40 })
 win:EnableMouseWheel(true)
 St.frame = win
@@ -237,7 +265,7 @@ St.COLS = {
 	{ key = "returned", text = "Back", x = 420, w = 45, j = "RIGHT" },
 	{ key = "avg", text = "Avg price", x = 470, w = 80, j = "RIGHT" },
 	{ key = "rate", text = "My rate", x = 555, w = 50, j = "RIGHT" },
-	{ key = "net", text = "After cut", x = 610, w = 80, j = "RIGHT" },
+	{ key = "net", text = "Revenue", x = 610, w = 80, j = "RIGHT" },
 	{ key = "cost", text = "Cost", x = 695, w = 80, j = "RIGHT" },
 	{ key = "lost", text = "Deposits", x = 780, w = 60, j = "RIGHT" },
 	{ key = "profit", text = "Profit", x = 845, w = 90, j = "RIGHT" },
@@ -264,6 +292,9 @@ do
 	sui.total = UI.Text(win, "GameFontHighlight", "TOPLEFT", 132, -34, "")
 	sui.total:SetPoint("RIGHT", win, "RIGHT", -12, 0)
 	sui.total:SetJustifyH("LEFT")
+	sui.mail = UI.Text(win, "GameFontHighlight", "TOPLEFT", 132, -50, "")
+	sui.mail:SetPoint("RIGHT", win, "RIGHT", -12, 0)
+	sui.mail:SetJustifyH("LEFT")
 	for _, c in ipairs(St.COLS) do
 		local h = CreateFrame("Button", nil, win)
 		h:SetSize(c.w, 16)
@@ -326,10 +357,10 @@ local function Row(i)
 		if words then GameTooltip:AddLine(words, 0.8, 0.8, 0.8, true) end
 		if r.inMail > 0 then
 			GameTooltip:AddLine(("%d more sold, gold still in the mail: counted as Sold once you take it%s."):format(r.inMail,
-				r.pending and (", should bring about " .. Money(r.pending)) or ""), 0.4, 1, 0.4, true)
+				(", revenue about " .. Money(r.mailNet or 0)) .. (r.pending and (", profit about " .. St.Signed(r.pending)) or "")), 0.4, 1, 0.4, true)
 		end
-		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no cost in the ledger: /cb cost <item> <price> sets one. At profit, At loss and the averages take what crafting it cost on average."):format(r.unknown), 1, 0.6, 0.2, true) end
-		GameTooltip:AddLine("Profit = after the cut - cost (first in, first out) - deposits lost on returned auctions (an estimate).", 0.7, 0.7, 0.7, true)
+		if r.unknown > 0 then GameTooltip:AddLine(("%d of the units sold have no known cost and are left out of the profit: /cb cost <item> <price> sets one."):format(r.unknown), 1, 0.6, 0.2, true) end
+		GameTooltip:AddLine("Revenue = what came in after the cut. Profit = revenue - cost (first in, first out) - deposits lost on returned auctions (an estimate).", 0.7, 0.7, 0.7, true)
 		GameTooltip:AddLine("Ctrl-click: price history.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)
@@ -383,16 +414,8 @@ function St.Draw()
 			row:Hide()
 		end
 	end
-	local inMail = ""
-	if tot.inMail > 0 then
-		inMail = ("; |cff60ff60%d sold, in the mail|r"):format(tot.inMail)
-		if tot.pending ~= 0 or tot.pendingUnknown == 0 then inMail = inMail .. (" (about %s more once taken%s)"):format(Money(tot.pending),
-			tot.pendingUnknown > 0 and (", %d units unpriced"):format(tot.pendingUnknown) or "") end
-	end
-	local known = tot.won + tot.lostN
-	local share = known > 0 and (", %d at a profit and %d at a loss (%d%%)"):format(tot.won, tot.lostN, math.floor(tot.won / known * 100 + 0.5)) or ""
-	sui.total:SetText(("%s: %d sold%s, %s after the cut, profit %s%s%s"):format(RangeText(), tot.sold, share, Money(tot.net), Money(tot.profit),
-		tot.unknown > 0 and (" (%d units with no cost left out)"):format(tot.unknown) or "", inMail))
+	sui.total:SetText(RangeText() .. ": " .. St.SoldText(tot))
+	sui.mail:SetText(St.MailText(tot))
 	sui.note:SetText(#list == 0 and "Nothing yet: sales are recorded when you take their gold from the mail, posts when the house takes them." or
 		"Sold counts when you take the gold from the mail; In mail is sold, gold on its way (the Auctions tab, or the buyer-found line in chat).")
 end

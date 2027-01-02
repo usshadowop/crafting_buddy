@@ -703,7 +703,7 @@ end
 -------------------------------------------------------------------------------
 
 local CW, ROWS, ROW_H, ROWS_Y = 700, 12, 18, -92
-local win = UI.Window("CraftingBuddyCrafter", { title = "Crafting: what the queue makes", width = CW, height = -ROWS_Y + ROWS * ROW_H + 40, x = 200, y = 60 })
+local win = UI.Window("CraftingBuddyCrafter", { title = "Crafting: what the queue makes", width = CW, height = -ROWS_Y + ROWS * ROW_H + 58, x = 200, y = 60 })
 win:EnableMouseWheel(true)
 C.frame = win
 local cui = { rows = {}, offset = 0 }
@@ -746,6 +746,10 @@ do
 	parts:SetPoint("BOTTOMLEFT", 10, 10)
 	cui.parts = parts
 	cui.hint = UI.Text(win, "GameFontDisableSmall", "BOTTOMLEFT", 190, 16, "Click a line to craft all of it.")
+	-- (0.85.0, Jon) the revenue and profit of Sales and profit, in short (Stats.lua)
+	cui.money = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 36, "")
+	cui.money:SetPoint("RIGHT", win, "RIGHT", -12, 0)
+	cui.money:SetJustifyH("LEFT"); cui.money:SetWordWrap(false)
 	cui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 142, -30, "")
 	cui.sub = UI.Text(win, "GameFontHighlightSmall", "TOPLEFT", 142, -48, "")
 	for _, fs in ipairs({ cui.next, cui.sub }) do
@@ -810,6 +814,7 @@ end
 function C.Draw()
 	if not (CB.db and win:IsShown()) then return end
 	cui.parts:SetChecked(CB.S().craftParts and true or false)
+	cui.money:SetText(CB.Stats and CB.Stats.ShortText and CB.Stats.ShortText() or "")
 	local t0, why, closed = C.Next()
 	local tasks = C.tasks
 	cui.offset = math.max(0, math.min(cui.offset, #tasks - ROWS))
@@ -874,6 +879,7 @@ C.Redraw = UI.Throttled(function() C.Draw() end, 0.15)
 CB.Every(1, function() if C.frame:IsShown() and C.last and C.last.done < C.last.n then C.Redraw() end end) -- (the time left ticks down)
 CB.On("CB_RECIPES", function() C.Redraw() end)
 CB.On("CB_PRICES", function() C.Redraw() end)
+CB.On("CB_SALES", function() C.Redraw() end)
 CB.On("CB_OPTIONS", function() C.ApplyWheel() end)
 CB.On("BAG_UPDATE_DELAYED", function() C.Redraw() end)
 CB.On("CB_CRAFTED", function() C.Redraw(); CB.After(0.4, function() C.Redraw() end) end) -- (each craft: the Left column counts down)

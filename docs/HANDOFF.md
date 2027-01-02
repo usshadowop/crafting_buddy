@@ -1,10 +1,12 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.84.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.85.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.85.0: Revenue and Profit by name for sales and mail (`St.SoldText`, `St.MailText`; `St.ShortText` at the bottom of the crafting
+  window); the profit total leaves out units of unknown cost, not whole items. **Not yet seen in game.**
 - 0.84.0: units sold at a profit / at a loss, the share, the average profit, sell-through and net profit a craft
   (`Share` in Stats.lua, per row of `St.Rows`; `St.Record` keeps the 30-day rows for the main window until CB_SALES); columns
   `won`, `avgProfit`, `sellThrough`, `perCraft`. 0.79.0's repair ran in the owner's file. **Not yet seen in game.**

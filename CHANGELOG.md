@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.84.0
+## 0.85.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Revenue and Profit by name, for what sold and for what waits in the mail** (you asked, 1 January).
+
+- **Sales and profit (Stats button), two lines at the top.** The first: units sold, Revenue and Profit over the range you pick.
+  The second, "In the mail": units sold whose gold you have not taken yet, with their Revenue and Profit.
+- **The Crafting window has both in short** at its bottom: the last 30 days, and the mail.
+- Revenue is what comes in after the auction house's cut. Profit is that less what the items cost and the deposits lost. The
+  "After cut" column is now called Revenue.
+- **Altered: the Profit total is fuller.** One sale of unknown cost used to leave the whole item out of it. Now only that unit
+  is left out, or taken at what crafting the item cost on average, as 0.84.0 does for the averages.
+
+What to watch for: Revenue also has the goods that were never crafted (Runecloth, say); their cost is not known here, so they
+are in the Revenue and not in the Profit. The mail's figures are "about": they come from the prices you listed at. Tested in
+the fake client and on a copy of your saved file, not in the game. Saved settings did not change.
+
+## 0.84.0
+
+Build: 0211d16, https://github.com/usshadowop/crafting_buddy/archive/0211d16ed64beab90996c67ca8c0da771f717987.zip
 
 **Sold at a profit or at a loss, average profit, sell-through and net profit a craft** (you asked, 1 January), so an item that
 sells well after many cancellations stands out from one that does not sell.
