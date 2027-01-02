@@ -294,6 +294,7 @@ function Po.Build()
 				if m and not ok then l.status = "hold" end
 			end
 		end
+		CB.Handover.NoteVendor(l) -- (0.95.0) a "vendor" verdict is kept for Item Sniper's Sell to vendor window (Leftovers.lua)
 		-- (0.73.4) due, but the auction house does not take it from the bags, or has just refused it
 		if l.status == "post" and G.open and not (Po.inflight and Po.inflight.id == id) then
 			local loc, no = Po.Where(id)

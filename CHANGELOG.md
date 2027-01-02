@@ -4,9 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.94.0
+## 0.95.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**What the Selling window marks "vendor" can be sold from Item Sniper's vendor list** (you asked, 2 January; needs Item Sniper
+1.199.0).
+
+- **Remembered:** an item the Selling window says "vendor" for (after the cut it brings no more than a vendor pays) is kept in mind,
+  so it is on Item Sniper's Sell to vendor window at any vendor. Open it with the new Sniper Vendor button on the vendor's window.
+- **Your queue keeps its share:** only crafted or added units the queue does not need are offered.
+- **Forgotten** as soon as the Selling window gives the item another verdict.
+
+**What to watch for:** nothing changes in Crafting Buddy's own windows, and nothing is sold without your press. Tested in the fake
+client, not in the game. Saved settings: one new table (`vendorGoods`); nothing else changed.
+
+## 0.94.0
+
+Build: 8e98c23, https://github.com/usshadowop/crafting_buddy/archive/8e98c23097294f418204671a4317ef0887dcdc67.zip
 
 **Every sales figure counts an auction as sold once it has sold, paid out or not** (you asked, 2 January).
 

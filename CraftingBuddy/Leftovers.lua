@@ -23,6 +23,11 @@
 	  Never listed: what binds when picked up, vendor goods (thread, dye), what the ledger does not know.
 	* What the queue keeps (Lo.Kept) is every reagent of the crafts still to make, and of the parts to make first for
 	  them. A recipe held because it no longer pays keeps nothing (Recipes.lua, R.Held), as everywhere else.
+	* CraftingBuddy.VendorGoods() (0.95.0): what the Selling window last said "vendor" for (after the cut it brings no more
+	  than a vendor pays), for Item Sniper's Sell to vendor window. Remembered in CraftingBuddyDB.vendorGoods[id] =
+	  { t, low, price, net, cut, vendor } (Lo.NoteVendor, from Post.lua's Po.Build), so it is there at a vendor far from the
+	  auction house; the next verdict that is not "vendor" takes it off. A row is that and id, n: crafted or added units
+	  in the bags that the queue does not need. Nothing while Crafting Buddy is paused.
 	* "Sell in Item Sniper" on the Crafting and the Selling window, and /cb leftovers: ItemSniper.ShowLeftovers(); a
 	  second click closes the window. The buttons show only with an Item Sniper that has it.
 ]]
@@ -138,6 +143,38 @@ function Lo.Rows()
 	return rows
 end
 function CB.Leftovers() return Lo.Rows() end -- (the call Item Sniper makes)
+
+-- a Selling line's verdict (Post.lua): "vendor" is remembered, "read" (no fresh price) says nothing, others forget it
+function Lo.NoteVendor(l)
+	local db = CB.db
+	if l.status == "read" then return end
+	if l.status ~= "vendor" then
+		if db.vendorGoods then db.vendorGoods[l.id] = nil end
+		return
+	end
+	db.vendorGoods = db.vendorGoods or {}
+	db.vendorGoods[l.id] = { t = time(), low = l.low, price = l.price, net = math.floor(CB.House.Net(l.price)), cut = CB.House.Cut(), vendor = l.vendor }
+end
+
+function CB.VendorGoods()
+	local rows = {}
+	local db = CB.db
+	if not db or not db.vendorGoods or CB.UserPaused() then return rows end
+	local part, kept -- (worked out only when one is in the bags)
+	for id, e in pairs(db.vendorGoods) do
+		local have = CB.InBags(id)
+		if have > 0 and not CB.Post.IsRemoved(id) then
+			if not part then
+				part, kept = {}, Lo.Kept()
+				R.Each(function(_, rec) for _, r in ipairs(rec.reagents or {}) do if r.id then part[r.id] = true end end end)
+			end
+			local n = math.min(L.Crafted(id, nil, not part[id]), have - (kept[id] or 0))
+			if n > 0 then rows[#rows + 1] = { id = id, n = n, t = e.t, low = e.low, price = e.price, net = e.net, cut = e.cut, vendor = e.vendor } end
+		end
+	end
+	table.sort(rows, function(a, b) return a.id < b.id end)
+	return rows
+end
 
 -------------------------------------------------------------------------------
 -- The way over: the buttons and /cb leftovers

@@ -72,6 +72,23 @@ do
 	it.sellPrice = 4900
 	l = line(BOLT)
 	check(l.status == "vendor" and l.floor == math.ceil(4901 / 0.95), "after the cut no more than a vendor pays: not posted")
+	-- (0.95.0) the verdict, kept for Item Sniper's Sell to vendor window
+	local function goods() for _, g in ipairs(CB.VendorGoods()) do if g.id == BOLT then return g end end end
+	local g = goods()
+	check(g and g.n == l.n and g.vendor == 4900 and g.price == l.price and g.net <= 4900 and g.net == math.floor(g.net) and g.cut == 5 and g.low == l.low and g.t == time(), "VendorGoods: the bolts, as many as are for sale, with what it was judged by")
+	local now = CB.prices.faction.now[BOLT]
+	local read = Po.readAt[BOLT]
+	now.t, Po.readAt[BOLT] = time() - 86400, nil
+	check(line(BOLT).status == "read" and goods() ~= nil, "no fresh price (away from the auction house): still remembered")
+	now.t, Po.readAt[BOLT] = time(), read
+	W.setBag(BOLT, 0)
+	check(goods() == nil, "none in the bags: no row")
+	W.setBag(BOLT, 10)
+	CB.S().paused = true
+	check(goods() == nil, "paused: nothing is offered")
+	CB.S().paused = nil
+	it.sellPrice = 10
+	check(line(BOLT).status == "post" and goods() == nil, "due at the auction house after all: forgotten")
 	it.sellPrice = was
 	ah.listings[BOLT] = { { unitPrice = 6000, quantity = 20 } }
 	CB.prices.faction.now[BOLT] = { low = 6000, qty = 20, t = time() }

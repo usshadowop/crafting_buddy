@@ -1,10 +1,12 @@
 # Where the last chat left off
 
-**2027-01-02, Crafting Buddy 0.94.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-02, Crafting Buddy 0.95.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.95.0 (with Item Sniper 1.199.0): a "vendor" verdict is remembered (`Lo.NoteVendor`, `CraftingBuddyDB.vendorGoods`) and offered to
+  Item Sniper's Sell to vendor window (`CraftingBuddy.VendorGoods()`, Leftovers.lua). **Not yet seen in game.**
 - 0.94.0 / 0.93.0: every sales figure counts a sale once seen sold, paid or not (Jon): all read `S.EachSale`, never `DB().sold` alone. A
   sale whose mail is taken keeps the time it was seen sold. **Open:** the chat line "A buyer has been found" never shows
   in the owner's log (25 December to 2 January, 130 sale lines); item links are read now, the cause is unproven. **Not yet seen in game.**
