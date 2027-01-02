@@ -37,6 +37,7 @@ end
 
 -- the list: { id, name }, by name. unnamed: the game has yet to send a name
 function HL.Build()
+	if CB.BestHours and CB.BestHours.on then return CB.BestHours.List(ui.filter) end
 	local out, unnamed = {}, false
 	local house = H.HouseTable()
 	local set = ui.kind ~= "all" and Kinds()[ui.kind]
@@ -84,11 +85,14 @@ local function Row(i)
 	row.price:SetWidth(76)
 	row.price:SetJustifyH("RIGHT")
 	row.price:SetWordWrap(false)
-	row:SetScript("OnClick", function(self) if self.id then H.Show(self.id) end end)
+	row:SetScript("OnClick", function(self)
+		if self.recipeID then CB.BestHours.Select(self.recipeID) elseif self.id then H.Show(self.id) end
+	end)
 	row:SetScript("OnEnter", function(self)
 		if not self.id then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(CB.ItemLabel(self.id))
+		if self.recipeID then CB.BestHours.RowTip(self.recipeID) GameTooltip:Show() return end
 		local r, web = Newest(self.id)
 		if r then GameTooltip:AddLine(("Lowest %s, %d listed, read %s ago%s."):format(r.low and CB.Money(r.low) or "none", r.qty or 0, CB.Ago(r.t), web and " by the AH data feed" or ""), 1, 1, 1, true) end
 		GameTooltip:AddLine("A click shows its price history.", 0.6, 0.6, 0.6, true)
@@ -110,12 +114,16 @@ UI.Tip(search, "Search: only the items whose name has this in it.")
 ui.search = search
 
 local kind = UI.Button(win, "CraftingBuddyHistoryKind", KIND_TEXT.all, 80, function()
+	if CB.BestHours.on then CB.BestHours.NextKind(); ui.offset = 0; HL.Draw() return end
 	for i, k in ipairs(KINDS) do
 		if k == ui.kind then ui.kind = KINDS[i % #KINDS + 1] break end
 	end
 	ui.offset = 0
 	HL.Draw()
-end, "Which items are listed: All, Crafted (what your recipes make) or Materials (what they use). Click to switch.")
+end, function()
+	if CB.BestHours.on then return CB.BestHours.KIND_TIP end
+	return "Which items are listed: All, Crafted (what your recipes make) or Materials (what they use). Click to switch."
+end)
 kind:SetPoint("TOPLEFT", X + WIDTH - 80, -33)
 ui.kindButton = kind
 
@@ -131,17 +139,17 @@ function HL.Draw()
 	for i = 1, ROWS do
 		local d = ui.list[ui.offset + i]
 		local row = Row(i)
-		row.id = d and d.id
+		row.id, row.recipeID = d and d.id, d and d.recipeID
 		if d then
 			row.name:SetText(d.name)
-			row.price:SetText(PriceText(d.id))
-			if d.id == H.ui.id then row.picked:Show() else row.picked:Hide() end
+			row.price:SetText(d.text or PriceText(d.id))
+			if (d.recipeID and d.recipeID == CB.BestHours.recipeID) or (not d.recipeID and d.id == H.ui.id) then row.picked:Show() else row.picked:Hide() end
 			row:Show()
 		else
 			row:Hide()
 		end
 	end
-	kind:SetText(KIND_TEXT[ui.kind])
+	kind:SetText(CB.BestHours.on and CB.BestHours.KindText() or KIND_TEXT[ui.kind])
 	ui.count:SetText(n == 0 and "No item to show." or n <= ROWS and ("%d item(s)"):format(n)
 		or ("%d-%d of %d (wheel scrolls)"):format(ui.offset + 1, ui.offset + ROWS, n))
 end
@@ -163,6 +171,7 @@ win:SetScript("OnMouseWheel", function(_, delta) ui.offset = ui.offset - delta *
 -- opens on the item shown last, else the first of the list; a second click closes (S30)
 function HL.Toggle()
 	if win:IsShown() then win:Hide() return end
+	if CB.BestHours.on then CB.BestHours.Open() return end -- (the view it was closed on)
 	local id = H.ui.id
 	if not id then local first = HL.Build()[1]; id = first and first.id end
 	if id then H.Show(id) else win:Show(); H.Draw(); HL.Draw() end

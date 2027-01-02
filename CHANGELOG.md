@@ -4,9 +4,31 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.89.0
+## 0.90.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Best hours: when to buy the reagents and when to sell** (you asked, 2 January).
+
+- **Where:** the Best hours button at the top of the Price history window, or `/cb hours [recipe]`. The same button goes back.
+- **The list on the left** has your recipes, the most profit first. The button over it switches between Sold (in the last 30
+  days), Queued and All.
+- **By hour:** the profit a craft, what it sells for, what the reagents cost and each reagent, for every hour of the day in your
+  local time. Green is good for you. Click a reagent for its three weeks.
+- **By weekday:** the profit a craft for each hour of Monday to Sunday.
+- **Under the grid:** the three hours to buy in, the three hours to sell in, and the profit at those times against any hour.
+- **Your own readings come first,** the AH data feed fills the other hours. The house is the one you last opened.
+
+**What to watch for:** nine days of prices are not enough to trust a best hour. Tested on your data, the best hours of half the
+days were no better than any other hour on the other half. The window says "Not proven yet" until a time has held on 80% of at
+least 14 days. Weekdays have been seen once or twice each.
+
+Costs, posting and buying do not use this. Tested in the fake client and on your saved prices, not in the game. Saved settings:
+no change.
+
+## 0.89.0
+
+Build: 0f59737, https://github.com/usshadowop/crafting_buddy/archive/0f5973792177b292dd2d33c2d091628391d8ee62.zip
 
 **The price history fills its grey hours from the AH data feed** (you asked, 1 January).
 

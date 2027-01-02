@@ -182,17 +182,21 @@ local hw = UI.Window("CraftingBuddyHeatMap", { title = "Price history", width = 
 H.frame = hw
 local hui = { cells = {}, mode = "price" }
 H.ui = hui
+-- (0.90.0) everything of the heat map sits on this frame: the Best hours view (BestHours.lua) takes its place
+local grid = CreateFrame("Frame", nil, hw)
+grid:SetAllPoints(hw)
+hui.grid = grid
 
 for h = 0, 23 do
-	local l = UI.Text(hw, "GameFontDisableSmall", "TOPLEFT", GRID_X + h * CELL_W + 4, GRID_Y + 14, ("%02d"):format(h))
+	local l = UI.Text(grid, "GameFontDisableSmall", "TOPLEFT", GRID_X + h * CELL_W + 4, GRID_Y + 14, ("%02d"):format(h))
 	l:SetWidth(CELL_W)
 end
 hui.days = {}
 for row = 1, H.KEEP_DAYS do
-	hui.days[row] = UI.Text(hw, "GameFontDisableSmall", "TOPLEFT", H.LIST_W + 12, GRID_Y - (row - 1) * CELL_H - 1, "")
+	hui.days[row] = UI.Text(grid, "GameFontDisableSmall", "TOPLEFT", H.LIST_W + 12, GRID_Y - (row - 1) * CELL_H - 1, "")
 	hui.cells[row] = {}
 	for h = 0, 23 do
-		local b = CreateFrame("Button", nil, hw)
+		local b = CreateFrame("Button", nil, grid)
 		b:SetSize(CELL_W - 2, CELL_H - 2)
 		b:SetPoint("TOPLEFT", GRID_X + h * CELL_W, GRID_Y - (row - 1) * CELL_H)
 		b.tex = b:CreateTexture(nil, "ARTWORK")
@@ -216,12 +220,12 @@ for row = 1, H.KEEP_DAYS do
 		hui.cells[row][h] = b
 	end
 end
-hui.best = UI.Text(hw, "GameFontHighlightSmall", "BOTTOMLEFT", H.LIST_W + 12, 34, "")
-hui.best:SetPoint("RIGHT", hw, "RIGHT", -12, 0)
+hui.best = UI.Text(grid, "GameFontHighlightSmall", "BOTTOMLEFT", H.LIST_W + 12, 34, "")
+hui.best:SetPoint("RIGHT", grid, "RIGHT", -12, 0)
 hui.best:SetJustifyH("LEFT")
-hui.source = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 50, "")
-hui.legend = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 16, "")
-local modeButton = UI.Button(hw, "CraftingBuddyHeatMode", "Colour: price", 120, function()
+hui.source = UI.Text(grid, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 50, "")
+hui.legend = UI.Text(grid, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 16, "")
+local modeButton = UI.Button(grid, "CraftingBuddyHeatMode", "Colour: price", 120, function()
 	hui.mode = hui.mode == "price" and "qty" or "price"
 	H.Draw()
 end, "Colour the cells by the lowest price of the hour (green cheap, red dear) or by the units listed (green many, red few).")
@@ -233,6 +237,7 @@ local function Ramp(t)
 	t = math.max(0, math.min(1, t))
 	return math.min(1, 2 * t), math.min(1, 2 * (1 - t)), 0.1
 end
+H.Ramp = Ramp
 
 function H.Draw()
 	local id = hui.id
@@ -281,11 +286,12 @@ end
 function H.Show(id)
 	if not id then return end
 	hui.id = id
+	if CB.BestHours then CB.BestHours.Leave() end -- (an item asked for by name or click: its three weeks)
 	hw:Show()
 	H.Draw()
 	if CB.HistoryList then CB.HistoryList.Reveal(id) end
 end
-CB.On("CB_PRICES", function() if hw:IsShown() then H.Draw() end end)
+CB.On("CB_PRICES", function() if hw:IsShown() and grid:IsShown() then H.Draw() end end)
 
 CB.Command("heat", function(rest)
 	local t = CB.Trim(rest)
