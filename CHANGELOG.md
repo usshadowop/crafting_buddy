@@ -4,9 +4,21 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.85.0
+## 0.86.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The Count cancels tick box is gone** (you asked, 1 January), from the main window and the settings: Sell-thru and the profit
+columns already leave cancellations out of the count.
+
+- **My rate** counts cancellations as auctions that did not sell, as it did with the box ticked. Hover a recipe to see it both
+  ways, as before.
+
+Tested in the fake client, not in the game. Saved settings: the tick box's own is removed.
+
+## 0.85.0
+
+Build: 82772fe, https://github.com/usshadowop/crafting_buddy/archive/82772fe1bcf8d8ece8109ff6111dd12fb10ec819.zip
 
 **Revenue and Profit by name, for what sold and for what waits in the mail** (you asked, 1 January).
 

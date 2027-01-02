@@ -9,7 +9,6 @@
 
 	Stats.MyRate(itemID) is the main window's "My rate" column: of the auctions that ended in the last 30 days, the
 	share that sold (sold / (sold + expired + cancelled)); nil when none ended. Each change goes into the log.
-	(0.79.0) The option rateCancels off leaves the cancelled ones out, here and in this window's My rate.
 ]]
 
 local CB = _G.CraftingBuddy
@@ -22,28 +21,22 @@ CB.Stats = St
 St.RANGES = { 7, 30, 90, 0 } -- days; 0: all
 St.RATE_DAYS = 30
 
--- (0.79.0, Jon: "a tickbox ... to count or don't count cancellations for our my rate")
-CB.AddOption({ key = "rateCancels", kind = "check", label = "Count cancellations in My rate", default = true,
-	help = "Ticked: an auction you cancel counts as one that did not sell, also when you cancel only to post it again cheaper. Unticked: My rate looks at sold against expired auctions only. Min rate follows it when it is set to My rate. The posting cost in a craft's profit always counts cancellations, because their deposits are lost either way. Hover a recipe to see both rates.",
-	onChange = function() St.Rebase() end })
-
 -- (0.31.0, Jon) of your auctions of the item that ended in the last 30 days, the share that sold: sales (counted
 -- as soon as the Auctions tab shows them Sold, before the mail), against expired and cancelled ones (a cancel
 -- counts when it is made). Auctions still up do not count either way. nil when none has ended.
--- cancels: count the cancelled ones (true, false); nil: as the option says
+-- cancels: false leaves the cancelled ones out (the tooltips show both; the tick box of 0.79.0 went in 0.86.0, Jon)
 function St.MyRate(id, cancels)
 	if not CB.db or not id then return nil end
-	if cancels == nil then cancels = CB.S().rateCancels ~= false end
 	local since = time() - St.RATE_DAYS * 86400
 	local db = S.DB()
 	local sold = S.WaitingUnits(id, since)
 	for _, s in ipairs(db.sold) do if s.id == id and s.t >= since then sold = sold + s.n end end
 	local gone = 0
-	for _, r in ipairs(db.returned) do if r.id == id and r.t >= since and (cancels or not r.cancel) then gone = gone + r.n end end
+	for _, r in ipairs(db.returned) do if r.id == id and r.t >= since and (cancels ~= false or not r.cancel) then gone = gone + r.n end end
 	if sold + gone <= 0 then return nil end
 	return sold / (sold + gone)
 end
--- the rates the log compares with, worked out again without a log line: the option or a repair changed them, not a sale
+-- the rates the log compares with, worked out again without a log line: a repair changed them, not a sale
 function St.Rebase()
 	if not CB.db then return end
 	local rates = S.DB().rates
@@ -215,8 +208,7 @@ function St.Rows(days)
 		tot.inMail = tot.inMail + r.inMail
 		if r.pending then tot.pending = tot.pending + r.pending elseif r.inMail > 0 then tot.pendingUnknown = tot.pendingUnknown + r.inMail end
 		r.avg = r.sold > 0 and r.gross / r.sold or nil
-		local tried = r.posted - (CB.S().rateCancels == false and r.cancelled or 0)
-		r.rate = tried > 0 and math.min(1, r.sold / tried) or nil
+		r.rate = r.posted > 0 and math.min(1, r.sold / r.posted) or nil
 		Share(r, part)
 		-- (0.85.0) units of unknown cost taken at the average craft cost (Tally) count as known; what is left has none
 		r.unknown = r.sold - r.won - r.lostN

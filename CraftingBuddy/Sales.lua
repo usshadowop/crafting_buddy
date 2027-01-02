@@ -515,7 +515,7 @@ S.MAX_RELISTS = 3
 function S.ListingCost(id)
 	local d = id and S.DepositEach(id)
 	if not d or d <= 0 then return 0 end
-	local r = CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id, true) -- (cancelled ones too, whatever the option says: their deposits are lost)
+	local r = CB.Stats and CB.Stats.MyRate and CB.Stats.MyRate(id)
 	local fails = (not r) and 1 or (r <= 0 and S.MAX_RELISTS) or math.min(S.MAX_RELISTS, (1 - r) / r)
 	return math.floor(d * fails + 0.5)
 end

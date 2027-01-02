@@ -246,11 +246,6 @@ do
 		"Every recipe you know, the ones that lose money too: the filters in this row (Min rate, Min profit, Max cost, station and the tick boxes) are set aside while it is ticked and come back when you untick it. The search still works. Recipes you hid stay hidden (Show hidden), and what binds when picked up is left out: it cannot be sold. Auto mode still goes by the filters.")
 	all:SetPoint("TOPLEFT", 950, -91)
 	ui.showAll = all
-	-- (0.79.0, Jon) the settings hold the same box (Stats.lua)
-	local rc = UI.Check(win, "CraftingBuddyRateCancels", "Count cancels", function(on) CB.Options.Set("rateCancels", on) end,
-		"Count cancellations in My rate: an auction you cancel counts as one that did not sell. Unticked, My rate looks at sold against expired auctions only. Hover a recipe to see both rates.")
-	rc:SetPoint("TOPLEFT", 1030, -91)
-	ui.rateCancels = rc
 
 	-- the headings: a click sorts by the column, a second click turns the order round
 	ui.heads = {}
@@ -843,7 +838,6 @@ function W.Draw()
 	ui.skillUp:SetChecked(s.skillUp and true or false)
 	ui.holdOut:SetChecked(s.holdOut and true or false)
 	ui.showAll:SetChecked(s.showAll and true or false)
-	ui.rateCancels:SetChecked(s.rateCancels ~= false)
 	ui.showHiddenCheck:SetChecked(ui.showHidden and true or false)
 	local nHidden = R.HiddenCount()
 	ui.showHiddenCheck.label:SetText(nHidden > 0 and ("Show hidden (%d)"):format(nHidden) or "Show hidden")

@@ -1,6 +1,6 @@
 # Where the last chat left off
 
-**2027-01-01, Crafting Buddy 0.85.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-01, Crafting Buddy 0.86.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
@@ -23,8 +23,8 @@ that stood here is in its early entries); this file is only what the next chat n
   first request after each opening (TSM's `QueryOwnedAuctions`) got no answer, nor did ten tries of ours. Selling names the
   wait; `G.Answering` (Gate.lua) holds the owned list back (`St.OnOwned`) until a first answer; `S.Restore(true)` puts back
   lots of items that are up. **Open: what blocks it; whether the three lots came back.** **Not yet seen in game.**
-- 0.79.0: `rateCancels` (Stats.lua; the box "Count cancels" on the filter row) and the one-time repair of the returned rows
-  (`S.FIX_RETURNS`, SalesRepair.lua). `S.ListingCost` always counts cancels. **Not yet seen in game.**
+- 0.79.0: the one-time repair of the returned rows (`S.FIX_RETURNS`, SalesRepair.lua; it ran in the owner's file). Its "Count cancels"
+  tick box was taken out again in 0.86.0 (Jon).
 - 0.78.0: a Selling row with none in the bags shows, in grey, what your auctions of it bring (`Po.UpPotential`, Post.lua); the
   totals stay with the bags (Jon's choice). **Not yet seen in game.**
 - 0.77.0: items with none for sale are crafted before more of one that is up and the lowest (`CraftOrder.lua`, asked first by

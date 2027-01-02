@@ -68,6 +68,7 @@ function CB.InitDB()
 	if db.settingsVersion < 3 and s.postLiqPct == 10 then s.postLiqPct = 0 end
 	-- (0.31.0, Jon) auctions run 2 hours to start with: a length left at the old 24-hour default moves to 2
 	if db.settingsVersion < 4 and (tonumber(s.postHours) or 24) == 24 then s.postHours = 2 end
+	s.rateCancels = nil -- (0.86.0: the tick box of 0.79.0 is gone)
 	db.settingsVersion = math.max(db.settingsVersion, 4)
 	CB.db = db
 	CB.prices = CraftingBuddyPricesDB
