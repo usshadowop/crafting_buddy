@@ -31,6 +31,13 @@ local function Containers(kind)
 	return ids
 end
 
+-- every container of the open bank, this character's first (BankPull.lua takes from them)
+function B.Bags()
+	local ids = Containers("Character")
+	if BankType("Account") ~= nil then for _, id in ipairs(Containers("Account")) do ids[#ids + 1] = id end end
+	return ids
+end
+
 local function Read(ids)
 	local t, slots = {}, 0
 	if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return t, 0 end

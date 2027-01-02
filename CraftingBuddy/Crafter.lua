@@ -238,13 +238,13 @@ function C.BankStationItem(station)
 	return nil
 end
 -- what the queue still needs that the bank holds: { { id, n, bank } } and { { station, id } }, the reagents of
--- crafts not held summed over the queue
-function C.BankPickups(tasks, groups)
+-- crafts not held summed over the queue. optional = true: the optional reagents too (BankPull.lua, when they count)
+function C.BankPickups(tasks, groups, optional)
 	local need = {}
 	for _, x in ipairs(tasks or {}) do
 		if not x.held and (x.left or 0) > 0 then
 			for _, r in ipairs(x.rec.reagents or {}) do
-				if not r.opt and (r.n or 0) > 0 then need[r.id] = (need[r.id] or 0) + r.n * x.left end
+				if (optional or not r.opt) and (r.n or 0) > 0 then need[r.id] = (need[r.id] or 0) + r.n * x.left end
 			end
 		end
 	end
@@ -337,6 +337,7 @@ function C.BankText(pick)
 		if p.station then lines[#lines + 1] = ("%s  |cffaaaaaa(the %s its crafts need)|r"):format(CB.ItemLabel(p.id), p.station)
 		else lines[#lines + 1] = ("%d x %s  |cffaaaaaa(%d in the bank)|r"):format(p.n, CB.ItemLabel(p.id), p.bank) end
 	end
+	if CB.S().bankAuto then lines[#lines + 1] = " "; lines[#lines + 1] = "|cff00ff00They are taken out for you when you open it.|r" end
 	return table.concat(lines, "\n")
 end
 function C.ShowBank(pick)

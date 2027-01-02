@@ -1,10 +1,12 @@
 # Where the last chat left off
 
-**2027-01-02, Crafting Buddy 0.91.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
+**2027-01-02, Crafting Buddy 0.92.0** (in the AH Add-Ons project since 2026-12-23). `CHANGELOG.md` is the history (the 0.5.0 handoff
 that stood here is in its early entries); this file is only what the next chat needs.
 
 ## Last done
 
+- 0.92.0: the queue's materials are taken out of the bank when it opens (`BankPull.lua`, `bankAuto`, on; `/cb bank`), from the list
+  of `C.BankPickups`. **Not yet seen in game:** that `SplitContainerItem` puts the units on the cursor at once.
 - 0.91.0: "Buy mats if within N % of Craft mats" (`buyNear`, off; `buyNearPct`, 10; `P.Near`, decided per recipe in `P.Profit`, followed
   by `P.Need` and `B.CostAt`) and the Min saved column (`P.SavedSecs`, `C.TimeAbout`). **Not yet seen in game.**
 - 0.90.0: the Best hours view (`BestHours.lua`, `/cb hours`). On 2 January, with 9 days of the feed, hour of day did not predict

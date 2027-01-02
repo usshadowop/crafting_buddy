@@ -4,9 +4,26 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.91.0
+## 0.92.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Takes the mats out of your bank when you open it** (you asked, 2 January), the way it buys from a vendor.
+
+- **What it takes:** the materials your queued crafts still need and your bags lack, only as many as are missing. Your own bank
+  first, then the account bank. Crafts on hold take nothing. A Spinning Wheel (or other station) a craft waits for comes too.
+  Optional reagents come only while "Count optional reagents" is ticked.
+- **Chat says what it took,** and what is still in the bank if your bags were full.
+- **Switch:** "Take out mats when the bank opens", a new Bank section in the settings. On by default.
+- **By hand:** `/cb bank` while the bank is open, for crafts you queue after opening it.
+- The "Pick up from your bank" pop-up now adds that they are taken out for you.
+
+**What to watch for:** it moves one stack at a time. If you close the bank before it is done, chat says what is left.
+Tested in the fake client, not in the game. Saved settings: one new one, nothing else changed.
+
+## 0.91.0
+
+Build: 1ee126e, https://github.com/usshadowop/crafting_buddy/archive/1ee126e6e376804e85ebac9d0fd445485bd1d75c.zip
 
 **Buy the crafted mats when they cost about the same** (you asked, 2 January).
 
