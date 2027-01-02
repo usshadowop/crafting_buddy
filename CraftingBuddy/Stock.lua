@@ -503,10 +503,14 @@ do
 	local heads = { { "Item", 0, 190 }, { "Keep", 195, 40, "RIGHT" }, { "Held", 240, 40, "RIGHT" }, { "On AH", 285, 45, "RIGHT" },
 		{ "Short", 335, 40, "RIGHT" }, { "", 385, 230 } }
 	St.COLS = heads
-	for _, h in ipairs(heads) do
+	local hs = {}
+	for k, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+		hs[k] = t
 	end
+	sui.columns = select(2, ...).Columns.New({ id = "stock", name = "Stock targets", win = win, y = ROWS_Y + 13, cols = heads, labels = { [6] = "Status" } })
+	sui.columns:Head(hs)
 end
 
 -- an item ID from a name, a link or a number: outputs of this character's recipes
@@ -548,6 +552,7 @@ local function Row(i)
 		sui.name:SetText(CB.ItemName(self.line.id) or tostring(self.line.id))
 		sui.n:SetText(tostring(self.line.target))
 	end)
+	sui.columns:Row(row.cells)
 	sui.rows[i] = row
 	return row
 end

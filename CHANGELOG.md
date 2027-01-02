@@ -4,9 +4,24 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.86.0
+## 0.87.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**Show and hide the columns of every list** (you asked, 1 January; the standard is S34).
+
+- **How:** click the three small yellow bars left of a list's headings, or right-click any heading. A menu opens with a tick per
+  column; "Show all columns" brings everything back.
+- **Where:** the main window, Crafting, Shopping order, Selling, Stock targets, Sales and profit, Activity log, Vendor finder.
+- A hidden column's room goes to the item name, so there is no gap. The name itself always shows.
+- Hiding a column only hides it: sorting, prices, buying and posting work as before, and a hidden Liquidate box keeps its tick.
+- `/cb columns` says what is hidden; `/cb columns reset` shows everything. Kept per account, over a /reload.
+
+Nothing is hidden to start with. Tested in the fake client, not in the game. Saved settings: one new table (`columns`).
+
+## 0.86.0
+
+Build: a47949c, https://github.com/usshadowop/crafting_buddy/archive/a47949cb237c49300b81409d35b0790e5af413e9.zip
 
 **The Count cancels tick box is gone** (you asked, 1 January), from the main window and the settings: Sell-thru and the profit
 columns already leave cancellations out of the count.

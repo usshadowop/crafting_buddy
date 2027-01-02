@@ -760,10 +760,14 @@ do
 	cui.sub:SetJustifyV("TOP")
 	local heads = { { "Recipe", 0, 230 }, { "Left", 240, 50, "RIGHT" }, { "Bags allow", 295, 70, "RIGHT" }, { "", 380, 210 }, { "Time", 596, 80, "RIGHT" } }
 	C.COLS = heads
-	for _, h in ipairs(heads) do
+	local hs = {}
+	for k, h in ipairs(heads) do
 		local l = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		l:SetWidth(h[3]); l:SetJustifyH(h[4] or "LEFT")
+		hs[k] = l
 	end
+	cui.columns = select(2, ...).Columns.New({ id = "crafting", name = "Crafting", win = win, y = ROWS_Y + 13, cols = heads, labels = { [4] = "Status" } })
+	cui.columns:Head(hs)
 end
 
 local function Row(i)
@@ -807,6 +811,7 @@ local function Row(i)
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	cui.columns:Row(row.cells)
 	cui.rows[i] = row
 	return row
 end

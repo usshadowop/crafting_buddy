@@ -14,6 +14,7 @@
 ]]
 
 local CB = _G.CraftingBuddy
+local Columns = select(2, ...).Columns
 local R, P, UI = CB.Recipes, CB.Prices, CB.UI
 local Print, Money = CB.Print, CB.Money
 
@@ -265,6 +266,10 @@ do
 		end
 		ui.heads[#ui.heads + 1] = b
 	end
+	local byKey = {}
+	for _, b in ipairs(ui.heads) do byKey[b.col.key] = b end
+	ui.columns = Columns.New({ id = "recipes", name = "Recipes", win = win, y = ROWS_Y + 13, cols = W.COLS })
+	ui.columns:Head(byKey)
 end
 
 -- (0.46.0) the reagents mode: "cheaper", "buy" or "make", from the two settings
@@ -415,6 +420,7 @@ local function Row(i)
 	end)
 	row:SetScript("OnEnter", function(self) W.RowTooltip(self) end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	ui.columns:Row(setmetatable({ crafts = row.crafts }, { __index = cells }))
 	ui.rows[i] = row
 	return row
 end

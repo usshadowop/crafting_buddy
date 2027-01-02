@@ -374,10 +374,14 @@ do
 	pin:SetPoint("LEFT", nx, "RIGHT", 8, 0)
 	vui.next = UI.Text(win, "GameFontHighlight", "TOPLEFT", 12, -60, "")
 	vui.next:SetPoint("RIGHT", win, "RIGHT", -12, 0); vui.next:SetJustifyH("LEFT"); vui.next:SetWordWrap(false)
-	for _, h in ipairs({ { "Item", 0, 170 }, { "Need", 175, 40, "RIGHT" }, { "Sold by (nearest first)", 225, 310 } }) do
+	local heads, hs = { { "Item", 0, 170 }, { "Need", 175, 40, "RIGHT" }, { "Sold by (nearest first)", 225, 310 } }, {}
+	for k, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+		hs[k] = t
 	end
+	vui.columns = select(2, ...).Columns.New({ id = "vendors", name = "Vendor finder", win = win, y = ROWS_Y + 13, cols = heads })
+	vui.columns:Head(hs)
 end
 
 local function Row(i)
@@ -391,6 +395,7 @@ local function Row(i)
 		fs:SetPoint("LEFT", c[1], 0); fs:SetWidth(c[2]); fs:SetJustifyH(c[3] or "LEFT"); fs:SetWordWrap(false)
 		row.cells[k] = fs
 	end
+	vui.columns:Row(row.cells)
 	vui.rows[i] = row
 	return row
 end

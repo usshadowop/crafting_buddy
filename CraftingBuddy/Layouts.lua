@@ -245,6 +245,13 @@ function L.Toggle() if win:IsShown() then win:Hide() else win:Show() end end
 CB.Window.AddButton("CraftingBuddyLayoutsButton", "Layouts", 70, function() L.Toggle() end,
 	"Window layouts: save the windows as they are now under a name, bring one back, and pick the one that loads by itself at the auction house or at a profession window.")
 
+-- (0.87.0, S34) the columns of every list: Columns.lua; the choices are kept with the settings
+local Columns = select(2, ...).Columns
+CB.Columns = Columns
+function Columns.store() local db = CB.db; if db and not db.columns then db.columns = {} end; return db and db.columns end
+CB.On("CB_LOADED", function() Columns.Load() end)
+CB.Command("columns", function(rest) Columns.Slash(rest, function(text) CB.Print("%s", text) end) end, "columns - which columns are hidden; \"columns reset\" shows them all")
+
 CB.Command("layout", function(rest)
 	local sub, name = CB.Trim(rest):match("^(%S*)%s*(.-)$")
 	sub = (sub or ""):lower()

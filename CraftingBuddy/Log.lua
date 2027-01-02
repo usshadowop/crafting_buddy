@@ -106,10 +106,14 @@ do
 	local ex = UI.Button(win, "CraftingBuddyLogExport", "Export", 90, function() Log.ToggleExport() end,
 		"The entries shown, one per line, to copy (ctrl-A, ctrl-C).")
 	ex:SetPoint("TOPRIGHT", -12, -74)
-	for _, h in ipairs({ { "When", 0, 120 }, { "What", 125, 60 }, { "", 190, 640 } }) do
+	local heads, hs = { { "When", 0, 120 }, { "What", 125, 60 }, { "", 190, 640 } }, {}
+	for k, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH("LEFT")
+		hs[k] = t
 	end
+	lui.columns = select(2, ...).Columns.New({ id = "log", name = "Activity log", win = win, y = ROWS_Y + 13, cols = heads, labels = { [3] = "Entry" }, flex = 3 })
+	lui.columns:Head(hs)
 end
 
 local function Shown()
@@ -135,6 +139,7 @@ local function Row(i)
 		fs:SetPoint("LEFT", c[1], 0); fs:SetWidth(c[2]); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
 		row.cells[k] = fs
 	end
+	lui.columns:Row(row.cells)
 	lui.rows[i] = row
 	return row
 end

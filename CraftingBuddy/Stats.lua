@@ -287,6 +287,7 @@ do
 	sui.mail = UI.Text(win, "GameFontHighlight", "TOPLEFT", 132, -50, "")
 	sui.mail:SetPoint("RIGHT", win, "RIGHT", -12, 0)
 	sui.mail:SetJustifyH("LEFT")
+	local heads = {}
 	for _, c in ipairs(St.COLS) do
 		local h = CreateFrame("Button", nil, win)
 		h:SetSize(c.w, 16)
@@ -297,7 +298,10 @@ do
 			if sui.sort == c.key then sui.desc = not sui.desc else sui.sort, sui.desc = c.key, c.key ~= "name" end
 			St.Draw()
 		end)
+		heads[c.key] = h
 	end
+	sui.columns = select(2, ...).Columns.New({ id = "stats", name = "Sales and profit", win = win, y = ROWS_Y + 14, cols = St.COLS })
+	sui.columns:Head(heads)
 	local ex = UI.Button(win, "CraftingBuddyStatsExport", "Export", 90, function() St.ToggleExport() end, "One line per sale in the time range, to copy (ctrl-A, ctrl-C) into a spreadsheet.")
 	ex:SetPoint("BOTTOMRIGHT", -12, 10)
 	sui.note = UI.Text(win, "GameFontHighlightSmall", "BOTTOMLEFT", 12, 16, "")
@@ -358,6 +362,9 @@ local function Row(i)
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	row:SetScript("OnClick", function(self) if self.data and IsControlKeyDown and IsControlKeyDown() and CB.History then CB.History.Show(self.data.id) end end)
+	local byKey = {}
+	for k, c in ipairs(St.COLS) do byKey[c.key] = row.cells[k] end
+	sui.columns:Row(byKey)
 	sui.rows[i] = row
 	return row
 end

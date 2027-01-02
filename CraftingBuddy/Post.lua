@@ -725,9 +725,11 @@ do
 		{ "Revenue", 650, 75, "RIGHT" }, { "Profit each", 730, 70, "RIGHT" }, { "Profit, all", 805, 75, "RIGHT" }, { "", 890, 95 },
 		{ "On AH", 260, 45, "RIGHT" } }
 	Po.COLS = heads
-	for _, h in ipairs(heads) do
+	local hs = {}
+	for k, h in ipairs(heads) do
 		local t = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], ROWS_Y + 14, h[1])
 		t:SetWidth(h[3]); t:SetJustifyH(h[4] or "LEFT")
+		hs[k] = t
 	end
 	-- (0.33.0, Jon) a heading over each row's liquidate box
 	local lh = UI.Text(win, "GameFontNormalSmall", "TOPRIGHT", 0, 0, "Liquidate")
@@ -740,6 +742,15 @@ do
 			fs:SetWidth(k == 1 and 300 or h[3]); fs:SetJustifyH(h[4] or "LEFT"); fs:SetWordWrap(false)
 			t[k] = fs
 		end
+	end
+	hs.liq = lh
+	pui.columns = select(2, ...).Columns.New({ id = "selling", name = "Selling", win = win, y = ROWS_Y + 13, cols = heads, labels = { [10] = "Status" },
+		extra = { { key = "liq", label = "Liquidate", fixed = true } } })
+	pui.columns:Head(hs)
+	for _, t in ipairs({ pui.total, pui.liqTotal }) do -- (but for their labels, which run on over the next column as it is)
+		local cells = {}
+		for k = 2, #heads do cells[k] = t[k] end
+		pui.columns:Row(cells)
 	end
 end
 
@@ -826,6 +837,7 @@ local function Row(i)
 		return "Take this item off the Selling window: it is not posted, and auctions of it already up are not cancelled. It stays off until you put it back (the Removed button below)."
 	end)
 	row.remove = x
+	pui.columns:Row(setmetatable({ liq = row.liq }, { __index = row.cells }))
 	pui.rows[i] = row
 	return row
 end

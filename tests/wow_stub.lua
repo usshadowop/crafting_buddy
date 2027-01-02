@@ -459,6 +459,9 @@ local function NewRegion(parent)
 			if k == "GetPoint" then return function(self, i) local p = rawget(self, "_npts"); local q = p and p[i or 1]; if q then return unpack(q, 1, 5) end end end
 			if k == "SetSize" then return function(self, w, h) self._w, self._h = w, h end end
 			if k == "GetSize" then return function(self) return self._w, self._h end end
+			if k == "SetWidth" then return function(self, w) self._w = w end end
+			if k == "GetWidth" then return function(self) return rawget(self, "_w") or 0 end end
+			if k == "SetParent" then return function(self, p) self._parent = p end end
 			-- (colours, as the game keeps them: a texture's vertex colour, a font string's text colour)
 			if k == "SetVertexColor" then return function(self, r, g, b, a) self._vc = { r, g, b, a or 1 } end end
 			if k == "GetVertexColor" then return function(self) local c = self._vc or { 1, 1, 1, 1 }; return c[1], c[2], c[3], c[4] end end
@@ -516,6 +519,7 @@ function Frame:HookScript(h, fn)
 end
 function Frame:GetFontString() return self._fs end
 function Frame:GetName() return self._name end
+function Frame:GetObjectType() return self._kind end
 function Frame:GetScript(h) return self._scripts[h] end
 function Frame:RegisterEvent(e)
 	self._events[e] = true

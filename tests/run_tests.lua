@@ -94,6 +94,10 @@ for _, name in ipairs({ "recipes_tests.lua", "window_tests.lua", "reader_tests.l
 	end
 end
 
+-- (0.87.0) the columns of every list, after the tests above have drawn them
+do local St = CraftingBuddy.Stock; St.frame:Show(); St.lines = { { id = 4339, target = 5, held = 1, ah = 0, short = 4, status = "queued" } }; St.Draw() end
+for _, t in ipairs(namespace.Columns.list) do CraftingBuddy.UI.Minimize(t.win, false) end
+assert(loadfile(HARNESS .. "/columns_tests.lua"))({ W = W, check = check, columns = namespace.Columns })
 check((W.whisperSounds or 0) == 0, "no feature played the whisper sound")
 check(W.dupNames == nil, "every frame has a name of its own (" .. table.concat(W.dupNames or {}, ", ") .. ")")
 check(#W.violations == 0, "no restricted call outside a key press or click: " .. table.concat(W.violations, ", "))

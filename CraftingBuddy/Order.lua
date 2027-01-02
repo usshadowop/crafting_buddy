@@ -692,10 +692,14 @@ do
 	local heads = { { "Item", 0, 200 }, { "Need", 210, 50, "RIGHT" }, { "Have", 262, 50, "RIGHT" }, { "To buy", 314, 50, "RIGHT" },
 		{ "Lowest now", 370, 90, "RIGHT" }, { "Cap", 464, 80, "RIGHT" }, { "", 552, 150 } }
 	O.COLS = heads
-	for _, h in ipairs(heads) do
+	local hs = {}
+	for k, h in ipairs(heads) do
 		local l = UI.Text(win, "GameFontNormalSmall", "TOPLEFT", 12 + h[2], OROWS_Y + 14, h[1])
 		l:SetWidth(h[3]); l:SetJustifyH(h[4] or "LEFT")
+		hs[k] = l
 	end
+	oui.columns = select(2, ...).Columns.New({ id = "buying", name = "Shopping order", win = win, y = OROWS_Y + 13, cols = heads, labels = { [7] = "Status" } })
+	oui.columns:Head(hs)
 	local vend = UI.Button(win, "CraftingBuddyBuyVendor", "Buy vendor items here", 170, function() O.BuyVendorLines() end,
 		"At an open vendor: buys the lines the order says to buy from a vendor (thread, dye, vials) that this vendor sells, as many as are still needed.")
 	vend:SetPoint("BOTTOMLEFT", 12, 10)
@@ -756,6 +760,7 @@ local function ORow(i)
 	UI.Tip(fb, "Buys this one now, even over its cap (or the vendor's price): the first click reads its listings, the next buys the cheapest of them.")
 	row.forceButton = fb
 	row:SetScript("OnClick", function(self) if self.line and IsControlKeyDown and IsControlKeyDown() and CB.History then CB.History.Show(self.line.id) end end)
+	oui.columns:Row(row.cells)
 	oui.rows[i] = row
 	return row
 end
