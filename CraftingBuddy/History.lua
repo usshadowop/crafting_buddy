@@ -142,10 +142,11 @@ function H.Usual(id, days, house)
 end
 
 -- The cheapest and the dearest hour of the day: the average of the hourly lowest per hour of day. Returns
--- cheapHour, cheapPrice, dearHour, dearPrice (nil with fewer than 6 hours of the day read).
+-- cheapHour, cheapPrice, dearHour, dearPrice (nil with fewer than 6 hours of the day read). Hours not read come from
+-- the feed (WebHistory.lua).
 function H.BestHours(id, house)
 	local by = {}
-	for _, c in ipairs(H.Cells(id, H.KEEP_DAYS, house)) do
+	for _, c in ipairs((H.AllCells(id, house))) do
 		if c.min then
 			local b = by[c.hour] or { sum = 0, n = 0 }
 			b.sum, b.n = b.sum + c.min, b.n + 1
@@ -204,7 +205,8 @@ for row = 1, H.KEEP_DAYS do
 				GameTooltip:AddDoubleLine("Lowest", c.min and Money(c.min) or "none listed", 1, 0.82, 0, 1, 1, 1)
 				if c.avg then GameTooltip:AddDoubleLine("Average of the lowest", Money(c.avg), 1, 0.82, 0, 1, 1, 1) end
 				GameTooltip:AddDoubleLine("Units listed (most seen)", tostring(c.qty or 0), 1, 0.82, 0, 1, 1, 1)
-				GameTooltip:AddDoubleLine("Readings", tostring(c.n or 0), 1, 0.82, 0, 1, 1, 1)
+				if c.web then GameTooltip:AddLine("From the AH data feed: one reading an hour.", 0.6, 0.6, 0.6, true)
+				else GameTooltip:AddDoubleLine("Your readings", tostring(c.n or 0), 1, 0.82, 0, 1, 1, 1) end
 			else
 				GameTooltip:AddLine("Not read that hour.", 0.7, 0.7, 0.7)
 			end
@@ -217,6 +219,7 @@ end
 hui.best = UI.Text(hw, "GameFontHighlightSmall", "BOTTOMLEFT", H.LIST_W + 12, 34, "")
 hui.best:SetPoint("RIGHT", hw, "RIGHT", -12, 0)
 hui.best:SetJustifyH("LEFT")
+hui.source = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 50, "")
 hui.legend = UI.Text(hw, "GameFontDisableSmall", "BOTTOMLEFT", H.LIST_W + 12, 16, "")
 local modeButton = UI.Button(hw, "CraftingBuddyHeatMode", "Colour: price", 120, function()
 	hui.mode = hui.mode == "price" and "qty" or "price"
@@ -235,7 +238,7 @@ function H.Draw()
 	local id = hui.id
 	if not id then hui.best:SetText("No prices recorded yet: open the auction house with Read prices on.") return end
 	hw.title:SetText("Price history: " .. CB.ItemLabel(id) .. " (" .. CB.House.PriceHouse() .. " auction house, last " .. H.KEEP_DAYS .. " days)")
-	local cells = H.Cells(id)
+	local cells, own, web = H.AllCells(id)
 	local today = H.DayHour()
 	local grid = {}
 	local lo, hi
@@ -269,6 +272,7 @@ function H.Draw()
 		end
 	end
 	hui.best:SetText(H.BestText(id) or "Not enough readings yet for the best hours (six hours of the day are needed).")
+	hui.source:SetText(web > 0 and ("%d hour(s) from your own readings, %d from the AH data feed (up to %s)."):format(own, web, date("%a %d, %H:%M", H.WebNow(id).t)) or "")
 	hui.legend:SetText(lo and (hui.mode == "price" and ("Green %s, red %s. Dark red: read, none listed. Grey: not read."):format(Money(lo), Money(hi))
 		or ("Green %d units listed, red %d."):format(hi, lo)) or "No readings yet: open the auction house with Read prices on.")
 	modeButton:SetText(hui.mode == "price" and "Colour: price" or "Colour: units listed")

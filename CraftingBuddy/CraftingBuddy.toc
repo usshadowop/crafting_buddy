@@ -2,9 +2,9 @@
 ## Title: Crafting Buddy
 ## Notes: Every recipe you know, what it costs and earns now, a shopping order it buys one press at a time, a crafting window with a next-craft key, the cost of what you make and the profit when it sells.
 ## Author: usshadowop
-## Version: 0.88.0
+## Version: 0.89.0
 ## SavedVariables: CraftingBuddyDB, CraftingBuddyPricesDB
-## OptionalDeps: ItemSniper, TradeSkillMaster
+## OptionalDeps: ItemSniper, TradeSkillMaster, AHWebData
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
 
 Core.lua
@@ -16,6 +16,7 @@ Recipes.lua
 Prices.lua
 Gate.lua
 History.lua
+WebHistory.lua
 Reader.lua
 Window.lua
 Ledger.lua

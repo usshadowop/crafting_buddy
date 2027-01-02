@@ -2,8 +2,8 @@
 	Crafting Buddy  -  the item list at the left of the price history window (0.88.0, Jon: "show a list of items and
 	let me click on them to see their price history"), and the Price history button on the main window.
 
-	Listed: every item with readings in the history of the auction house whose prices are in use (History.lua), by name,
-	with its lowest price as last read. Search narrows it by name; the button beside it switches between every item,
+	Listed: every item with readings in the history of the auction house whose prices are in use (History.lua) or in the
+	AH data feed (WebHistory.lua), by name, with its lowest price as last read by either. Search narrows it by name; the button beside it switches between every item,
 	what you make and the materials (this character's recipes). A click shows the item; the wheel scrolls. Nothing here
 	sends to the auction house.
 ]]
@@ -40,7 +40,10 @@ function HL.Build()
 	local out, unnamed = {}, false
 	local house = H.HouseTable()
 	local set = ui.kind ~= "all" and Kinds()[ui.kind]
-	for id in pairs(house and house.hist or {}) do
+	local ids = {}
+	for id in pairs(house and house.hist or {}) do ids[id] = true end
+	for id in pairs(H.WebItems()) do ids[id] = true end
+	for id in pairs(ids) do
 		if not set or set[id] then
 			local name = CB.ItemName(id)
 			if not name then unnamed = true; name = CB.ItemLabel(id) end
@@ -51,8 +54,15 @@ function HL.Build()
 	return out, unnamed
 end
 
+-- the newest reading of an item, its own or the feed's; true when it is the feed's
+local function Newest(id)
+	local own, web = P.Reading(id), H.WebNow(id)
+	if web and not (own and (own.t or 0) >= web.t) then return web, true end
+	return own, false
+end
+HL.Newest = Newest
 local function PriceText(id)
-	local r = P.Reading(id)
+	local r = Newest(id)
 	if not r then return "|cff888888-|r" end
 	return r.low and CB.Money(r.low) or "|cff888888none|r"
 end
@@ -79,8 +89,8 @@ local function Row(i)
 		if not self.id then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(CB.ItemLabel(self.id))
-		local r = P.Reading(self.id)
-		if r then GameTooltip:AddLine(("Lowest %s, %d listed, read %s ago."):format(r.low and CB.Money(r.low) or "none", r.qty or 0, CB.Ago(r.t)), 1, 1, 1, true) end
+		local r, web = Newest(self.id)
+		if r then GameTooltip:AddLine(("Lowest %s, %d listed, read %s ago%s."):format(r.low and CB.Money(r.low) or "none", r.qty or 0, CB.Ago(r.t), web and " by the AH data feed" or ""), 1, 1, 1, true) end
 		GameTooltip:AddLine("A click shows its price history.", 0.6, 0.6, 0.6, true)
 		GameTooltip:Show()
 	end)

@@ -4,9 +4,27 @@ Newest first. Each entry says what changed, what to watch for, what was not test
 settings changed. `Build:` is the zip of that version (copy the `CraftingBuddy` folder from it into
 `G:\My Drive\Wow Add Ons`, replacing the old one, then /reload).
 
-## 0.88.0
+## 0.89.0
 
 Build: newest on main, https://github.com/usshadowop/crafting_buddy/archive/refs/heads/main.zip
+
+**The price history fills its grey hours from the AH data feed** (you asked, 1 January).
+
+- **Your own readings come first.** An hour Crafting Buddy read itself shows that; an hour it did not read shows the feed's hourly
+  price. The feed starts on 24 December; both auction houses are in it.
+- **Hover a cell** to see which it is. A line under the grid counts the hours from each and says how new the feed is.
+- **The cheapest and dearest hour** now count the feed's hours too, in the window and in the recipe and shopping tooltips.
+- **The item list** shows the newer of the two prices, and lists the feed's items as well.
+- **Not changed:** costs, bait checks and posting still go by your own readings only.
+
+The feed's file is loaded at login and /reload, so its newest hour is as old as your last /reload. A new recipe's items join the
+feed within 15 minutes after a /reload or logout. Needs AH Feed 0.5.0 on the PC; without it the window is as before.
+
+Tested in the fake client, not in the game. Saved settings: no change.
+
+## 0.88.0
+
+Build: 821a841, https://github.com/usshadowop/crafting_buddy/archive/821a841ba08795075db94ffe5945922e0ca7332e.zip
 
 **A Price history button with a list of items to click** (you asked, 1 January).
 
